@@ -338,10 +338,13 @@ Screenshots of the other components: [lettered and roman lists](screenshots/comp
 ## Reproduce
 
 ```bash
-git clone --depth 1 https://github.com/HHS/simpler-grants-gov /tmp/simpler-grants-gov
+git clone --no-checkout --filter=blob:none https://github.com/HHS/simpler-grants-gov /tmp/simpler-grants-gov
+git -C /tmp/simpler-grants-gov checkout --detach d8ef6126573668d9b0313b06d2518de81ffa7a4c
 cd documentation/review-evidence/851/scripts
 SGG_REPO=/tmp/simpler-grants-gov PYTHON="$(poetry env info --executable)" ./build.sh
 ```
+
+The checkout above pins the Simpler.Grants.gov styles and logo to the last default-branch commit before the spike's November 28 review. The original checkout SHA was not recorded.
 
 `build.sh` installs USWDS 3.8.1, Sass and PurgeCSS into `scripts/node_modules` (ignored by git), generates every prototype from the fixture, and replaces `prototypes/`. Python needs `markdown` and `beautifulsoup4`, both already in the Builder's Poetry environment. The committed prototypes are this script's output from 2026-11-28; an earlier rebuild matched them except for trailing whitespace, which the script now strips.
 
