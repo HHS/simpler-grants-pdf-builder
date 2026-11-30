@@ -65,8 +65,8 @@ Metadata uses [CommonGrants](https://commongrants.org/) field names **and shapes
 | `title` | `title` | `title` (string) |
 | `identifiers.opp:us:fon` | `number` | Identifier: `{registry: {code: "opp:us:fon"}, id}` |
 | `identifiers.opp:us:aln` | `assistance_listing_number` | Identifier: `{registry: {code: "opp:us:aln"}, id}` |
-| `funders.primary` | `opdiv` | Organization reference: `{name}` (`id` is assigned by the hosting system) |
-| `funders.otherOrgs.agency`, `funders.otherOrgs.subagency`, `funders.otherOrgs.subagency2` | `agency`, `subagency`, `subagency2` | Organization references keyed by role |
+| `funders.primary` | `opdiv` | Organization reference: `{id, name}` |
+| `funders.otherOrgs.agency`, `funders.otherOrgs.subagency`, `funders.otherOrgs.subagency2` | `agency`, `subagency`, `subagency2` | Organization references with `{id, name}` keyed by role |
 | `keyDates.closeDate` | `application_deadline` (first date) | Single-date event: `{name, eventType: "singleDate", date, time?, description?}` |
 | `keyDates.otherDates.*` | Other dates in the NOFO text | Events keyed by name |
 
@@ -175,7 +175,7 @@ Content without a key is still valid: it renders as an unkeyed `section` or `sub
 
 ## JSON shape
 
-A content owner exports, or a renderer reads, one document per NOFO version. It has three parts:
+A content owner exports, or a renderer reads, one document per NOFO version. It declares `contractVersion` for the format and `publicationRevision` for the published announcement. Its content has three parts:
 
 - `opportunity`: metadata as a subset of the CommonGrants opportunity, in exactly its shapes;
 - `extensions`: values CommonGrants has no field for;
@@ -183,11 +183,15 @@ A content owner exports, or a renderer reads, one document per NOFO version. It 
 
 Prose blocks such as subsections, callouts and notes use a Markdown `body`, as the Builder stores them. Components that rely on structured data use explicit fields. This draft defines `items` for `facts`. Structured fields for deadline lists, endnotes, tables, checklists, points and modification records remain open. A JSON Schema would follow once the shape is agreed, reusing CommonGrants schemas for the `opportunity` part.
 
-Each `facts.items` entry provides a `label` and a human-readable `value`. A date entry that references opportunity metadata also supplies a `field` such as `keyDates.closeDate`, relative to `opportunity`. The renderer uses `field` for `data-nofo-field` and derives the `datetime` attribute from the referenced event. For a timed date, it computes the offset for that date and time using `extensions.timeZone`. For a date without a time, it uses the date alone. The key-dates block below produces the `<dl>` in the markup example.
+Each facts item has a label and either a literal value or a field reference. For a referenced deadline, resolve the field relative to opportunity and derive both the visible text and the HTML datetime from the same event. Use extensions.timeZone to format a timed event and compute its offset on that date. For a date-only event, omit the time from both outputs. The field reference also supplies data-nofo-field.
 
+### Original publication
+
+The publisher resolves its source organization records to stable CommonGrants organization UUIDs before publishing. This example uses synthetic IDs for HRSA and its Bureau of Health Workforce. Both references retain those IDs across amendments. The opportunity member is a projection of CommonGrants fields, so conformance checks validate each reused field against its schema at the pinned revision.
 ```json
 {
   "contractVersion": "0.1.0",
+  "publicationRevision": 1,
   "opportunity": {
     "title": "Rural Health Workforce Pathways",
     "identifiers": {
@@ -195,8 +199,8 @@ Each `facts.items` entry provides a `label` and a human-readable `value`. A date
       "opp:us:aln": { "registry": { "code": "opp:us:aln" }, "id": "93.000" }
     },
     "funders": {
-      "primary": { "name": "Health Resources and Services Administration (HRSA)" },
-      "otherOrgs": { "agency": { "name": "Bureau of Health Workforce" } }
+      "primary": { "id": "aa8a7a42-5850-4c22-92cf-89e7a5d69a01", "name": "Health Resources and Services Administration (HRSA)" },
+      "otherOrgs": { "agency": { "id": "b84d060b-db7c-4a02-a037-de7330b7c802", "name": "Bureau of Health Workforce" } }
     },
     "keyDates": {
       "closeDate": {
@@ -204,7 +208,7 @@ Each `facts.items` entry provides a `label` and a human-readable `value`. A date
         "eventType": "singleDate",
         "date": "2027-01-15",
         "time": "23:59:00",
-        "description": "Applications are due by 11:59 p.m. Eastern Time."
+        "description": "Deadline is in Eastern Time."
       }
     }
   },
@@ -227,7 +231,6 @@ Each `facts.items` entry provides a `label` and a human-readable `value`. A date
           "items": [
             {
               "label": "Application deadline",
-              "value": "January 15, 2027, 11:59 p.m. ET",
               "field": "keyDates.closeDate"
             }
           ]
@@ -241,12 +244,30 @@ Each `facts.items` entry provides a `label` and a human-readable `value`. A date
 
 `relatedOpportunities` comes from the #851 edge-case findings: companion, component and reissue relationships currently exist only as free text in listings. The time zone is repeated in the event's `description` so a CommonGrants-only reader still sees it.
 
+### Amendment
+
+Publish revision 2 using contract version 0.1.0. Update the close event to March 15, 2027 at 5 p.m. Eastern and rename the Summary heading to Program overview. Keep the key and HTML ID as `review.summary`. The deadline fact retains its field reference and has no separate display value to update.
+
+| Publication revision | Close event date and time | Visible deadline | HTML datetime |
+| --- | --- | --- | --- |
+| 1 | `2027-01-15`, `23:59:00` | January 15, 2027, 11:59 p.m. ET | `2027-01-15T23:59-05:00` |
+| 2 | `2027-03-15`, `17:00:00` | March 15, 2027, 5:00 p.m. ET | `2027-03-15T17:00-04:00` |
+
+Publish both files before updating the listing. In this example, `nofoDocument` carries the revision, contract version, and matching HTML and PDF URLs below. Paths are relative to the publisher's origin.
+
+| Publication revision | Contract version | HTML | PDF |
+| --- | --- | --- | --- |
+| 1 | `0.1.0` | `/nofos/HRSA-27-101/revisions/1/index.html` | `/nofos/HRSA-27-101/revisions/1/announcement.pdf` |
+| 2 | `0.1.0` | `/nofos/HRSA-27-101/revisions/2/index.html` | `/nofos/HRSA-27-101/revisions/2/announcement.pdf` |
+
+The listing's `nofoSections` entry updates its label to Program overview and keeps the public URL `/nofos/HRSA-27-101/#review.summary`. The publisher serves the current HTML revision at that stable page URL. A saved link lands on Summary before the amendment and Program overview afterward because both headings have `id="review.summary"`. Revision-specific URLs continue to identify the published files for that revision.
+
 ## Relationship to CommonGrants
 
 CommonGrants is the protocol Simpler.Grants.gov already serves for opportunity listings. This contract fits around it in three layers:
 
 1. **Listing metadata is CommonGrants.** The `opportunity` part uses CommonGrants shapes exactly, so a NOFO page and its listing describe the same opportunity in the same format.
-2. **The listing links to the NOFO through CommonGrants custom fields.** CommonGrants allows extensions only in `customFields`, so the opportunity record would point to the NOFO with two custom fields, as proposed in the #851 evidence: `nofoDocument` (web page and PDF addresses, version, contract version) and `nofoSections` (each keyed section's key, title and address). The section keys there are the keys defined here, which lets Simpler.Grants.gov build "go straight to" links from data instead of heading text.
+2. **The listing links to the NOFO through CommonGrants custom fields.** CommonGrants allows extensions only in `customFields`, so the opportunity record would point to the NOFO with two custom fields, as proposed in the #851 evidence: `nofoDocument` (web page and PDF addresses, publication revision, contract version) and `nofoSections` (each keyed section's key, title and address). The section keys there are the keys defined here, which lets Simpler.Grants.gov build "go straight to" links from data instead of heading text.
 3. **NOFO content is a separate document.** CommonGrants has no model for NOFO content and doesn't allow extra top-level fields. Putting a whole NOFO into custom fields would also make every listing response very large. The contract document is its own type, linked from the listing.
 
 The gaps this contract works around are listed in the next section.
