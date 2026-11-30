@@ -139,8 +139,8 @@ Content without a key is still valid: it renders as an unkeyed `section` or `sub
 
 ## Markup spec
 
-- Keyed elements carry `data-nofo-key` with the full key and an `id` made by replacing dots with hyphens (`eligibility.eligible-applicants` becomes `id="eligibility-eligible-applicants"`). These IDs are what other sites deep-link to, so they must not change between versions of a NOFO.
-- Unkeyed elements get a renderer-generated `id` that is unique on the page.
+- Keyed elements carry `data-nofo-key` with the full key and use that exact key as the `id`, preserving dots (`eligibility.eligible-applicants` becomes `id="eligibility.eligible-applicants"`). Each key may appear at most once in a document. These IDs are what other sites deep-link to, so they must not change between versions of a NOFO.
+- Unkeyed elements get a renderer-generated `id` that is unique on the page and distinct from every reserved keyed ID.
 - Metadata values carry `data-nofo-field` with their metadata key.
 - The page declares its contract version: `<meta name="nofo-contract-version" content="0.1.0">`.
 - Accessibility requirements, all met by the #851 prototypes:
@@ -158,14 +158,14 @@ Content without a key is still valid: it renders as an unkeyed `section` or `sub
 
 <section id="eligibility" data-nofo-component="subsection" data-nofo-key="eligibility">
   <h3>Eligibility</h3>
-  <div id="eligibility-eligible-applicants" data-nofo-component="subsection"
+  <div id="eligibility.eligible-applicants" data-nofo-component="subsection"
        data-nofo-key="eligibility.eligible-applicants">
     <h4>Eligible applicants</h4>
     <p>…</p>
   </div>
 </section>
 
-<dl data-nofo-component="facts" data-nofo-key="review.key-dates">
+<dl id="review.key-dates" data-nofo-component="facts" data-nofo-key="review.key-dates">
   <div data-nofo-field="keyDates.closeDate">
     <dt>Application deadline</dt>
     <dd><time datetime="2027-01-15T23:59-05:00">January 15, 2027, 11:59 p.m. ET</time></dd>
@@ -181,7 +181,9 @@ A content owner exports, or a renderer reads, one document per NOFO version. It 
 - `extensions`: values CommonGrants has no field for;
 - `sections`: the NOFO's content, keyed where it matches a standard part.
 
-Bodies are Markdown, as the Builder stores them. A JSON Schema would follow once the shape is agreed, reusing the CommonGrants schemas for the `opportunity` part.
+Prose blocks such as subsections, callouts and notes use a Markdown `body`, as the Builder stores them. Components that rely on structured data use explicit fields. This draft defines `items` for `facts`. Structured fields for deadline lists, endnotes, tables, checklists, points and modification records remain open. A JSON Schema would follow once the shape is agreed, reusing CommonGrants schemas for the `opportunity` part.
+
+Each `facts.items` entry provides a `label` and a human-readable `value`. A date entry that references opportunity metadata also supplies a `field` such as `keyDates.closeDate`, relative to `opportunity`. The renderer uses `field` for `data-nofo-field` and derives the `datetime` attribute from the referenced event. For a timed date, it computes the offset for that date and time using `extensions.timeZone`. For a date without a time, it uses the date alone. The key-dates block below produces the `<dl>` in the markup example.
 
 ```json
 {
@@ -219,6 +221,17 @@ Bodies are Markdown, as the Builder stores them. A JSON Schema would follow once
       "heading": "Step 1: Review the Opportunity",
       "children": [
         { "key": "review.summary", "component": "subsection", "heading": "Summary", "level": 3, "body": "This program funds…" },
+        {
+          "key": "review.key-dates",
+          "component": "facts",
+          "items": [
+            {
+              "label": "Application deadline",
+              "value": "January 15, 2027, 11:59 p.m. ET",
+              "field": "keyDates.closeDate"
+            }
+          ]
+        },
         { "key": null, "component": "note", "body": "**Note for current recipients:** Apply under HRSA-27-102." }
       ]
     }
@@ -286,7 +299,7 @@ A realistic path combines the first two: draft the vocabulary from the standard 
 
 A renderer conforms when, for the shared fixtures:
 
-1. every keyed part appears with its `data-nofo-key` and `id`;
+1. every keyed part appears with its `data-nofo-key` and matching `id`, and every page ID is unique;
 2. axe-core (WCAG 2.2 A and AA) reports no violations;
 3. the page has no sideways scrolling at 320px;
 4. headings, target highlight, focus movement and navigation behave as in the markup spec.
