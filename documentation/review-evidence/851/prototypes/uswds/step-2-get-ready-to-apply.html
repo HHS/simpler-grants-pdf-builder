@@ -372,7 +372,11 @@ if(navLinks.length){
   const heads=navLinks.map(a=>({a,li:a.parentElement,h:document.getElementById(a.hash.slice(1))})).filter(x=>x.h);
   nav.classList.add('nofo-nav--collapsible');
   let current=null;
+  const compact=matchMedia('(max-width:63.99em)');
   const setCurrent=x=>{
+    if(x&&compact.matches&&nav.closest('.nofo-onepage')&&!x.li.classList.contains('usa-in-page-nav__item--primary')){
+      x=heads.find(y=>y.li.dataset.group===x.li.dataset.group&&y.li.classList.contains('usa-in-page-nav__item--primary'))||x;
+    }
     if(!x||x===current)return;current=x;
     navLinks.forEach(l=>{l.classList.remove('usa-current');l.removeAttribute('aria-current');});
     x.a.classList.add('usa-current');x.a.setAttribute('aria-current','location');
