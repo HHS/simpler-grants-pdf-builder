@@ -35,6 +35,10 @@
   color: var(--color--onc-navy);
 }
 
+.callout-box.callout-box--questions {
+  background-color: #fff5d6;
+}
+
 .callout-box:not(.nofo--cover-page--callout-box) .callout-box--title,
 .callout-box:not(.nofo--cover-page--callout-box) a {
   color: inherit;
