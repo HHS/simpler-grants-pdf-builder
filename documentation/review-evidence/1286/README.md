@@ -108,3 +108,24 @@ blue, and the links remain underlined. These pairs meet WCAG 2.2 AA contrast
 thresholds of 4.5:1 for normal text and 3:1 for meaningful graphics. This check
 covers the shared callout variants and the PDF input styles. It does not verify
 a newly exported PDF or establish overall document accessibility.
+
+## December 1, 2026 Questions callout follow-up
+
+A local Chrome component preview rendered synthetic content with Builder's shared
+callout template and theme styles. The comparison uses the callout markup and
+styles from local upstream snapshot `48c3d5b3` plus the proposed ONC CSS rule
+for the after image. The sidebar example uses the standard contact icon and the
+standalone example uses the thin icon.
+
+| Before | After |
+| --- | --- |
+| [Shared pale-blue Questions fill](onc-questions-before.png) | [Pale-gold Questions fill](onc-questions-after.png) |
+
+Both Questions callouts use `#FFF5D6` after the change. Key facts, Key dates,
+the standard standalone callout, and the Adobe Reader tip use `#E5EDF8`.
+The cover update notice uses `#FFC72C`.
+
+Calculated contrast for navy text and links is 12.97:1 on pale gold, 11.97:1
+on pale blue, and 9.05:1 on cover gold. The thin contact icon's dark artwork
+measures 8.59:1 on pale gold. These are solid-color contrast calculations and
+Chrome component screenshots. PDF export verification is pending.
