@@ -1,0 +1,297 @@
+# #1446 — Active staff time from import to first PDF download
+
+Spike for [#1446](https://github.com/HHS/simpler-grants-pdf-builder/issues/1446),
+December 1, 2026. Source baseline: `542a68a5ab902fe7e162f26e1c92ba989989cb3e`
+(upstream `main`). Follows [#865](https://github.com/HHS/simpler-grants-pdf-builder/issues/865)
+and [#839](https://github.com/HHS/simpler-grants-pdf-builder/issues/839). The current
+dashboard is described in [BUILDER_METRICS.md](../../BUILDER_METRICS.md).
+
+Method: source inspection, an experiment on invented data against Builder's real
+audit tables in a local SQLite database, and a dashboard mockup captured from a
+local Builder. No deployed environment, production database or real user data
+was read. The experiment checks the estimator's mechanics, invariants and parameter
+sensitivity. **It does not show how accurate the estimate is for real editors.** The
+CDC pilot below is meant to answer that.
+
+## Recommendation: go, in stages, starting with existing audit records
+
+CDC asked how much staff time goes into a NOFO between import and the first
+finished PDF. Builder can give a useful, cheap **lower-bound** answer from the audit
+events it already records, with no new tracking in the browser:
+
+1. **Estimate staff time from saved changes** (option A below). Each save already
+   records who saved and when. Saves close together form a working session. No new
+   data is collected, history since September 2026 can be backfilled, and the
+   query only reads one NOFO's indexed events.
+2. **Fix the start and end points first.** The end point is the first time a user
+   selects **Download PDF**, not a live **Preview PDF**. Builder can't tell those
+   two apart today. The start point is the NOFO's import, which today also counts
+   copies (see [What Builder records today](#what-builder-records-today)).
+3. **Show the result to metrics viewers only after a CDC pilot** shows it's close
+   enough to what designers report. Until then, a management command produces the
+   numbers and the dashboard card stays behind a Constance switch that defaults to off.
+4. **Don't build browser activity tracking yet** (option B). It would also capture
+   reading time, but it adds a new kind of per-person monitoring, new storage and
+   JavaScript on every editing page. Reconsider it only if the pilot shows that the
+   saved-change estimate misses too much.
+
+The main limitation must stay visible wherever the number appears: time spent
+reading or reviewing without saving, and any work outside NOFO Builder (Word, email,
+meetings), is not counted.
+
+## Metric definition
+
+| Term | Definition |
+| --- | --- |
+| Start | The NOFO's first `nofo_import` audit event. Copies (`duplicate_nofo`) have none and are left out. |
+| End | The NOFO's first live PDF downloaded with **Download PDF**: a `nofo_print` event with `print_mode` live and request mode `attachment`. **Preview PDF** never counts, even while `DOCRAPTOR_LIVE_MODE` makes previews unwatermarked. |
+| Elapsed time | End minus start, as today (calendar time, including nights, weekends and review waits). |
+| Staff time (headline) | For each eligible person who saved something on the NOFO, the length of their working sessions inside the window, added together. Two people working for the same hour count as two staff hours. This answers "how much staff time". |
+| Team time (secondary) | Time when at least one eligible person was working. Overlaps count once. |
+| Working session | A person's saves no more than **15 minutes** apart are joined. Each save also adds up to **5 minutes** for the work before it, so a single save isn't counted as zero time. Everything is clamped to the window. |
+| Eligible people | Signed-in users outside the Bloomworks and staging groups, the same exclusion as the rest of the dashboard. |
+| Events | Audit events owned by the NOFO through the History index (`DocumentAuditEvent`, `visible=True`): NOFO, section and subsection creates, updates and deletes, plus import, reimport and print events. |
+| Dashboard value | Median per NOFO, grouped by import month, like the elapsed metric. |
+
+**Correction to the issue's acceptance criterion.** "Active time never exceeds
+elapsed time" holds for each person and for team time. It does **not** hold for
+summed staff time: in scenario B, two people working in parallel add up to 4.2
+staff hours inside a 2.2-hour window. Validation should check
+`each person ≤ elapsed`, `team ≤ elapsed` and `team ≤ staff`.
+
+## What Builder records today
+
+Links are pinned to the baseline commit.
+
+| Finding | Source | Consequence |
+| --- | --- | --- |
+| The dashboard's elapsed metric is the median of `first_live_at − created_at` per creation month. | [metrics.py `time_to_first_live_pdf_by_month`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/metrics.py#L118) | Staff time can use the same cohorts and filters so the two numbers line up. |
+| `first_live_at` is the first `nofo_print` with `print_mode` `live`, whatever the request mode. | [metrics_signals.py `record_activity`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/metrics_signals.py#L69) | When an administrator turns on `DOCRAPTOR_LIVE_MODE`, a **Preview PDF** becomes live and can set `first_live_at`. The dashboard's definition already says "downloads", so the code and the definition disagree. |
+| The print view knows the request mode (`inline` for Preview, `attachment` for Download) but doesn't record it in the audit event. | [views.py `PrintNofoAsPDFView`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/views.py#L2591), [utils.py `create_nofo_audit_event`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/utils.py#L25), [print_button.html](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/bloom_nofos/templates/includes/print_button.html#L17) | The follow-up must add `mode` to the print event. Older events can't be split reliably. **Download PDF** always sends `is_test_pdf=false`, and a live preview needs the admin switch, so treating older live prints as downloads is a small, documented approximation. |
+| A `MetricsNofo` row is created for every new `Nofo`, including copies and the archived copy made when a NOFO gets a successor. | [metrics_signals.py `record_nofo`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/metrics_signals.py#L41), [views.py `duplicate_nofo`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/views.py#L215) | Copies start with a full NOFO's content, so including them would understate the time to make a NOFO. Imports record a `nofo_import` event ([views.py](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/views.py#L1171)) and copies don't, which tells them apart. Whether to also fix the elapsed metric's cohort is an open question below. |
+| Every NOFO, section and subsection save is an easyaudit `CRUDEvent` with the user and a timestamp. `DocumentAuditEvent` maps each one to its NOFO, with an index on document and time. | [models.py `DocumentAuditEvent`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/models.py#L1901), [history_index.py](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/history_index.py), [DOCUMENT_HISTORY.md](../../DOCUMENT_HISTORY.md) | Option A reads existing data and needs no new collection. The index is complete for an environment only after `backfill_document_audit_index` has run there; the follow-up must check that before backfilling. |
+| Request events are off, and no editing page sends an activity signal. | [settings.py `DJANGO_EASY_AUDIT_WATCH_REQUEST_EVENTS = False`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/bloom_nofos/settings.py#L603) | Reading without saving leaves no trace. That is the lower-bound limitation. |
+| `visible=False` events are updates that touch only `updated`, `status`, `hidden`, `optional`, `conditional_questions` or `filename`. | [history_index.py `EXCLUDED_FIELDS`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/history_index.py#L26) | Filtering on `visible=True` uses the History page's partial index and leaves out bookkeeping saves. It also leaves out a status-only change, which is minor. |
+
+## Options compared
+
+| Option | What it counts | New data collected | History | Effort | Recommendation |
+| --- | --- | --- | --- | --- | --- |
+| **A. Sessions from saved changes** | Editing that produces saves | None; derived per-NOFO totals only | Yes, from September 2026 audit events | One follow-up PR: a small pure function, a query, a command and a hidden card | **Do first** |
+| B. Browser activity signal (page visible and recent input, sent every minute or so) | Editing and reading inside Builder | New per-person, per-minute activity rows | No, starts on release | Larger: endpoint, JavaScript on editing pages, table, retention, privacy review | Only if the pilot shows A misses too much |
+| C. Turn on easyaudit request events | Every page request | Every request's URL, user and IP | No | Small to switch on, large in storage and privacy | No |
+| D. Ask designers to log time | Whatever people remember to log | Self-reported sheets | No | Ongoing staff effort | Pilot validation only |
+
+## Experiment on synthetic data
+
+[active_time_experiment.py](active_time_experiment.py) creates invented users,
+NOFOs and audit events in a new SQLite database. It reads them back through the
+real `CRUDEvent` and `DocumentAuditEvent` tables and compares the estimate with
+each person's known working sessions. The estimator checks the invariants on
+every call.
+
+| Scenario | What it shows |
+| --- | --- |
+| A | One designer: two sittings, a six-day review wait, then 45 minutes of fixes. |
+| B | Two designers editing in parallel. |
+| C | A 90-minute review with only three saves. |
+| D | A Bloomworks helper also edits. Their time is excluded. |
+| E | A live **Preview PDF** two days before the download. |
+| F | A copy with no import event, so it has no start point. |
+
+Results with a 15-minute idle gap and 5-minute lead-in:
+
+| Scenario | Elapsed h | Known staff h | Estimated staff h | Known team h | Estimated team h | People | Current `first_live_at` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| A | 169.8 | 4.25 | 4.20 | 4.25 | 4.20 | 1 | same |
+| B | 2.2 | 4.00 | 4.23 | 2.17 | 2.25 | 2 | same |
+| C | 1.5 | 1.50 | 0.28 | 1.50 | 0.28 | 1 | same |
+| D | 24.5 | 1.50 | 1.52 | 1.50 | 1.52 | 1 | same |
+| E | 52.7 | 1.67 | 1.78 | 1.67 | 1.78 | 1 | 1.1 h (preview) |
+| F | excluded | | | | | | |
+
+Estimated divided by known staff hours, by idle gap and lead-in (minutes):
+
+| Scenario | 5, 0 | 5, 5 | 10, 0 | 10, 5 | 15, 0 | 15, 5 | 30, 0 | 30, 5 | 60, 0 | 60, 5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 0.51 | 0.86 | 0.95 | 0.99 | 0.95 | 0.99 | 0.95 | 0.99 | 0.95 | 0.99 |
+| B | 0.80 | 0.99 | 0.97 | 1.02 | 1.04 | 1.06 | 1.04 | 1.06 | 1.04 | 1.06 |
+| C | 0.08 | 0.19 | 0.08 | 0.19 | 0.08 | 0.19 | 0.08 | 0.19 | 1.00 | 1.00 |
+| D | 0.96 | 1.01 | 0.96 | 1.01 | 0.96 | 1.01 | 0.96 | 1.01 | 0.96 | 1.01 |
+| E | 1.02 | 1.07 | 1.02 | 1.07 | 1.02 | 1.07 | 1.02 | 1.07 | 1.02 | 1.07 |
+| Median | 0.80 | 0.99 | 0.96 | 1.01 | 0.96 | 1.01 | 0.96 | 1.01 | 1.00 | 1.01 |
+
+What this shows:
+
+- The query and the estimator work on Builder's real audit schema. All invariant
+  checks passed. Scenario E shows that today's `first_live_at` can end 51 hours
+  early because of a live preview, and the corrected end point doesn't.
+- When people save every few minutes, 10–30 minute gaps with a 5-minute lead-in
+  land within about 7% of the known time. A 5-minute gap breaks real sittings apart.
+- Sparse saving is the real weakness (scenario C: 19% of the time captured). A
+  60-minute gap recovers it here, but in real use it would also join lunch breaks
+  and meetings. How often designers read without saving can only be learned from
+  real users, which is why the pilot comes before the dashboard.
+- The values are invented, and the save intervals were chosen to fit the estimator.
+
+## Dashboard mockup
+
+Captured from a local Builder at the baseline commit, signed in as a synthetic
+superuser (`viewer@example.com`) with invented metric facts from
+[mockup_seed.py](mockup_seed.py). The clock was frozen at November 24, 2026 so
+the latest month has values. [capture_mockup.js](capture_mockup.js) intercepts
+the real `/nofos/metrics` page and adds one entry to the page's own metric list,
+so the existing chart, table, tile and print code draws the proposed card. It
+also renames the elapsed card to "Import → first PDF download: elapsed time" so
+the pair reads together. The page shows a "Mockup for #1446" banner. Nothing was
+changed in Builder.
+
+| Capture | Caption |
+| --- | --- |
+| [Time cards](mockup-time-cards.png) | The elapsed card is renamed, and the new staff-time card sits next to it with its full definition. 1280 px wide, captured at 2×. |
+| [Glance tiles](mockup-kpi-row.png) | "Typical staff time to first PDF: 5.4 staff hrs" next to "Typical time to first PDF: 7.0 days". 2×. |
+| [Full page](mockup-dashboard.png) | The whole dashboard at 1280 px, 1×. |
+| [Phone width](mockup-dashboard-mobile.png) | iPhone 13 viewport, 1×. Cards stack. The definition is long but readable. |
+
+Design notes for the follow-up:
+
+- A seventh glance tile leaves one tile alone on the last row at desktop width.
+  Either accept that or show staff time under the elapsed value in the same tile.
+  The mockup shows the simplest option.
+- The definition is long because the lower-bound caveat must stay with the number.
+  Keep the sentence about reading and outside work even if the rest is trimmed.
+- Hide a month's value as "No data" when fewer than 5 NOFOs are in the selected
+  cohort. A small OpDiv in a quiet month would otherwise show, in effect, one
+  person's working time.
+
+## Implementation plan (follow-up PR)
+
+One PR, titled something like `feat: estimate staff time from import to first PDF download (#1446)`.
+It ships with the card off.
+
+1. **Record the print request mode.** Add a `mode` field to `create_nofo_audit_event`
+   (`["inline"]` or `["attachment"]`) and pass it from `PrintNofoAsPDFView`. This
+   changes `nofos/nofos/utils.py` but not import behavior, so `IMPORT_RULES.md`
+   needs no change. Say so in the PR.
+2. **New `MetricsNofo` fields** (one migration, all nullable): `imported_at`,
+   `first_download_at`, `staff_seconds`, `team_seconds`, `contributors` and
+   `active_method` (for example `save-gaps-v1:15m:5m`, so a later parameter change
+   can be told apart). No per-person values are stored.
+3. **Capture at write time**, as `metrics_signals.py` already does. A
+   `nofo_import` event sets `imported_at`. The first live `attachment` print sets
+   `first_download_at` with the same "keep the earliest" conditional update, then
+   computes the staff and team seconds for that window. That's one indexed query
+   over one NOFO's events. `first_live_at` stays unchanged.
+4. **Estimator module** `nofos/nofos/metrics_active_time.py`: the pure interval
+   functions from this experiment and the query, with the parameters as module
+   constants.
+5. **Management command** `backfill_active_time` with `--dry-run`. It first checks
+   that the History index is complete, then fills facts for NOFOs imported since
+   `METRICS_SINCE`. It prints only aggregate output: counts, medians by OpDiv,
+   NOFOs with no eligible events, and invariant failures. Older live prints have
+   no `mode` and are treated as downloads; the command reports how many.
+6. **Dashboard** behind a new Constance switch `BUILDER_METRICS_ACTIVE_TIME_ENABLED`
+   (default off, help text explains the pilot): `staff_time_to_first_download_by_month`
+   in `metrics.py`, `activeTimeHours` in the JSON payload, the card and tile as
+   mocked, and "No data" below the 5-NOFO cohort minimum.
+7. **Tests**: estimator invariants and edge cases (single save, clamping, overlaps,
+   excluded groups, anonymous events); signal capture, including preview vs.
+   download and copies; OpDiv filtering; the cohort minimum; the switch on and off
+   without a restart; the command's dry run.
+8. **Docs**: a section in [BUILDER_METRICS.md](../../BUILDER_METRICS.md) covering the
+   definition, limits, switch, rollout and rollback, plus a `DECISIONS.md` entry for
+   the chosen definition. No editor task changes, because editors' workflows
+   don't change.
+
+Decide in that PR whether the elapsed card also moves to `first_download_at` and
+imported NOFOs only (recommended, so both cards share a cohort), or keeps its
+current definition with a note.
+
+## Validation plan
+
+- **Invariants**, automated and in the command's report: for every NOFO, each
+  person ≤ elapsed, team ≤ elapsed, team ≤ staff ≤ contributors × elapsed.
+- **Reconciliation with elapsed time**: for each month and OpDiv, the staff-time
+  cohort is the elapsed cohort minus copies and NOFOs without a download. The
+  command reports both counts and the difference. Report the median ratio of team
+  time to elapsed time as a sanity check (expected to be well under 1).
+- **Coverage**: the share of cohort NOFOs with no eligible events (for example,
+  only Bloomworks edits), reported, not hidden.
+- **Sensitivity**: rerun the dry run with gaps of 10, 15 and 30 minutes. If the
+  median changes by more than about 25% between 10 and 30, the parameter choice is
+  driving the answer. Revise the definition before showing it.
+- **Ground truth (CDC pilot)**: 3–5 CDC designers note start and stop times for
+  each Builder sitting on the NOFOs they work on for 2–4 weeks, using a simple
+  shared sheet. Compare per NOFO. Success: the estimate is at or below the logged
+  time for at least 80% of NOFOs (it's meant to be a lower bound), and the median
+  ratio of estimated to logged time is at least 0.6. Agree the thresholds with
+  CDC before the pilot starts.
+
+## Rollout plan
+
+| Stage | What happens | Move on when | Stop or revise when |
+| --- | --- | --- | --- |
+| 1. Merge | Follow-up PR merged with the switch off. Capture starts for new prints. | CI green and the migration applied in the normal deploy | — |
+| 2. Dev checks | In the development environment: confirm the History index is backfilled, run `backfill_active_time --dry-run`, then for real. Check invariants, runtime and coverage. | No invariant failures; the command finishes in reasonable time | Invariant failures, or a large share of NOFOs with no events: fix before going further |
+| 3. Production dry run | Bloomworks runs the dry run in production and shares only the aggregate output with CDC. | Numbers look plausible to CDC | CDC finds them implausible: revise parameters or stop |
+| 4. CDC pilot | Backfill production, then run the 2–4 week time-log comparison. Switch still off. | Pilot thresholds met | Thresholds missed: revise (a different gap, or reconsider option B) or stop and record why in `DECISIONS.md` |
+| 5. Expose | Turn on `BUILDER_METRICS_ACTIVE_TIME_ENABLED` in Constance. Metrics viewers see the card. | — | Rollback: turn the switch off. Captured facts stay; nothing else changes. |
+
+Monitoring after stage 5: rerun the dry run monthly for invariants and coverage, and
+watch for a jump in NOFOs with no events, which would mean an editing path stopped
+writing audit events.
+
+## Privacy and sensitivity
+
+- Option A collects nothing new. It derives totals from audit events Builder
+  already keeps.
+- Only per-NOFO totals are stored, never per-person durations. The dashboard
+  shows only medians across a cohort of at least 5 NOFOs.
+- Say clearly, in the dashboard definition and in BUILDER_METRICS.md, that this
+  measures how long NOFOs take, not how well individuals perform. Even so, check
+  with the HHS privacy contact before stage 3, because time derived per person is
+  sensitive whatever we intend.
+
+## Open questions for product and CDC
+
+- Is staff time (summed) the number CDC wants, or team time (wall clock)? This
+  spike recommends staff time as the headline and team time in the monthly table.
+- Should the elapsed card also switch to first download and imported-only NOFOs?
+  That changes historical values slightly.
+- Should Bloomworks help on a CDC NOFO count as CDC staff time? This plan excludes
+  it, the same as the rest of the dashboard.
+- Is reimporting a revised Word document real work to count? Here the reimport
+  event counts as a save, but the Word editing before it doesn't.
+
+## Files in this folder
+
+| File | Purpose |
+| --- | --- |
+| [active_time_experiment.py](active_time_experiment.py) | The estimator prototype and the synthetic scenarios. Prints the tables above. |
+| [mockup_seed.py](mockup_seed.py) | Seeds invented metric facts and a synthetic superuser for the mockup. |
+| [capture_mockup.js](capture_mockup.js) | Adds the proposed card to the real page and captures the screenshots. |
+| `mockup-*.png` | The screenshots listed above. |
+
+## Reproduce
+
+Tested with Python 3.14.6 and Playwright 1.63.0 (Chromium). From `nofos/`, with
+dependencies installed (`poetry install`):
+
+```bash
+# Experiment (prints the tables above)
+DATABASE_URL=sqlite:////tmp/active-time-1446.sqlite3 \
+  poetry run python ../documentation/review-evidence/1446/active_time_experiment.py
+
+# Mockup: seed, run Builder with the clock at Nov 24 2026, then capture
+DATABASE_URL=sqlite:////tmp/mockup-1446.sqlite3 \
+  poetry run python ../documentation/review-evidence/1446/mockup_seed.py   # prints a session id
+DATABASE_URL=sqlite:////tmp/mockup-1446.sqlite3 poetry run python -c "
+from freezegun import freeze_time; freeze_time('2026-11-24 12:00:00', tick=True).start()
+import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'bloom_nofos.settings')
+from django.core.management import execute_from_command_line
+execute_from_command_line(['manage.py', 'runserver', '127.0.0.1:8001', '--noreload'])" &
+cd ../documentation/review-evidence/1446 && node capture_mockup.js <session id> .
+```
+
+Both scripts refuse to run unless `DATABASE_URL` names a new SQLite file, so
+they can't touch a shared database.
