@@ -22,6 +22,19 @@ ignore:
   - fix-state: wont-fix
   - fix-state: unknown
 
+  # CPython's advisory describes a Windows-only tarfile finding. Both NOFOs
+  # scans target the Debian Linux image.
+  # https://www.openwall.com/lists/oss-security/2026/11/23/18
+  # 3.14 backport: https://github.com/python/cpython/pull/161356
+  # Last checked: 2026-12-01. Review by 2026-12-08.
+  # Remove after the patched base image passes Anchore without this rule.
+  - vulnerability: CVE-2026-107784
+    package:
+      name: python
+      version: "3.14.10"
+      type: binary
+      location: "/usr/local/lib/libpython3.14.so.1.0"
+
   # Mirror the approved scoped SGG exception (PR #13179).
   # Track patch availability and removal across both repos in SGG issue #13178.
   # https://github.com/HHS/simpler-grants-gov/issues/13178
