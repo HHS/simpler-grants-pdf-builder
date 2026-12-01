@@ -73,6 +73,67 @@ Links are pinned to the baseline commit.
 | Request events are off, and no editing page sends an activity signal. | [settings.py `DJANGO_EASY_AUDIT_WATCH_REQUEST_EVENTS = False`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/bloom_nofos/settings.py#L603) | Reading without saving leaves no trace. That is the lower-bound limitation. |
 | `visible=False` events are updates that touch only `updated`, `status`, `hidden`, `optional`, `conditional_questions` or `filename`. | [history_index.py `EXCLUDED_FIELDS`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/history_index.py#L26) | Filtering on `visible=True` uses the History page's partial index and leaves out bookkeeping saves. It also leaves out a status-only change, which is minor. |
 
+### How the current elapsed chart is calculated
+
+The "Import → first live PDF" chart shows, for each month, the median time in
+hours from when a NOFO was created to when it was first printed in live mode,
+for NOFOs created that month
+([`time_to_first_live_pdf_by_month`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/metrics.py#L118)).
+It uses two timestamps on each NOFO's `MetricsNofo` row.
+
+**Start: `created_at`.** Set when the `Nofo` row is first saved
+([`record_nofo`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/metrics_signals.py#L41)).
+That happens on an import, and also when someone duplicates a NOFO or when the
+archived copy is made for a successor. Copies start their own clock.
+
+**End: `first_live_at`.** Set by
+[`record_activity`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/metrics_signals.py#L69),
+which runs on every audit event and keeps the earliest print event whose stored
+fields are `action = "nofo_print"` and `print_mode = ["live"]`. The
+[print view](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/views.py#L2625)
+decides `print_mode`:
+
+```python
+is_test_pdf = not config.DOCRAPTOR_LIVE_MODE                                # admin switch, default off
+is_test_pdf = cast_to_boolean(request.GET.get("is_test_pdf", is_test_pdf))  # URL wins if present
+```
+
+The two [print buttons](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/bloom_nofos/templates/includes/print_button.html)
+send different requests:
+
+| Button | Request | Recorded `print_mode` |
+| --- | --- | --- |
+| **Preview PDF** | `?mode=inline`, no `is_test_pdf` | `test` normally; **`live` while an admin has `DOCRAPTOR_LIVE_MODE` on** |
+| **Download PDF** | `?mode=attachment&is_test_pdf=false` | always `live` |
+
+The audit event
+([`create_nofo_audit_event`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/utils.py#L25))
+stores only `test` or `live`. It doesn't store whether the request was `inline`
+(Preview) or `attachment` (Download).
+
+What that means:
+
+- **Most of the time the chart measures what it claims.** With the switch off, a
+  preview is always `test`, so the only live prints are downloads.
+- **While the switch is on, previews also count.** `DOCRAPTOR_LIVE_MODE` is a
+  Constance setting in Django admin; its help text says watermarks return after
+  5 minutes. If someone previews a NOFO during that window and it's the NOFO's
+  earliest live print, the clock stops at the preview. The chart's definition
+  says "the first time someone downloads a finished, non-watermarked PDF," so the
+  code and the label disagree.
+- **The audit log can't separate the two afterwards.** Both cases are stored
+  identically, so the follow-up adds the request mode to the print event and uses
+  only `attachment` prints from then on.
+- A failed PDF generation doesn't count: the audit event is written only after
+  the PDF is generated.
+- The end point doesn't check who printed. A Bloomworks or staging user's live
+  download sets `first_live_at` too; only the NOFO's own group at creation
+  decides whether it's excluded.
+
+In practice the preview case is probably rare, since it needs the admin switch on
+and a preview to be a NOFO's first live print. It's still why the follow-up can't
+reuse `first_live_at` as the staff-time end point.
+
 ## Options compared
 
 | Option | What it counts | New data collected | History | Effort | Recommendation |
