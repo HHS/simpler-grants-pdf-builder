@@ -473,12 +473,26 @@ Ships with the card off.
    transaction, locking its `MetricsNofo` row, so concurrent prints can't leave
    totals calculated for a different end point. Each calculation is one indexed
    query over one NOFO's events.
+
+   **Reconcile when monthly eligibility expands.** Eligibility is monthly (see
+   [Metric definition](#metric-definition)), so a user's first eligible activity
+   in a month can make their earlier saves that month count, including on NOFOs
+   already downloaded. When `record_activity` creates a new `MetricsActivity` row
+   (`get_or_create` reports `created`), recompute the totals of every NOFO that
+   already has a `first_download_at` and that this user saved on during that
+   month, with the same per-NOFO lock. This happens at most once per user per
+   month. The rule is that stored totals always equal a fresh calculation from the
+   current records, so live capture and the backfill agree. Eligibility only ever
+   expands (rows are never removed), so no other trigger is needed.
 4. **Management command** `backfill_active_time` with `--dry-run`. It first checks
    that the History index is complete, then fills facts for NOFOs imported since
-   `METRICS_SINCE`. It prints only aggregate output: counts, medians by OpDiv,
-   NOFOs with no eligible events, invariant failures, and the counts and total
-   minutes of time between saves in each gap group (under 15, 15–60 and over 60
-   minutes).
+   `METRICS_SINCE`. It recomputes every completed NOFO from the current records,
+   so it agrees with live capture by construction. It prints only aggregate output:
+   counts, medians by OpDiv, NOFOs with no eligible events, invariant failures,
+   **NOFOs whose stored totals differed from the fresh calculation** (expected to
+   be zero after live capture; a non-zero count means capture missed a trigger),
+   and the counts and total minutes of time between saves in each gap group (under
+   15, 15–60 and over 60 minutes).
 5. **Dashboard** behind a new Constance switch `BUILDER_METRICS_ACTIVE_TIME_ENABLED`
    (default off; help text says what it shows and links to the guide):
    `staff_time_to_first_download_by_month`
@@ -490,8 +504,11 @@ Ships with the card off.
 6. **Tests**: estimator invariants and edge cases (single save, clamping, overlaps,
    excluded groups, anonymous events, a user who changes groups later); capture at
    first download, including an older download moving the end point earlier;
-   OpDiv filtering;
-   the cohort minimum; the switch on and off without a restart; the command's dry run.
+   the same-month sequence (a Bloomworks user saves on a NOFO, it's downloaded,
+   then they move to an OpDiv and edit another NOFO that month): live capture
+   updates the first NOFO's totals, and the backfill then reports no differences;
+   OpDiv filtering; the cohort minimum; the switch on and off without a restart;
+   the command's dry run.
 7. **Docs**: copy the [draft guide text](#draft-guide-text-for-builder_metricsmd)
    into [BUILDER_METRICS.md](../../BUILDER_METRICS.md), updated to the final
    behavior, and add a `DECISIONS.md` entry for the chosen method. The card's "How
@@ -502,6 +519,9 @@ Neither PR changes how editors work, so neither needs an
 
 ## Validation plan
 
+- **Capture matches backfill**: the backfill reports how many NOFOs' stored
+  totals differ from a fresh calculation. It should be zero; anything else means
+  a recalculation trigger was missed.
 - **Invariants**, automated and in the command's report: for every NOFO, each
   person ≤ elapsed, team ≤ elapsed, team ≤ staff ≤ contributors × elapsed.
 - **Reconciliation with elapsed time**: after PR A, both cards should cover the
