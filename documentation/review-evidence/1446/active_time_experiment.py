@@ -178,6 +178,11 @@ def eligible_events(nofo, start, end):
     or staging, so a save counts only if its user has a row for that month.
     History from before those rows existed comes from the baseline migration,
     which used groups as they were then (see BUILDER_METRICS.md).
+
+    This is a monthly approximation: a row shows the user was eligible at some
+    point that month, not at each save. Someone who moves from Bloomworks to an
+    OpDiv mid-month has their earlier Bloomworks saves that month counted too
+    (see ``same_month_group_change``). Builder stores no group per save.
     """
     rows = list(
         DocumentAuditEvent.objects.filter(
@@ -337,6 +342,26 @@ def truth(sittings, start, end):
     return person / 3600, team / 3600
 
 
+def same_month_group_change():
+    """Show the monthly approximation: a mid-month move counts earlier saves.
+
+    A Bloomworks user edits one NOFO, moves to CDC later the same month and edits
+    another. The CDC activity creates a MetricsActivity row for the month, so the
+    earlier Bloomworks saves on the first NOFO count as well.
+    """
+    mover = user("mover@example.com", "bloom")
+    first, sub = make_nofo("G-before-move", mover, at(10, 9))
+    sitting(mover, sub, at(10, 9), at(10, 10), max_gap=5)
+    window = (at(10, 8), at(10, 11))
+    before_move = len(eligible_events(first, *window))
+    mover.group = "cdc"
+    mover.save()
+    second, sub = make_nofo("G-after-move", mover, at(11, 9))
+    sitting(mover, sub, at(11, 9), at(11, 10), max_gap=5)
+    after_move = len(eligible_events(first, *window))
+    return before_move, after_move
+
+
 def main():
     call_command("migrate", verbosity=0)
     scenarios = build()
@@ -392,6 +417,12 @@ def main():
         print(f"| {label} | " + " | ".join(cells) + " |")
     medians = " | ".join(f"{median(ratios[(g, l)]):.2f}" for g in gaps for l in leads)
     print(f"| Median | {medians} |")
+    before_move, after_move = same_month_group_change()
+    print(
+        "\nSame-month group change: a Bloomworks user's saves on a NOFO counted "
+        f"{before_move} times before they moved to CDC and {after_move} times after "
+        "the move later that month (monthly approximation)."
+    )
     print("\nAll invariant assertions passed.")
 
 

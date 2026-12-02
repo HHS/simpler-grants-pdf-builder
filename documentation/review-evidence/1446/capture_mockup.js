@@ -31,8 +31,9 @@ const NOFOS_BY_GROUP = JSON.stringify({
   acf: [2, 2, 2],
 });
 // Share of the time between a person's saves that fell in 15–60 minute gaps
-// (by minutes, not by number of gaps). Lower means the estimate is more
-// trustworthy. Hidden with the median below the 5-NOFO minimum.
+// (by minutes, not by number of gaps). A high share warns that the estimate is
+// probably low; a low share doesn't show it's close. Hidden with the median
+// below the 5-NOFO minimum.
 const GAP_SHARE_BY_GROUP = JSON.stringify({ all: [14, 16, 13], cdc: [13, 15, 12] });
 
 const METRIC = `

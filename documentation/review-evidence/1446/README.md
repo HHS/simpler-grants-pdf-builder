@@ -11,9 +11,9 @@ audit tables in a local SQLite database, and a dashboard mockup captured from a
 local Builder. No deployed environment, production database or real user data
 was read. The experiment checks the estimator's mechanics, invariants and parameter
 sensitivity. **It does not show how accurate the estimate is for real editors.**
-That will come from production data once the feature is built: the card's monthly
-table shows how much of the time between saves falls in uncertain gaps (see the
-[rollout plan](#rollout-plan)).
+Production data can flag likely undercounting (the card's time-between-saves
+share), but only comparing the estimate with people's own account of their time
+can show how close it is (see the [rollout plan](#rollout-plan)).
 
 ## Recommendation: go, in stages, starting with existing audit records
 
@@ -55,7 +55,9 @@ be undercounted the most. So the card's monthly table shows, next to each median
 the share of time between saves that falls in 15–60 minute gaps: the gaps where
 real work may be dropped. If that share is high, the number is probably low, and
 browser-based tracking may turn out to be necessary to answer "how long does a NOFO
-take, including review".
+take, including review". A low share doesn't show the number is close: saves 90
+minutes apart give 0% while most of that time is dropped, and reading without
+saving is invisible either way.
 
 ## Metric definition
 
@@ -67,7 +69,7 @@ take, including review".
 | Staff time (headline) | For each eligible person who saved something on the NOFO, the length of their working sessions inside the window, added together. Two people working for the same hour count as two staff hours. This answers "how much staff time". Shown on the dashboard as **recorded editing time** (see [proposed chart wording](#proposed-chart-wording)). |
 | Team time (secondary) | Time when at least one eligible person was working. Overlaps count once. |
 | Working session | A person's saves no more than **15 minutes** apart are joined. Each save also adds up to **5 minutes** for the work before it, so a single save isn't counted as zero time. Everything is clamped to the window. |
-| Eligible people | Signed-in users outside the Bloomworks and staging groups, judged by their group **when they saved**, not their current group. This is the dashboard's existing rule: `MetricsActivity` already records an eligible user's group for each month they change a NOFO, and none for Bloomworks or staging, so a save counts only if its user has a row for that month. A later group move doesn't change earlier results. For history before those rows existed, the baseline migration used the groups available at the time ([BUILDER_METRICS.md](../../BUILDER_METRICS.md#historical-metrics)); the backfill reports how many saves rely on that fallback. |
+| Eligible people | Signed-in users outside the Bloomworks and staging groups, judged by **month**, not by their current group. This reuses the dashboard's existing records: `MetricsActivity` stores one row per eligible user per month they change a NOFO, and none for Bloomworks or staging, so a save counts if its user has a row for that month. A later group move doesn't change earlier months. It is a monthly approximation, not per-save eligibility: someone who moves from Bloomworks to an OpDiv mid-month has their earlier Bloomworks saves that month counted too, because Builder stores no group per save. Exact per-save eligibility would need new data recorded with each save. For history before those rows existed, the baseline migration used the groups available at the time ([BUILDER_METRICS.md](../../BUILDER_METRICS.md#historical-metrics)); the backfill reports how many saves rely on that fallback. |
 | Events | Audit events owned by the NOFO through the History index (`DocumentAuditEvent`, `visible=True`): NOFO, section and subsection creates, updates and deletes, plus import, reimport and print events. |
 | Dashboard value | Median per NOFO, grouped by import month, like the elapsed metric. |
 
@@ -179,8 +181,10 @@ every call.
 | F | A copy with no import event, so it has no start point. |
 
 After the scenarios are built, the designer moves to Bloomworks and the helper to
-CDC. Results are unchanged, which shows eligibility follows the group at the time
-of each save, not the current group.
+CDC. Results are unchanged, which shows eligibility doesn't follow the current
+group. A separate check shows the monthly approximation: a Bloomworks user's saves
+on one NOFO count 0 times before they move to CDC, and all 24 count once they've
+moved and edited another NOFO later the same month.
 
 Results with a 15-minute idle gap and 5-minute lead-in:
 
@@ -304,7 +308,7 @@ explains them.
 | Column | What it shows | How to read it |
 | --- | --- | --- |
 | NOFOs | How many NOFOs are behind the month's median: imported that month, with a first Download PDF. Shown even when the median is hidden. | The sample size. It also explains a "No data" month (fewer than 5). |
-| Time in 15–60 min gaps | Of all the time between a person's consecutive saves on these NOFOs, the share that fell in gaps of 15 to 60 minutes. Measured by minutes, not by number of gaps, so a 55-minute gap weighs more than a 16-minute one. Hidden with the median. | A warning light for how much work the number may be missing. These gaps are counted as 5 minutes, so real work in them is dropped. **Lower is more trustworthy**: under about 15%, people save often and the number is probably close; around 30% or more, much of the work may be happening between saves and the real figure is probably noticeably higher. The cut-offs are rough until there's real data. |
+| Time in 15–60 min gaps | Of all the time between a person's consecutive saves on these NOFOs, the share that fell in gaps of 15 to 60 minutes. Measured by minutes, not by number of gaps, so a 55-minute gap weighs more than a 16-minute one. Hidden with the median. | A warning sign, not a measure of accuracy. These gaps are credited only 5 minutes, so real work in them is dropped: **a high share means the number is probably low.** A low share doesn't mean it's close: saves 90 minutes apart give 0% while most of that time is dropped, overnight gaps aren't in this share, and reading without saving is invisible either way. Only comparing with people's own account of their time shows how close the number is. |
 
 **Existing elapsed card**, updated to share the new end point and cohort:
 
@@ -373,7 +377,8 @@ for review. The card's "How to read this number" link points to that section.
 > - Work outside NOFO Builder, such as editing in Word, email or meetings.
 > - Preview PDFs: the end point is the first Download PDF.
 > - Copies of NOFOs, and Bloomworks and staging accounts (judged by each person's
->   group when they saved).
+>   group in the month they saved; someone who joins an OpDiv mid-month has that
+>   whole month counted).
 >
 > Real effort is usually higher than the number. Occasionally it's a little lower,
 > because short pauses between saves count as work.
@@ -388,14 +393,14 @@ for review. The card's "How to read this number" link points to that section.
 > | NOFOs | How many NOFOs are behind the median: imported that month, with a first Download PDF. Fewer than 5 shows "No data", so a small group can't reveal one person's time. |
 > | Time in 15–60 min gaps | Of all the time between a person's saves, the share that fell in gaps of 15 to 60 minutes. These are the gaps where real work may be dropped. |
 >
-> Use the last column to judge how much to trust the number. **Lower is more
-> trustworthy.**
+> Use the last column as a warning sign. Gaps of 15 to 60 minutes are credited
+> only 5 minutes, so **a high share means the real figure is probably noticeably
+> higher** than the number.
 >
-> - **Under about 15%:** people save often, and the number is probably close.
-> - **Around 30% or more:** much of the work may happen between saves, and the
->   real figure is probably noticeably higher.
->
-> These cut-offs are rough guides, not exact thresholds.
+> A low share doesn't prove the number is close. Saves 90 minutes apart give 0%
+> while most of that time is dropped, and reading without saving never shows up.
+> The only way to know how close it is: compare it with how long people say a
+> NOFO took them.
 >
 > ### Why it's based on saves
 >
@@ -509,14 +514,17 @@ Neither PR changes how editors work, so neither needs an
 - **Coverage**: the share of cohort NOFOs with no eligible events (for example,
   only Bloomworks edits), reported, not hidden.
 - **Time between saves**: the command reports counts and total minutes per gap
-  group, and the card shows the 15–60 minute share by month. Treat it as a warning
-  light, not proof of accuracy: lower is more trustworthy.
+  group, and the card shows the 15–60 minute share by month. It's a one-way
+  warning sign: a high share means the estimate is probably low, but a low share
+  doesn't show it's close (saves 90 minutes apart give 0%).
 - **Sensitivity**: rerun the dry run with gaps of 10, 15 and 30 minutes. If the
   median changes by more than about 25% between 10 and 30, the parameter choice is
   driving the answer. Revise the values before turning the card on.
-- **Sanity check (optional)**: ask a few designers roughly how long a recent NOFO
-  took them in NOFO Builder and compare. Not a formal pilot; just a check that the
-  numbers are in a believable range.
+- **Comparison with people's own time (optional)**: ask a few designers roughly
+  how long a recent NOFO took them in NOFO Builder and compare. Not a formal pilot.
+  It's optional by product decision, but it's the only check here that says how
+  close the estimate is; everything else can only show it's consistent or flag
+  undercounting.
 
 ## Rollout plan
 
@@ -525,7 +533,7 @@ Neither PR changes how editors work, so neither needs an
 | 1. PR A | Merged and deployed. Print events record the request mode; the elapsed card moves to import → first Download PDF. | CI green and the migration applied in the normal deploy | — |
 | 2. PR B | Merged and deployed with `BUILDER_METRICS_ACTIVE_TIME_ENABLED` off. Totals are calculated for new downloads. | CI green and the migration applied | — |
 | 3. Dev checks | In the development environment: confirm the History index is backfilled, run `backfill_active_time --dry-run`, then for real. Check invariants, runtime and coverage. | No invariant failures; the command finishes in reasonable time | Invariant failures, or a large share of NOFOs with no events: fix before going further |
-| 4. Production backfill | Run the backfill in production and read its output: medians by OpDiv, coverage, invariant failures and time between saves. Optionally do the sanity check with a few designers. | The numbers look believable and the 15–60 minute share isn't high | The numbers look implausible or the 15–60 minute share is high: adjust the values, keep the card off, or reconsider browser tracking |
+| 4. Production backfill | Run the backfill in production and read its output: medians by OpDiv, coverage, invariant failures and time between saves. Optionally compare with a few designers' own estimates. | No invariant failures, the numbers look believable, and the 15–60 minute share isn't high. This doesn't establish accuracy; the card's wording says it's an estimate | Invariant failures, implausible numbers or a high 15–60 minute share: adjust the values, keep the card off, or reconsider browser tracking |
 | 5. Turn on | Check `BUILDER_METRICS_ACTIVE_TIME_ENABLED` in Constance. Metrics viewers see the card and tile. | — | Rollback: uncheck the switch. Calculated values stay; nothing else changes. |
 
 After stage 5, keep an eye on the card's NOFO counts and 15–60 minute share, and
