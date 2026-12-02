@@ -63,7 +63,7 @@ early that browser-based tracking may turn out to be necessary.
 | Staff time (headline) | For each eligible person who saved something on the NOFO, the length of their working sessions inside the window, added together. Two people working for the same hour count as two staff hours. This answers "how much staff time". Shown on the dashboard as **recorded editing time** (see [proposed chart wording](#proposed-chart-wording)). |
 | Team time (secondary) | Time when at least one eligible person was working. Overlaps count once. |
 | Working session | A person's saves no more than **15 minutes** apart are joined. Each save also adds up to **5 minutes** for the work before it, so a single save isn't counted as zero time. Everything is clamped to the window. |
-| Eligible people | Signed-in users outside the Bloomworks and staging groups, the same exclusion as the rest of the dashboard. |
+| Eligible people | Signed-in users outside the Bloomworks and staging groups, judged by their group **when they saved**, not their current group. This is the dashboard's existing rule: `MetricsActivity` already records an eligible user's group for each month they change a NOFO, and none for Bloomworks or staging, so a save counts only if its user has a row for that month. A later group move doesn't change earlier results. For history before those rows existed, the baseline migration used the groups available at the time ([BUILDER_METRICS.md](../../BUILDER_METRICS.md#historical-metrics)); the backfill reports how many saves rely on that fallback. |
 | Events | Audit events owned by the NOFO through the History index (`DocumentAuditEvent`, `visible=True`): NOFO, section and subsection creates, updates and deletes, plus import, reimport and print events. |
 | Dashboard value | Median per NOFO, grouped by import month, like the elapsed metric. |
 
@@ -171,6 +171,8 @@ every call.
 | B | Two designers editing in parallel. |
 | C | A 90-minute review with only three saves. |
 | D | A Bloomworks helper also edits. Their time is excluded. |
+
+After the scenarios are built, the designer moves to Bloomworks and the helper to CDC. Results are unchanged, which shows eligibility follows the group at the time of each save, not the current group.
 | E | A live **Preview PDF** two days before the download. |
 | F | A copy with no import event, so it has no start point. |
 
@@ -355,9 +357,13 @@ Ships with the card off.
 2. **Estimator module** `nofos/nofos/metrics_active_time.py`: the pure interval
    functions from this experiment and the query, with the parameters as module
    constants.
-3. **Capture at write time**, as `metrics_signals.py` already does: when PR A's
-   `first_download_at` is first set, compute the staff and team seconds for that
-   window. That's one indexed query over one NOFO's events.
+3. **Capture at write time**, as `metrics_signals.py` already does: whenever PR A's
+   `first_download_at` is set or moved earlier (an older download can arrive
+   later, for example from a backfill), recompute the staff and team seconds for
+   the new window. Do the end-point update and the totals write for a NOFO in one
+   transaction, locking its `MetricsNofo` row, so concurrent prints can't leave
+   totals calculated for a different end point. Each calculation is one indexed
+   query over one NOFO's events.
 4. **Management command** `backfill_active_time` with `--dry-run`. It first checks
    that the History index is complete, then fills facts for NOFOs imported since
    `METRICS_SINCE`. It prints only aggregate output: counts, medians by OpDiv,
@@ -368,7 +374,9 @@ Ships with the card off.
    mocked with the [proposed wording](#proposed-chart-wording), and "No data"
    below the 5-NOFO cohort minimum.
 6. **Tests**: estimator invariants and edge cases (single save, clamping, overlaps,
-   excluded groups, anonymous events); capture at first download; OpDiv filtering;
+   excluded groups, anonymous events, a user who changes groups later); capture at
+   first download, including an older download moving the end point earlier;
+   OpDiv filtering;
    the cohort minimum; the switch on and off without a restart; the command's dry run.
 7. **Docs**: a section in [BUILDER_METRICS.md](../../BUILDER_METRICS.md) covering the
    definition, limits, switch, rollout and rollback, plus a `DECISIONS.md` entry for
@@ -379,8 +387,8 @@ Neither PR changes how editors work, so neither needs an
 
 ## Validation plan
 
-- **Save gaps** (stage 0): the distribution of gaps between a person's consecutive
-  saves on a NOFO, before PR B is built. This is the earliest signal of how much
+- **Save gaps** (stage 0): counts and total minutes of the gaps between a person's
+  consecutive saves on a NOFO, before PR B is built. This is the earliest signal of how much
   editing the estimate will miss.
 - **Invariants**, automated and in the command's report: for every NOFO, each
   person ≤ elapsed, team ≤ elapsed, team ≤ staff ≤ contributors × elapsed.
@@ -405,7 +413,7 @@ Neither PR changes how editors work, so neither needs an
 
 | Stage | What happens | Move on when | Stop or revise when |
 | --- | --- | --- | --- |
-| 0. Save-gap check (after PR A, before PR B) | Bloomworks runs a one-off, aggregate-only query in production: for each person's consecutive saves on a NOFO, how often the gap is under 15 minutes, 15–60 minutes, and over 60 minutes. No names or NOFO titles leave the query. | Most gaps are under 15 minutes, so the method sees most editing | A large share of gaps fall between 15 and 60 minutes: the estimate would miss real work. Revisit the gap value, or discuss browser-based tracking with CDC before building |
+| 0. Save-gap check (after PR A, before PR B) | Bloomworks runs a one-off, aggregate-only query in production on each person's consecutive saves on a NOFO, grouped into under 15 minutes, 15–60 minutes and over 60 minutes. It reports both the **number of gaps** and the **total minutes** in each group, because many quick saves can outnumber a few long editing stretches that hold most of the time. Gap minutes can include idle time; they aren't measured editing time. No names or NOFO titles leave the query. | Treat the result as a screening signal, not proof of coverage: a small share of gap **minutes** in the 15–60 minute group suggests the estimate sees most of the work | The 15–60 minute group holds a large share of gap minutes, or the numbers otherwise raise concerns: revisit the gap value, or discuss browser-based tracking with CDC before building |
 | 1. Merge | PR A, then PR B, merged with the switch off. Capture starts for new prints. | CI green and the migrations applied in the normal deploy | — |
 | 2. Dev checks | In the development environment: confirm the History index is backfilled, run `backfill_active_time --dry-run`, then for real. Check invariants, runtime and coverage. | No invariant failures; the command finishes in reasonable time | Invariant failures, or a large share of NOFOs with no events: fix before going further |
 | 3. Production dry run | Bloomworks runs the dry run in production and shares only the aggregate output with CDC. | Numbers look plausible to CDC | CDC finds them implausible: revise parameters or stop |

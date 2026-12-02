@@ -60,9 +60,14 @@ from easyaudit.models import CRUDEvent  # noqa: E402
 from freezegun import freeze_time  # noqa: E402
 from users.models import BloomUser  # noqa: E402
 
-from nofos.models import DocumentAuditEvent, Nofo, Section, Subsection  # noqa: E402
+from nofos.models import (  # noqa: E402
+    DocumentAuditEvent,
+    MetricsActivity,
+    Nofo,
+    Section,
+    Subsection,
+)
 
-EXCLUDED_GROUPS = {"bloom", "staging"}  # same exclusion as metrics_signals.py
 MINUTE = timedelta(minutes=1)
 
 
@@ -160,20 +165,42 @@ def window_for(nofo):
 
 
 def eligible_events(nofo, start, end):
-    """Every attributed, history-visible audit event owned by the NOFO.
+    """Every attributed, history-visible audit event owned by the NOFO, from users
+    who were eligible when they made it.
 
     ``visible=True`` matches the History page and its partial index; it drops
     updates that touch only internal fields such as ``updated`` or ``status``.
+
+    Eligibility follows the dashboard's rule: a user's group *when the activity
+    happened*, not their current group. ``metrics_signals.record_activity``
+    already writes a ``MetricsActivity`` row (actor, month, group) for each
+    eligible user's NOFO, section or subsection change, and none for Bloomworks
+    or staging, so a save counts only if its user has a row for that month.
+    History from before those rows existed comes from the baseline migration,
+    which used groups as they were then (see BUILDER_METRICS.md).
     """
-    rows = DocumentAuditEvent.objects.filter(
-        document_content_type=ContentType.objects.get_for_model(Nofo),
-        document_id=nofo.pk,
-        visible=True,
-        datetime__gte=start,
-        datetime__lte=end,
-        event__user__isnull=False,
-    ).values_list("event__user_id", "event__user__group", "datetime")
-    return [(user, when) for user, group, when in rows if group not in EXCLUDED_GROUPS]
+    rows = list(
+        DocumentAuditEvent.objects.filter(
+            document_content_type=ContentType.objects.get_for_model(Nofo),
+            document_id=nofo.pk,
+            visible=True,
+            datetime__gte=start,
+            datetime__lte=end,
+            event__user__isnull=False,
+        ).values_list("event__user_id", "datetime")
+    )
+    eligible_months = set(
+        MetricsActivity.objects.filter(
+            actor__user_id__in={user for user, _ in rows}
+        ).values_list("actor__user_id", "month")
+    )
+
+    def month_of(when):
+        return timezone.localtime(when).date().replace(day=1)
+
+    return [
+        (user, when) for user, when in rows if (user, month_of(when)) in eligible_months
+    ]
 
 
 # --- Synthetic scenarios -----------------------------------------------------
@@ -289,6 +316,14 @@ def build():
     sitting(designer, sub, at(8, 9), at(8, 9, 30), max_gap=5)
     print_pdf(designer, nofo, at(8, 9, 31), "attachment")
     scenarios.append(("F", nofo, [(designer.pk, at(8, 9), at(8, 9, 30))]))
+
+    # Groups change after the work is done. Eligibility must not follow: the
+    # designer's earlier CDC work still counts, and the helper's earlier
+    # Bloomworks work is still excluded.
+    designer.group = "bloom"
+    designer.save()
+    helper.group = "cdc"
+    helper.save()
 
     return scenarios
 
