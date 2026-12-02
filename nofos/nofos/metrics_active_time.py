@@ -162,20 +162,28 @@ def _window_rows(nofo_id, start, end, using):
     )
 
 
-def eligible_events(nofo_id, start, end, using="default"):
-    """(user id, save time) for the NOFO's audit events in the window, from users
-    eligible in the month of each save.
+def window_snapshot(nofo_id, start, end, using="default"):
+    """One consistent audit-row snapshot for a NOFO's calculation window."""
+    return list(
+        _window_rows(nofo_id, start, end, using).values(
+            "pk", "event__user_id", "event__user_pk_as_string", "datetime"
+        )
+    )
+
+
+def _eligible_events(rows, using="default"):
+    """(user id, save time) from snapshot rows, for users eligible that month.
 
     Eligibility is monthly, like the dashboard's activity count: a save counts
     when its user has a MetricsActivity row for that month. Bloomworks and
     staging activity creates no row. Someone who joins an OpDiv mid-month has
     that whole month counted; Builder stores no group per save.
     """
-    rows = list(
-        _window_rows(nofo_id, start, end, using)
-        .filter(event__user__isnull=False)
-        .values_list("event__user_id", "datetime")
-    )
+    rows = [
+        (row["event__user_id"], row["datetime"])
+        for row in rows
+        if row["event__user_id"] is not None
+    ]
     eligible = set(
         MetricsActivity.objects.using(using)
         .filter(actor__user_id__in={user for user, _ in rows})
@@ -184,6 +192,16 @@ def eligible_events(nofo_id, start, end, using="default"):
     return [
         (user, when) for user, when in rows if (user, _month_start(when)) in eligible
     ]
+
+
+def eligible_events(nofo_id, start, end, using="default"):
+    """Eligible audit events in the window.
+
+    This public helper loads a snapshot for callers that only need events. A
+    recalculation passes its snapshot to ``_eligible_events`` so estimate and
+    source-loss metadata cannot come from different audit populations.
+    """
+    return _eligible_events(window_snapshot(nofo_id, start, end, using), using)
 
 
 def source_events(nofo_id, start, end, using="default"):
@@ -199,7 +217,7 @@ def source_event_ids(nofo_id, start, end, using="default"):
     )
 
 
-def source_lost(fact, using="default"):
+def source_lost(fact, rows):
     """Were records deleted from the window the stored totals were built for?
 
     The window is the one stored with the totals (``totals_from`` to
@@ -209,29 +227,27 @@ def source_lost(fact, using="default"):
     user id string remains means an account was deleted, which also hides that
     person's saves.
     """
-    rows = _window_rows(fact.pk, fact.totals_from, fact.totals_until, using)
     if fact.source_event_ids is not None:
-        current_ids = {str(pk) for pk in rows.values_list("pk", flat=True)}
+        current_ids = {str(row["pk"]) for row in rows}
         if not set(fact.source_event_ids).issubset(current_ids):
             return True
-    elif rows.count() < fact.source_events:
+    elif len(rows) < fact.source_events:
         return True
-    return (
-        rows.filter(event__user__isnull=True)
-        .exclude(event__user_pk_as_string="")
-        .exists()
+    return any(
+        row["event__user_id"] is None and row["event__user_pk_as_string"]
+        for row in rows
     )
 
 
 # --- Recalculation -------------------------------------------------------------
 
 
-def calculate(fact, using="default"):
+def calculate(fact, rows, using="default"):
     """Fresh totals for a fact's current window, without saving them."""
     start, end = fact.imported_at, fact.first_download_at
-    result = estimate(eligible_events(fact.pk, start, end, using), start, end)
-    result["source_events"] = source_events(fact.pk, start, end, using)
-    result["source_event_ids"] = source_event_ids(fact.pk, start, end, using)
+    result = estimate(_eligible_events(rows, using), start, end)
+    result["source_events"] = len(rows)
+    result["source_event_ids"] = sorted(str(row["pk"]) for row in rows)
     result["failures"] = invariant_failures(result, start, end)
     return result
 
@@ -255,16 +271,32 @@ def _apply(fact, dry_run=False, using="default"):
         return SKIPPED, None
     if fact.first_download_at < fact.imported_at:
         return SKIPPED, None
-    has_totals = fact.source_events is not None and fact.totals_until is not None
+    has_totals = (
+        fact.source_events is not None
+        and fact.totals_from is not None
+        and fact.totals_until is not None
+    )
     same_window = has_totals and (fact.totals_from, fact.totals_until) == (
         fact.imported_at,
         fact.first_download_at,
     )
-    loss = has_totals and source_lost(fact, using)
+    current_rows = window_snapshot(
+        fact.pk, fact.imported_at, fact.first_download_at, using
+    )
+    stored_rows = (
+        current_rows
+        if same_window
+        else (
+            window_snapshot(fact.pk, fact.totals_from, fact.totals_until, using)
+            if has_totals
+            else None
+        )
+    )
+    loss = has_totals and source_lost(fact, stored_rows)
     if loss and same_window:
         # Keep what was captured before the records were deleted.
         return KEPT_AFTER_LOSS, None
-    result = calculate(fact, using)
+    result = calculate(fact, current_rows, using)
     new = {field: result[field] for field in STORED_FIELDS}
     old = {field: getattr(fact, field) for field in STORED_FIELDS}
     if loss:

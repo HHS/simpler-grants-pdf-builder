@@ -301,6 +301,28 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
         self.assertEqual(fact.staff_seconds, before.staff_seconds)
         self.assertIn(deleted_id, fact.source_event_ids)
 
+    def test_calculation_keeps_one_snapshot_when_an_event_is_deleted_mid_read(self):
+        _, fact = self.captured()
+        deleted = DocumentAuditEvent.objects.filter(
+            document_id=self.nofo.pk, datetime=at(1, 9, 20)
+        ).first()
+        deleted_id = str(deleted.pk)
+        original = active._eligible_events
+
+        def delete_after_snapshot(rows, using):
+            deleted.delete()
+            return original(rows, using)
+
+        with patch("nofos.metrics_active_time._eligible_events", delete_after_snapshot):
+            result = active.calculate(
+                fact,
+                active.window_snapshot(
+                    fact.pk, fact.imported_at, fact.first_download_at
+                ),
+            )
+
+        self.assertIn(deleted_id, result["source_event_ids"])
+
     def test_earlier_download_after_deletion_recalculates_within_the_new_window(self):
         helper, _ = self.captured()
         helper.delete()
