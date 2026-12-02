@@ -21,19 +21,19 @@ const ACTIVE = "[6.8, 6.1, 5.4]";
 
 const METRIC = `
       activeTime: {
-        title: "Import → first PDF download: staff time", unit: "median staff hours, minimum", type: "line", color: "var(--color--green)",
+        title: "Import → first PDF download: recorded editing time", unit: "median staff hours", type: "line", color: "var(--color--green)",
         good: "down", data: ${ACTIVE},
         fmt: function (v) { return v === null || v === undefined ? "No data" : v.toFixed(1) + " staff hrs"; },
-        def: "Estimated minimum hands-on time in NOFO Builder from import to the first Download PDF. Shows the median for NOFOs imported that month. Estimated from saved changes: one person's saves less than 15 minutes apart count as continuous work, and each save adds 5 minutes for the work before it. Everyone's time is added together, so two people working for an hour count as 2 staff hours. Not counted: reading or reviewing without saving, long editing stretches between saves, and work outside NOFO Builder such as Word, email or meetings. Copies of NOFOs and internal and staging accounts are excluded. Months with fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how individuals perform."
+        def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. Real effort is usually higher: reading, reviewing, long stretches of editing between saves, and work outside NOFO Builder (such as Word, email or meetings) aren't counted. Shows the median for NOFOs imported that month. One person's saves less than 15 minutes apart count as continuous work, and each save adds 5 minutes for the work before it. Everyone's time is added together, so two people working for an hour count as 2 staff hours. Copies of NOFOs and internal and staging accounts are excluded. Months with fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how individuals perform."
       },
       errorRate: {`;
 
 const ELAPSED_DEF_NOW =
   "The median — the middle value, half faster / half slower — time from a NOFO's first import to the first time someone downloads a finished, non-watermarked PDF for it. This is full calendar time, including any time a NOFO spent waiting on outside review, not just active editing.";
 const ELAPSED_DEF_PROPOSED =
-  "The median calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review, so it is much longer than the staff time. Preview PDFs and copies of NOFOs don't count.";
+  "The median calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review, so it is much longer than the recorded editing time. Preview PDFs and copies of NOFOs don't count.";
 
-const BANNER = `<div class="usa-alert usa-alert--info usa-alert--slim margin-bottom-3"><div class="usa-alert__body"><p class="usa-alert__text"><b>Mockup for #1446.</b> Synthetic data. The staff time card and tile are proposed, not built.</p></div></div>`;
+const BANNER = `<div class="usa-alert usa-alert--info usa-alert--slim margin-bottom-3"><div class="usa-alert__body"><p class="usa-alert__text"><b>Mockup for #1446.</b> Synthetic data. The recorded editing time card and tile are proposed, not built.</p></div></div>`;
 
 async function capture(context, name, fullPage) {
   await context.addCookies([{ name: "sessionid", value: sessionId, url: BASE }]);
@@ -45,7 +45,7 @@ async function capture(context, name, fullPage) {
       .replace("      errorRate: {", METRIC)
       .replace(
         '["timeToPdf", "Typical time to first PDF"],',
-        '["timeToPdf", "Typical time to first PDF"],\n      ["activeTime", "Typical staff time to first PDF (minimum)"],'
+        '["timeToPdf", "Typical time to first PDF"],\n      ["activeTime", "Typical recorded editing time"],'
       )
       .replace('<div class="metrics-page">', '<div class="metrics-page">' + BANNER)
       // Proposed rename and definition, so the two cards share an end point and cohort.

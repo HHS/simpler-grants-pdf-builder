@@ -57,7 +57,7 @@ early that browser-based tracking may turn out to be necessary.
 | Start | The NOFO's first `nofo_import` audit event. Copies (`duplicate_nofo`) have none and are left out. |
 | End | The NOFO's first live PDF downloaded with **Download PDF**: a `nofo_print` event with `print_mode` live and request mode `attachment`. **Preview PDF** never counts, even while `DOCRAPTOR_LIVE_MODE` makes previews unwatermarked. |
 | Elapsed time | End minus start, as today (calendar time, including nights, weekends and review waits). |
-| Staff time (headline) | For each eligible person who saved something on the NOFO, the length of their working sessions inside the window, added together. Two people working for the same hour count as two staff hours. This answers "how much staff time". |
+| Staff time (headline) | For each eligible person who saved something on the NOFO, the length of their working sessions inside the window, added together. Two people working for the same hour count as two staff hours. This answers "how much staff time". Shown on the dashboard as **recorded editing time** (see [proposed chart wording](#proposed-chart-wording)). |
 | Team time (secondary) | Time when at least one eligible person was working. Overlaps count once. |
 | Working session | A person's saves no more than **15 minutes** apart are joined. Each save also adds up to **5 minutes** for the work before it, so a single save isn't counted as zero time. Everything is clamped to the window. |
 | Eligible people | Signed-in users outside the Bloomworks and staging groups, the same exclusion as the rest of the dashboard. |
@@ -220,20 +220,20 @@ also renames the elapsed card to "Import → first PDF download: elapsed time" a
 gives it the updated definition, so the pair reads together. Both cards use the
 [proposed chart wording](#proposed-chart-wording). The page shows a "Mockup for
 #1446" banner. Nothing was changed in Builder. First captured December 1, 2026;
-recaptured December 2, 2026 with the revised wording, from the same seeded
+recaptured December 2, 2026 with the proposed chart wording, from the same seeded
 database and baseline commit.
 
 | Capture | Caption |
 | --- | --- |
 | [Time cards](mockup-time-cards.png) | The elapsed card is renamed, and the new staff-time card sits next to it with its full definition. 1280 px wide, captured at 2×. |
-| [Glance tiles](mockup-kpi-row.png) | "Typical staff time to first PDF (minimum): 5.4 staff hrs" next to "Typical time to first PDF: 7.0 days". 2×. |
+| [Glance tiles](mockup-kpi-row.png) | "Typical recorded editing time: 5.4 staff hrs" next to "Typical time to first PDF: 7.0 days". 2×. |
 | [Full page](mockup-dashboard.png) | The whole dashboard at 1280 px, 1×. |
 | [Phone width](mockup-dashboard-mobile.png) | iPhone 13 viewport, 1×. Cards stack. The definition is long but readable. |
 
 Design notes for the follow-up:
 
 - A seventh glance tile leaves one tile alone on the last row at desktop width.
-  Either accept that or show staff time under the elapsed value in the same tile.
+  Either accept that or show recorded editing time under the elapsed value in the same tile.
   The mockup shows the simplest option.
 - The definition is long because the lower-bound caveat must stay with the number.
   Keep the sentence about reading and outside work even if the rest is trimmed.
@@ -243,34 +243,38 @@ Design notes for the follow-up:
 
 ## Proposed chart wording
 
-Metrics viewers need to know, from the card alone, that this is a minimum and what
-it leaves out. The mockup uses this wording. Each sentence answers a question a
+Metrics viewers need to know, from the card alone, what the number counts and
+which way the real effort lies. The card is named after what it actually counts,
+**recorded editing time**, instead of adding a qualifier such as "minimum". That
+word was considered and dropped: next to "Typical" it reads like the smallest
+value, and it isn't strictly true, because the 5-minute credit per save can add
+a little time. The mockup uses this wording. Each sentence answers a question a
 viewer would otherwise have to ask.
 
 **New card**
 
-- Title: **Import → first PDF download: staff time**
-- Unit: **median staff hours, minimum**
-- Glance tile label: **Typical staff time to first PDF (minimum)**
+- Title: **Import → first PDF download: recorded editing time**
+- Unit: **median staff hours**
+- Glance tile label: **Typical recorded editing time**
 - Definition:
 
-  > Estimated minimum hands-on time in NOFO Builder from import to the first
-  > Download PDF. Shows the median for NOFOs imported that month. Estimated from
-  > saved changes: one person's saves less than 15 minutes apart count as
-  > continuous work, and each save adds 5 minutes for the work before it.
-  > Everyone's time is added together, so two people working for an hour count
-  > as 2 staff hours. Not counted: reading or reviewing without saving, long
-  > editing stretches between saves, and work outside NOFO Builder such as Word,
-  > email or meetings. Copies of NOFOs and internal and staging accounts are
-  > excluded. Months with fewer than 5 NOFOs show “No data.” This describes how
-  > long NOFOs take, not how individuals perform.
+  > Staff time we can see from saved changes in NOFO Builder, from import to the
+  > first Download PDF. Real effort is usually higher: reading, reviewing, long
+  > stretches of editing between saves, and work outside NOFO Builder (such as
+  > Word, email or meetings) aren't counted. Shows the median for NOFOs imported
+  > that month. One person's saves less than 15 minutes apart count as continuous
+  > work, and each save adds 5 minutes for the work before it. Everyone's time is
+  > added together, so two people working for an hour count as 2 staff hours.
+  > Copies of NOFOs and internal and staging accounts are excluded. Months with
+  > fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how
+  > individuals perform.
 
 | Sentence | Why it's there |
 | --- | --- |
-| "Estimated minimum … from import to the first Download PDF" | States what's measured, the start and end, and that it's a floor, before any detail. |
-| "Estimated from saved changes …" | Explains why the number is lower than people's experience, and gives the two parameters so it can be checked. |
+| "Staff time we can see from saved changes … to the first Download PDF" | States what's measured, where it comes from, and the start and end, before any detail. |
+| "Real effort is usually higher: … aren't counted" | The most important limitation, and which way the real number lies. Keep it if the definition is ever shortened. |
+| "One person's saves less than 15 minutes apart …" | Explains how time is credited and gives the two values so it can be checked. |
 | "Everyone's time is added together …" | Prevents comparing staff hours directly with calendar hours on the card next to it. |
-| "Not counted: …" | The most important limitation. Keep it if the definition is ever shortened. |
 | "Copies … internal and staging accounts are excluded" | Explains why counts differ from "NOFOs created". |
 | "fewer than 5 NOFOs show 'No data'" | Explains empty months for small OpDivs. |
 | "not how individuals perform" | Sets expectations for agency viewers. |
@@ -282,11 +286,11 @@ viewer would otherwise have to ask.
 
   > The median calendar time from a NOFO's import to the first time someone
   > selects Download PDF, for NOFOs imported that month. Includes nights,
-  > weekends and time waiting on review, so it is much longer than the staff
-  > time. Preview PDFs and copies of NOFOs don't count.
+  > weekends and time waiting on review, so it is much longer than the recorded
+  > editing time. Preview PDFs and copies of NOFOs don't count.
 
-The "How historical metrics are preserved" panel should add one sentence: staff
-time is available from September 2026 for NOFOs whose saves were recorded, and
+The "How historical metrics are preserved" panel should add one sentence: recorded
+editing time is available from September 2026 for NOFOs whose saves were recorded, and
 NOFOs printed before the request mode was recorded treat any live print as a
 download.
 
