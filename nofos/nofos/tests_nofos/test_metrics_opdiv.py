@@ -44,7 +44,7 @@ class MetricsOpdivTests(TestCase):
                 ImportAttempt.objects.create(
                     user=user, nofo=nofo, warning_count=warnings
                 )
-                self.activity(user, nofo)
+                self.activity(user, nofo, action="nofo_import")
                 self.activity(user, nofo)
                 if group == "cdc":
                     ImportAttempt.objects.create(
@@ -59,17 +59,19 @@ class MetricsOpdivTests(TestCase):
         self.viewer = self.users["cdc"]
         self.url = reverse("nofos:builder_metrics")
 
-    def activity(self, user, nofo, live=False):
+    def activity(self, user, nofo, live=False, action=None):
+        if live:
+            fields = {"action": "nofo_print", "print_mode": ["live"]}
+        elif action:
+            fields = {"action": action}
+        else:
+            fields = {}
         CRUDEvent.objects.create(
             content_type=ContentType.objects.get_for_model(Nofo),
             object_id=str(nofo.pk),
             user=user,
             event_type=CRUDEvent.UPDATE,
-            changed_fields=(
-                json.dumps({"action": "nofo_print", "print_mode": ["live"]})
-                if live
-                else "{}"
-            ),
+            changed_fields=json.dumps(fields),
         )
 
     def values(self, group):
@@ -79,7 +81,7 @@ class MetricsOpdivTests(TestCase):
                 metrics.total_users_by_month,
                 metrics.active_users_by_month,
                 metrics.nofos_created_by_month,
-                metrics.time_to_first_live_pdf_by_month,
+                metrics.time_to_first_download_by_month,
                 metrics.import_error_rate_by_month,
                 metrics.avg_warnings_by_month,
             ]

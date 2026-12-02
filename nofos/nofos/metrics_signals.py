@@ -91,17 +91,46 @@ def record_activity(sender, instance, created, raw, using, **kwargs):
         nofo_id = UUID(str(instance.object_id))
     except (TypeError, ValueError):
         return
-    if (
-        not isinstance(fields, dict)
-        or fields.get("action") != "nofo_print"
-        or fields.get("print_mode") != ["live"]
-    ):
+    if not isinstance(fields, dict):
         return
-    # Conditional update makes concurrent/out-of-order prints keep the earliest time.
-    MetricsNofo.objects.using(using).filter(
-        id=nofo_id, created_at__lte=instance.datetime
-    ).filter(
-        Q(first_live_at__isnull=True) | Q(first_live_at__gt=instance.datetime)
-    ).update(
-        first_live_at=instance.datetime
+    record_nofo_milestones(
+        MetricsNofo.objects.using(using).filter(id=nofo_id),
+        fields,
+        instance.datetime,
     )
+
+
+def is_live_print(fields):
+    return fields.get("action") == "nofo_print" and fields.get("print_mode") == ["live"]
+
+
+def is_download(fields):
+    """A live print that wasn't a Preview PDF (#1448).
+
+    Download PDF sends mode "attachment"; Preview PDF sends "inline", which is
+    live only while DOCRAPTOR_LIVE_MODE is on. Print events recorded before the
+    mode was stored have none, and count as downloads: Download PDF is always
+    live, while a live preview needs the admin switch.
+    """
+    return is_live_print(fields) and fields.get("mode") != ["inline"]
+
+
+def keep_earliest(queryset, field, when):
+    """Set ``field`` to ``when`` unless an earlier value is already stored.
+
+    The conditional update makes concurrent or out-of-order events keep the
+    earliest time.
+    """
+    return queryset.filter(
+        Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__gt": when})
+    ).update(**{field: when})
+
+
+def record_nofo_milestones(facts, fields, when):
+    """Apply one NOFO audit event's import and print times to its fact row."""
+    if fields.get("action") == "nofo_import":
+        keep_earliest(facts, "imported_at", when)
+    if is_live_print(fields):
+        keep_earliest(facts.filter(created_at__lte=when), "first_live_at", when)
+    if is_download(fields):
+        keep_earliest(facts.filter(created_at__lte=when), "first_download_at", when)

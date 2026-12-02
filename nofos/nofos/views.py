@@ -104,7 +104,7 @@ from .metrics import (
     nofos_created_by_month,
     opdiv_choices,
     recent_import_errors,
-    time_to_first_live_pdf_by_month,
+    time_to_first_download_by_month,
     total_users_by_month,
     word_downloads_by_month,
 )
@@ -2653,6 +2653,7 @@ class PrintNofoAsPDFView(GroupAccessObjectMixin, DetailView):
                 document=nofo,
                 user=request.user,
                 is_test_pdf=is_test_pdf,
+                mode=mode,
             )
 
             # Download PDF (a finished, non-watermarked attachment) also keeps a
@@ -3392,7 +3393,7 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
             "totalUsers": total_users_by_month(months, group),
             "activeUsers": active_users_by_month(months, group),
             "nofosCreated": nofos_created_by_month(months, group),
-            "timeToPdfHours": time_to_first_live_pdf_by_month(months, group),
+            "timeToPdfHours": time_to_first_download_by_month(months, group),
             "errorRatePct": import_error_rate_by_month(months, group),
             "avgWarnings": avg_warnings_by_month(months, group),
             # Carried in the payload, not hardcoded in the template's JS, so the

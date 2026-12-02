@@ -85,8 +85,12 @@
       Later group changes do not rewrite earlier results. Internal and staging
       accounts are excluded using their group at signup for total users, and at
       the time of activity for usage and import quality. NOFOs use their group at creation.</p>
+    <p>Time to first PDF runs from a NOFO’s import to the first time someone
+      selects Download PDF. Preview PDFs and copies of NOFOs don’t count. PDFs
+      printed before NOFO Builder recorded which button was used count as
+      downloads if they were unwatermarked.</p>
     <p>A past month’s typical time to first PDF can still change when a NOFO
-      imported that month gets its first finished PDF later. The current month
+      imported that month gets its first Download PDF later. The current month
       is also still in progress.</p>
     <p>Older history was reconstructed from the records and groups available when
       history protection was introduced. Previously deleted records and earlier
@@ -160,9 +164,9 @@
         def: "Number of new NOFO records first imported into NOFO Builder that month."
       },
       timeToPdf: {
-        title: "Import → first live PDF", unit: "typical duration", type: "line", color: "var(--color--usa-link-hover)",
+        title: "Import → first PDF download: elapsed time", unit: "typical duration", type: "line", color: "var(--color--usa-link-hover)",
         good: "down", data: raw.timeToPdfHours, fmt: fmtDuration,
-        def: "The median — the middle value, half faster / half slower — time from a NOFO's first import to the first time someone downloads a finished, non-watermarked PDF for it. This is full calendar time, including any time a NOFO spent waiting on outside review, not just active editing."
+        def: "The median (middle value) calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review. Preview PDFs and copies of NOFOs don't count."
       },
       errorRate: {
         title: "Blocking import errors", unit: "% of attempts", type: "bar", color: "var(--color--usa-error-message)",

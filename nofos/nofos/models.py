@@ -1676,7 +1676,7 @@ class MetricsActor(models.Model):
 
 
 class MetricsNofo(models.Model):
-    """Creation cohort and earliest live print, independent of the source NOFO."""
+    """Creation cohort, import and first-PDF times, independent of the source NOFO."""
 
     id = models.UUIDField(primary_key=True, editable=False)
     created_at = models.DateTimeField(db_index=True)
@@ -1685,7 +1685,12 @@ class MetricsNofo(models.Model):
         max_length=16, blank=True, default="", db_index=True, editable=False
     )
 
+    # Earliest live print of any kind, including a live Preview PDF.
     first_live_at = models.DateTimeField(null=True)
+    # Earliest nofo_import event. Copies of NOFOs have none (#1448).
+    imported_at = models.DateTimeField(null=True, db_index=True)
+    # Earliest live print that wasn't a Preview PDF: the first Download PDF (#1448).
+    first_download_at = models.DateTimeField(null=True)
 
 
 class MetricsActivity(models.Model):

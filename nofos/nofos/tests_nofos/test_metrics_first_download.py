@@ -1,0 +1,265 @@
+"""Time to first PDF from import to the first Download PDF (#1448)."""
+
+import json
+from datetime import datetime
+from io import StringIO
+
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+from easyaudit.models import CRUDEvent
+from freezegun import freeze_time
+from users.models import BloomUser
+
+from nofos.metrics import (
+    month_boundaries,
+    time_to_first_download_by_month,
+    time_to_first_live_pdf_by_month,
+)
+from nofos.models import MetricsNofo, Nofo
+
+
+class FirstDownloadTests(TestCase):
+    def setUp(self):
+        self.months = month_boundaries(timezone.make_aware(datetime(2026, 9, 1)), 3)
+        self.user = BloomUser.objects.create_user(
+            email="designer@example.com", password=None, group="cdc"
+        )
+        with freeze_time("2026-09-10 12:00:00"):
+            self.nofo = self.make_nofo("CDC-001")
+            self.event(self.nofo, {"action": "nofo_import"})
+
+    def make_nofo(self, number, group="cdc"):
+        return Nofo.objects.create(
+            title=f"Synthetic {number}", number=number, opdiv="CDC", group=group
+        )
+
+    def event(self, nofo, fields):
+        return CRUDEvent.objects.create(
+            content_type=ContentType.objects.get_for_model(Nofo),
+            object_id=str(nofo.pk),
+            event_type=CRUDEvent.UPDATE,
+            user=self.user,
+            changed_fields=json.dumps(fields),
+        )
+
+    def print_event(self, nofo, print_mode="live", mode=None):
+        fields = {"action": "nofo_print", "print_mode": [print_mode]}
+        if mode:
+            fields["mode"] = [mode]
+        return self.event(nofo, fields)
+
+    def fact(self, nofo=None):
+        return MetricsNofo.objects.get(pk=(nofo or self.nofo).pk)
+
+    # --- Live capture ----------------------------------------------------------
+
+    def test_import_event_sets_imported_at(self):
+        self.assertEqual(
+            self.fact().imported_at,
+            timezone.make_aware(datetime(2026, 9, 10, 12)),
+        )
+
+    def test_live_preview_never_sets_the_download_time(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "inline")
+        fact = self.fact()
+        # The old measure still counts it; the new one doesn't.
+        self.assertIsNotNone(fact.first_live_at)
+        self.assertIsNone(fact.first_download_at)
+        self.assertEqual(
+            time_to_first_download_by_month(self.months), [None, None, None]
+        )
+        self.assertEqual(
+            time_to_first_live_pdf_by_month(self.months), [24.0, None, None]
+        )
+
+    def test_download_sets_the_end_point(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "inline")
+        with freeze_time("2026-09-13 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        self.assertEqual(
+            time_to_first_download_by_month(self.months), [72.0, None, None]
+        )
+
+    def test_test_prints_never_count(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "test", "attachment")
+            self.print_event(self.nofo, "test", "inline")
+        self.assertIsNone(self.fact().first_download_at)
+
+    def test_live_print_without_a_recorded_mode_counts_as_a_download(self):
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live")
+        self.assertEqual(
+            time_to_first_download_by_month(self.months), [48.0, None, None]
+        )
+
+    def test_earliest_download_is_kept_when_events_arrive_out_of_order(self):
+        with freeze_time("2026-10-10 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        with freeze_time("2026-11-01"):
+            self.print_event(self.nofo, "live", "attachment")
+        self.assertEqual(
+            self.fact().first_download_at,
+            timezone.make_aware(datetime(2026, 9, 12, 12)),
+        )
+
+    def test_reimport_does_not_move_the_start(self):
+        with freeze_time("2026-09-20"):
+            self.event(self.nofo, {"action": "nofo_reimport"})
+            self.event(self.nofo, {"action": "nofo_import"})
+        self.assertEqual(
+            self.fact().imported_at,
+            timezone.make_aware(datetime(2026, 9, 10, 12)),
+        )
+
+    def test_copies_are_left_out(self):
+        with freeze_time("2026-09-15 12:00:00"):
+            copy = self.make_nofo("CDC-001 (copy)")
+        with freeze_time("2026-09-16 12:00:00"):
+            self.print_event(copy, "live", "attachment")
+        self.assertIsNone(self.fact(copy).imported_at)
+        self.assertEqual(
+            time_to_first_download_by_month(self.months), [None, None, None]
+        )
+        # The old measure counted the copy.
+        self.assertEqual(
+            time_to_first_live_pdf_by_month(self.months), [24.0, None, None]
+        )
+
+    def test_cohort_is_the_import_month_and_follows_the_opdiv_filter(self):
+        with freeze_time("2026-10-01 12:00:00"):
+            hrsa = self.make_nofo("HRSA-001", group="hrsa")
+            self.event(hrsa, {"action": "nofo_import"})
+        with freeze_time("2026-10-03 12:00:00"):
+            self.print_event(hrsa, "live", "attachment")
+            self.print_event(self.nofo, "live", "attachment")
+        self.assertEqual(
+            time_to_first_download_by_month(self.months), [552.0, 48.0, None]
+        )
+        self.assertEqual(
+            time_to_first_download_by_month(self.months, "hrsa"), [None, 48.0, None]
+        )
+        self.assertEqual(
+            time_to_first_download_by_month(self.months, "cdc"), [552.0, None, None]
+        )
+
+    def test_excluded_groups_stay_excluded(self):
+        with freeze_time("2026-09-15 12:00:00"):
+            internal = self.make_nofo("BLOOM-001", group="bloom")
+            self.event(internal, {"action": "nofo_import"})
+        with freeze_time("2026-09-16 12:00:00"):
+            self.print_event(internal, "live", "attachment")
+        self.assertEqual(
+            time_to_first_download_by_month(self.months), [None, None, None]
+        )
+
+    @freeze_time("2026-09-30 12:00:00")
+    def test_metrics_command_prints_both_measures(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "inline")
+        with freeze_time("2026-09-13 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        out = StringIO()
+        call_command("builder_metrics", "--since", "2026-09", stdout=out)
+        header, row = out.getvalue().splitlines()[:2]
+        columns = dict(zip(header.split("\t"), row.split("\t")))
+        self.assertEqual(columns["median_hours_to_live_pdf"], "24.0")
+        self.assertEqual(columns["median_hours_to_first_download"], "72.0")
+
+    # --- Backfill --------------------------------------------------------------
+
+    def run_backfill(self, *args):
+        out = StringIO()
+        call_command("backfill_metrics_first_download", *args, stdout=out)
+        return out.getvalue()
+
+    def clear_facts(self):
+        MetricsNofo.objects.update(imported_at=None, first_download_at=None)
+
+    def test_backfill_fills_history_and_reports_what_it_used(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "inline")
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live")
+        self.clear_facts()
+
+        output = self.run_backfill()
+
+        fact = self.fact()
+        self.assertEqual(
+            fact.imported_at, timezone.make_aware(datetime(2026, 9, 10, 12))
+        )
+        self.assertEqual(
+            fact.first_download_at, timezone.make_aware(datetime(2026, 9, 12, 12))
+        )
+        self.assertIn(
+            "live prints with no recorded mode, counted as downloads: 1", output
+        )
+        self.assertIn("live Preview PDFs, not counted: 1", output)
+        self.assertIn("Updated first_download_at on 1 NOFOs", output)
+
+    def test_backfill_dry_run_writes_nothing(self):
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        self.clear_facts()
+
+        output = self.run_backfill("--dry-run")
+
+        self.assertIn("Would update imported_at on 1 NOFOs", output)
+        self.assertIn("Would update first_download_at on 1 NOFOs", output)
+        fact = self.fact()
+        self.assertIsNone(fact.imported_at)
+        self.assertIsNone(fact.first_download_at)
+
+    def test_backfill_is_idempotent_and_only_moves_times_earlier(self):
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        earlier = timezone.make_aware(datetime(2026, 9, 11, 9))
+        MetricsNofo.objects.filter(pk=self.nofo.pk).update(first_download_at=earlier)
+
+        first = self.run_backfill()
+        second = self.run_backfill()
+
+        self.assertEqual(self.fact().first_download_at, earlier)
+        self.assertIn("Updated first_download_at on 0 NOFOs", first)
+        self.assertIn("Updated imported_at on 0 NOFOs", second)
+
+    def test_backfill_skips_malformed_payloads(self):
+        for payload in ("null", "[]", "bad-json nofo_print"):
+            CRUDEvent.objects.create(
+                content_type=ContentType.objects.get_for_model(Nofo),
+                object_id=str(self.nofo.pk),
+                event_type=CRUDEvent.UPDATE,
+                changed_fields=payload,
+            )
+        self.run_backfill()
+        self.assertIsNone(self.fact().first_download_at)
+
+
+class FirstDownloadDashboardTests(TestCase):
+    def setUp(self):
+        self.viewer = BloomUser.objects.create_user(
+            email="viewer@example.com",
+            password="testpass123",
+            group="bloom",
+            force_password_reset=False,
+        )
+        self.viewer.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(self.viewer)
+
+    def test_card_uses_the_download_end_point(self):
+        response = self.client.get(reverse("nofos:builder_metrics"))
+        self.assertContains(response, "Import → first PDF download: elapsed time")
+        self.assertContains(response, "first time someone selects Download PDF")
+        self.assertContains(response, "Preview PDFs and copies of NOFOs don")
+        self.assertNotContains(response, "Import → first live PDF")

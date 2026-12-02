@@ -1,8 +1,8 @@
 # NOFO Builder usage & quality metrics
 
 The metrics dashboard supports issue #865 and reports total users, monthly active
-users, NOFOs created, time from import to first live PDF, blocking import errors,
-and warnings per successful import.
+users, NOFOs created, time from import to first PDF download, blocking import
+errors, and warnings per successful import.
 
 For how to investigate findings, distinguish document help from product changes,
 and propose priorities, see [quality review and triage](QUALITY_REVIEW_AND_TRIAGE.md).
@@ -142,15 +142,17 @@ and NOFOs. This addresses #873 under #865.
 - `MetricsActivity` records one eligible actor/month/group, using the application's
   local timezone. Eligibility is the user's group when activity occurs. A later
   move into or out of Bloomworks/staging affects future activity only.
-- `MetricsNofo` records the NOFO UUID, creation time, creation eligibility, and
-  earliest live PDF timestamp. It has no foreign key to the deletable NOFO.
+- `MetricsNofo` records the NOFO UUID, creation time, creation eligibility,
+  import time, earliest live PDF timestamp and earliest Download PDF timestamp
+  (see [Time to first PDF download](#time-to-first-pdf-download-1448)). It has no
+  foreign key to the deletable NOFO.
 - `ImportAttempt.metrics_included` freezes import-time user eligibility. Null
   means unknown, which is excluded from both import-quality calculations.
 
 Total users is eligible signups, not the number of currently existing accounts.
 Creation counts include subsequently deleted NOFOs. Distinct activity counts
 survive account and audit-record deletion. First-PDF duration is grouped by
-creation month: a first print in a later month intentionally adds a contribution
+import month: a first download in a later month intentionally adds a contribution
 to that earlier cohort. Reprints do not replace the first timestamp.
 
 ## Baseline and limits
@@ -177,6 +179,51 @@ There is no scheduled expiration for metric facts. This is separate from log and
 backup retention. Deliberate data corrections require a reviewed migration or
 management procedure identifying affected facts and the reason; there is no
 automatic reclassification or correction interface.
+
+## Time to first PDF download (#1448)
+
+The **Import → first PDF download: elapsed time** card shows, for NOFOs imported
+each month, the median calendar time from import to the first time someone
+selects **Download PDF**.
+
+- **Start:** the NOFO's first `nofo_import` audit event, stored as
+  `MetricsNofo.imported_at`. Copies of NOFOs (Duplicate, and the archived copy
+  made for a successor) have no import event and are left out. Reimports don't
+  move the start.
+- **End:** the first live print that wasn't a Preview PDF, stored as
+  `MetricsNofo.first_download_at`. The print audit event records which button
+  was used: `mode` is `inline` for Preview PDF and `attachment` for Download
+  PDF. A Preview PDF is unwatermarked only while `DOCRAPTOR_LIVE_MODE` is on, and
+  never counts.
+- **Older prints:** events recorded before the mode was stored have none. A
+  live one counts as a download, since Download PDF is always live and a live
+  preview needs the admin switch. This is a small approximation for history
+  only.
+
+Before #1448 the card used `first_live_at`, which counts any live print
+(including a live Preview PDF) and starts copies' clocks too. That field is still
+recorded. `python manage.py builder_metrics` prints both medians
+(`median_hours_to_live_pdf` and `median_hours_to_first_download`) so the change
+can be compared. Past months' values shift slightly as a result. Before and after
+screenshots: [review evidence for #1448](review-evidence/1448/README.md).
+
+### Rollout
+
+The migration only adds the two empty fields; it doesn't read the audit log.
+After deployment, fill them from existing audit events:
+
+```bash
+python manage.py backfill_metrics_first_download --dry-run
+python manage.py backfill_metrics_first_download
+```
+
+The dry run reports how many import events and live prints it found, how many
+prints had no recorded mode, how many live Preview PDFs it skipped, and how many
+NOFOs it would update. The command only ever moves a time earlier, so it's safe
+to run again: do so if prints were recorded while old and new application
+instances overlapped during the deploy. Until it has run, months before the
+deploy show "No data" on the card. New imports and downloads are captured as they
+happen.
 
 ## OpDiv filtering (#886)
 
