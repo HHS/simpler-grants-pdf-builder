@@ -31,3 +31,29 @@ monthly table and the panel and screenshots them:
 A screenshot alone does not establish accessibility or production behavior.
 Automated coverage is in `nofos/nofos/tests_nofos/test_metrics_first_download.py`,
 `test_print_view.py`, `test_utils.py` and `test_metrics_opdiv.py`.
+
+## Recorded editing time (PR B)
+
+- Captured: December 2, 2026, from the PR B branch (based on `main` at
+  `4c95da7`, which includes PR A).
+- Same environment as above. Data: the same 36 synthetic NOFOs, migrated, with
+  invented recorded-editing-time totals (medians of about 6–7 staff hours a month,
+  15–60 minute gap shares of 13–15%), set directly rather than calculated from
+  saves. The seed gives CDC 7–9 NOFOs a month and HRSA and ACF 2 each.
+- "Switch off" and "switch on" are the same server with
+  `BUILDER_METRICS_ACTIVE_TIME_ENABLED` changed in Constance between captures, with
+  no restart.
+
+| Capture | Caption |
+| --- | --- |
+| [Switch off: tiles](switch-off-kpi-row.png) | The glance tiles as on `main`: no recorded editing time tile. |
+| [Switch off: cards](switch-off-time-cards.png) | The elapsed card is followed by Blocking import errors, as on `main`. |
+| [Switch on: tiles](switch-on-kpi-row.png) | "Typical recorded editing time: 5.6 staff hrs" after "Typical time to first PDF". |
+| [Switch on: cards](switch-on-time-cards.png) | The new card sits after the elapsed card, with its definition and "How to read this number" link. |
+| [Switch on: monthly table](switch-on-monthly-table.png) | "View monthly data" open: Value, NOFOs and Time in 15–60 min gaps. All OpDivs. |
+| [Switch on, HRSA: cards](switch-on-hrsa-time-cards.png) | Filtered to HRSA: the elapsed card still shows values; recorded editing time is empty. |
+| [Switch on, HRSA: monthly table](switch-on-hrsa-monthly-table.png) | 2 NOFOs a month, so Value and the gap share show "No data" and the count explains why. |
+
+[capture_active_time.js](capture_active_time.js) captures these:
+`node capture_active_time.js <base url> <sessionid> <label> <output directory> [?group=…]`.
+Automated coverage is in `nofos/nofos/tests_nofos/test_metrics_active_time.py`.

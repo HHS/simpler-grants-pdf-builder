@@ -14,6 +14,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from easyaudit.models import CRUDEvent
 
+from nofos import metrics_active_time as active
 from nofos.metrics_signals import is_download, is_live_print, keep_earliest
 from nofos.models import MetricsNofo, Nofo
 
@@ -87,6 +88,8 @@ class Command(BaseCommand):
                     updates["imported_at"] += 1
                     if not dry_run:
                         keep_earliest(facts, "imported_at", when)
+                        # A longer window: recalculate recorded editing time.
+                        active.recalculate(fact.pk)
                 # The earliest download on or after the NOFO's creation, as the
                 # signal requires.
                 when = min(
@@ -99,6 +102,10 @@ class Command(BaseCommand):
                     updates["first_download_at"] += 1
                     if not dry_run:
                         keep_earliest(facts, "first_download_at", when)
+                        # A shorter window: recalculate recorded editing time
+                        # under the row lock, checked against the window the
+                        # stored totals were built for.
+                        active.recalculate(fact.pk)
 
         prefix = "Would update" if dry_run else "Updated"
         for label, count in counts.items():

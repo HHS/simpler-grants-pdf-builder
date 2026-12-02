@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db.models import Avg, Count, Max
 from django.utils import timezone
 
+from .metrics_active_time import MIN_NOFOS
 from .models import (
     ImportAttempt,
     MetricsActivity,
@@ -165,6 +166,40 @@ def time_to_first_download_by_month(months, group="all"):
         ]
         results.append(median(hours) if hours else None)
     return results
+
+
+def recorded_editing_time_by_month(months, group="all"):
+    """Recorded editing time from import to the first Download PDF (#1448).
+
+    Per import month: the median staff hours per NOFO, how many NOFOs that median
+    covers, and the share of time between saves that fell in 15–60 minute gaps.
+    The median and gap share are None below MIN_NOFOS, so a small group can't
+    show one person's time; the count is always shown.
+    """
+    hours, counts, gap_share = [], [], []
+    for start, end in months:
+        facts = list(
+            for_opdiv(
+                MetricsNofo.objects.filter(
+                    included=True,
+                    imported_at__gte=start,
+                    imported_at__lt=end,
+                    first_download_at__isnull=False,
+                    staff_seconds__isnull=False,
+                ),
+                group,
+            ).values_list("staff_seconds", "gap_uncertain_seconds", "gap_total_seconds")
+        )
+        counts.append(len(facts))
+        if len(facts) < MIN_NOFOS:
+            hours.append(None)
+            gap_share.append(None)
+            continue
+        hours.append(round(median(staff for staff, _, _ in facts) / 3600, 1))
+        uncertain = sum(u or 0 for _, u, _ in facts)
+        total = sum(t or 0 for _, _, t in facts)
+        gap_share.append(round(100 * uncertain / total) if total else None)
+    return {"hours": hours, "nofos": counts, "gapSharePct": gap_share}
 
 
 def import_error_rate_by_month(months, group="all"):

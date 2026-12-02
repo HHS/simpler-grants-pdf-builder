@@ -750,6 +750,11 @@ CONSTANCE_CONFIG = {
         "Enable saving new Word comparisons. Requires separate save permission. Metrics viewers can always access the comparison page and retained document names and results. Disabling prevents new saves without hiding or deleting records.",
         bool,
     ),
+    "BUILDER_METRICS_ACTIVE_TIME_ENABLED": (
+        False,
+        "Show the recorded editing time card and tile on the usage & quality metrics dashboard (/nofos/metrics). Totals are calculated whether or not this is on; run backfill_active_time after deploying so earlier NOFOs have totals. Changes apply without restarting workers; disable to hide the card again. See documentation/BUILDER_METRICS.md, Recorded editing time.",
+        bool,
+    ),
     "WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED": (
         WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED,
         "Record a content-free outcome for each Word download from the NOFO export page, the readability metrics panel and the Readability Checker. Changes apply without restarting workers; disable to stop recording. Existing rows stay until cleanup_word_download_attempts removes them.",

@@ -8,6 +8,39 @@ the shared [ADR template](template.md), and link the record here when relevant.
 
 ---
 
+## 2026-12-02 — Estimate recorded editing time from saved changes
+
+**Context:** #1446 asked how much hands-on staff time goes into a NOFO between
+import and the first Download PDF. The spike recommended estimating it from audit
+events NOFO Builder already records, rather than tracking activity in the browser.
+Implemented in #1448 (PR B of two), after the end-point fix below.
+
+**Decision:**
+
+- Estimate staff time per NOFO from saves: one person's saves no more than 15
+  minutes apart are joined, and each save adds 5 minutes for the work before it
+  (`save-gaps-v1:15m:5m`). Saves count from import up to, not including, the
+  first Download PDF, so live capture and the backfill see the same events.
+- Store only per-NOFO totals on `MetricsNofo`, never per-person times. Show the
+  median per import month, hidden below 5 NOFOs.
+- Judge eligibility by month, using the existing `MetricsActivity` rows, and
+  recalculate downloaded NOFOs when a user's first eligible activity in a month
+  makes their earlier saves count.
+- Keep stored totals when accounts or audit records are deleted, unless the
+  window moves (an earlier import or download). Each NOFO stores the window its
+  totals were built for, and live recalculation runs after the triggering
+  transaction commits, so late or overlapping saves and imports are counted.
+- Show the card behind `BUILDER_METRICS_ACTIVE_TIME_ENABLED` (off by default),
+  with the share of time between saves in 15–60 minute gaps as a warning sign. No
+  formal pilot; the card is turned on when the backfill output looks believable.
+
+**Alternatives considered:** browser activity tracking (would capture reading
+time, but is new per-person monitoring with new storage and code on every editing
+page); turning on easyaudit request events (large storage and privacy cost);
+designer time logs (ongoing effort; kept as an optional comparison only).
+
+---
+
 ## 2026-12-02 — Measure time to first PDF from import to the first Download PDF
 
 **Context:** The #1446 spike found that the dashboard's "Import → first live PDF"
