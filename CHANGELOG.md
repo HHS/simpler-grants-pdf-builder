@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.67.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.66.0...nofos-v3.67.0) (2026-12-02)
+
+
+### Features
+
+* add recorded editing time from import to first PDF download ([#1450](https://github.com/HHS/simpler-grants-pdf-builder/issues/1450)) ([105e9cf](https://github.com/HHS/simpler-grants-pdf-builder/commit/105e9cff6bb53ee8fdf08af736bd5849c45e0355))
+* save applicant notes as note callouts ([#1437](https://github.com/HHS/simpler-grants-pdf-builder/issues/1437)) ([#1438](https://github.com/HHS/simpler-grants-pdf-builder/issues/1438)) ([1f7c527](https://github.com/HHS/simpler-grants-pdf-builder/commit/1f7c527073f07be4139f5760d6a530008c669311))
+
+
+### Bug Fixes
+
+* distinguish ONC questions callouts ([#1444](https://github.com/HHS/simpler-grants-pdf-builder/issues/1444)) ([542a68a](https://github.com/HHS/simpler-grants-pdf-builder/commit/542a68a5ab902fe7e162f26e1c92ba989989cb3e))
+* measure time to first PDF from import to the first Download PDF ([#1449](https://github.com/HHS/simpler-grants-pdf-builder/issues/1449)) ([4c95da7](https://github.com/HHS/simpler-grants-pdf-builder/commit/4c95da7546e5466e650fca9fc647a1decb25cd79))
+* scope Windows tarfile finding out of Linux Builder scans ([#1445](https://github.com/HHS/simpler-grants-pdf-builder/issues/1445)) ([043d4f3](https://github.com/HHS/simpler-grants-pdf-builder/commit/043d4f3877bf001b4a69440140a122fa534700dc))
+* upgrade zstd and shadow packages in the Builder image ([#1435](https://github.com/HHS/simpler-grants-pdf-builder/issues/1435)) ([344046a](https://github.com/HHS/simpler-grants-pdf-builder/commit/344046a3dc141afe7247975958bbb706eda36625))
+
+
+### Documentation
+
+* spike active staff time from import to first PDF download ([#1446](https://github.com/HHS/simpler-grants-pdf-builder/issues/1446)) ([#1447](https://github.com/HHS/simpler-grants-pdf-builder/issues/1447)) ([5392f89](https://github.com/HHS/simpler-grants-pdf-builder/commit/5392f894034ba2b72abad3f98c7bc6cacdc5d3ea))
+
+
+### Miscellaneous Chores
+
+* bump the python-minor-and-patch group with 2 updates ([#1441](https://github.com/HHS/simpler-grants-pdf-builder/issues/1441)) ([3b1fdf3](https://github.com/HHS/simpler-grants-pdf-builder/commit/3b1fdf381b712616385852cc5f9252b895c67a83))
+
 ## [3.66.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.65.0...nofos-v3.66.0) (2026-11-25)
 
 
