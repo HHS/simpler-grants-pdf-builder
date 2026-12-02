@@ -143,19 +143,26 @@ This describes how long NOFOs take, not how individuals perform.
 
 Each NOFO's totals are stored on `MetricsNofo` (`staff_seconds`, `team_seconds`,
 `contributors`, `source_events`, `gap_uncertain_seconds`, `gap_total_seconds`,
-`active_method`) and recalculated under a lock on that row when:
+`active_method`), with the window they were built for (`totals_from`,
+`totals_until`). They are recalculated under a lock on that row when:
 
-- its first Download PDF is set or moves earlier;
+- its import time or first Download PDF is set or moves earlier;
+- a save made before its first Download PDF is recorded after the totals were
+  calculated (for example from two overlapping requests);
 - someone gets their first eligible activity in a month, which can make their
   earlier saves that month count;
-- an operator runs `backfill_active_time`.
+- an operator runs `backfill_active_time` or `backfill_metrics_first_download`.
+
+Live recalculation runs after the transaction that recorded the triggering event
+commits, so it sees every event committed by then.
 
 Like the dashboard's other metric facts, totals survive account and audit-history
-deletion. `source_events` records how many audit events the window held, so a
-recalculation can tell deleted records from a missed update. When records were
-deleted, the stored totals are kept, unless the first Download PDF has moved
-earlier, in which case they're recalculated for the shorter window from what
-remains. The code is in `nofos/nofos/metrics_active_time.py`.
+deletion. `source_events` records how many audit events the stored window held, so
+a recalculation can tell deleted records from a missed update; it always checks
+the stored window, not the current one. When records were deleted, the stored
+totals are kept, unless the window has moved (an earlier import or download), in
+which case they're recalculated for the new window from what remains. The code is
+in `nofos/nofos/metrics_active_time.py`.
 
 ### Turning the card on and off
 

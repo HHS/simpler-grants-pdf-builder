@@ -14,7 +14,11 @@ from django.utils import timezone
 from easyaudit.models import CRUDEvent
 from users.models import BloomUser
 
-from .metrics_active_time import recalculate_for_new_month, record_download
+from .metrics_active_time import (
+    check_event_after_commit,
+    recalculate_after_commit,
+    recalculate_for_new_month,
+)
 from .models import ImportAttempt, MetricsActivity, MetricsActor, MetricsNofo, Nofo
 
 EXCLUDED_GROUPS = {"bloom", "staging"}
@@ -90,6 +94,9 @@ def record_activity(sender, instance, created, raw, using, **kwargs):
                 # Monthly eligibility just expanded: this user's earlier saves
                 # this month can now count on NOFOs already downloaded (#1448).
                 recalculate_for_new_month(user.pk, month, using)
+    # A save recorded after a NOFO's totals were calculated, but made before its
+    # first Download PDF (for example from an overlapping request), changes them.
+    check_event_after_commit(instance.pk, using)
     if content_type.model != "nofo" or instance.event_type != CRUDEvent.UPDATE:
         return
     try:
@@ -131,10 +138,16 @@ def keep_earliest(queryset, field, when):
 def record_nofo_milestones(nofo_id, fields, when, using="default"):
     """Apply one NOFO audit event's import and print times to its fact row."""
     facts = MetricsNofo.objects.using(using).filter(id=nofo_id)
+    moved = False
     if fields.get("action") == "nofo_import":
-        keep_earliest(facts, "imported_at", when)
+        moved |= bool(keep_earliest(facts, "imported_at", when))
     if is_live_print(fields):
         keep_earliest(facts.filter(created_at__lte=when), "first_live_at", when)
     if is_download(fields):
-        # Sets the end point and recalculates recorded editing time together.
-        record_download(nofo_id, when, using)
+        moved |= bool(
+            keep_earliest(facts.filter(created_at__lte=when), "first_download_at", when)
+        )
+    if moved:
+        # The window changed: recalculate recorded editing time once this
+        # transaction commits, so it sees every event committed by then (#1448).
+        recalculate_after_commit(nofo_id, using)

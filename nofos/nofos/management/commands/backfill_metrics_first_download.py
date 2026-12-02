@@ -101,10 +101,11 @@ class Command(BaseCommand):
                 ):
                     updates["first_download_at"] += 1
                     if not dry_run:
-                        # Through the same locked path as live capture, so
-                        # recorded editing time is recalculated for the shorter
-                        # window, not mistaken for deleted records later.
-                        active.record_download(fact.pk, when)
+                        keep_earliest(facts, "first_download_at", when)
+                        # A shorter window: recalculate recorded editing time
+                        # under the row lock, checked against the window the
+                        # stored totals were built for.
+                        active.recalculate(fact.pk)
 
         prefix = "Would update" if dry_run else "Updated"
         for label, count in counts.items():

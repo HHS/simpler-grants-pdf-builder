@@ -26,8 +26,10 @@ Implemented in #1448 (PR B of two), after the end-point fix below.
 - Judge eligibility by month, using the existing `MetricsActivity` rows, and
   recalculate downloaded NOFOs when a user's first eligible activity in a month
   makes their earlier saves count.
-- Keep stored totals when accounts or audit records are deleted, unless the end
-  point moves earlier.
+- Keep stored totals when accounts or audit records are deleted, unless the
+  window moves (an earlier import or download). Each NOFO stores the window its
+  totals were built for, and live recalculation runs after the triggering
+  transaction commits, so late or overlapping saves and imports are counted.
 - Show the card behind `BUILDER_METRICS_ACTIVE_TIME_ENABLED` (off by default),
   with the share of time between saves in 15–60 minute gaps as a warning sign. No
   formal pilot; the card is turned on when the backfill output looks believable.

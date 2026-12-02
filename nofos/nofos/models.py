@@ -1704,6 +1704,10 @@ class MetricsNofo(models.Model):
     gap_uncertain_seconds = models.PositiveIntegerField(null=True)
     gap_total_seconds = models.PositiveIntegerField(null=True)
     active_method = models.CharField(max_length=40, blank=True, default="")
+    # The window the stored totals were built for, so a later recalculation can
+    # tell deleted records from a window that has moved.
+    totals_from = models.DateTimeField(null=True)
+    totals_until = models.DateTimeField(null=True)
 
 
 class MetricsActivity(models.Model):

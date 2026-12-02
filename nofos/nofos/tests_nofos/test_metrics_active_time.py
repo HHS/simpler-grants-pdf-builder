@@ -75,7 +75,9 @@ class ActiveTimeTestCase(TestCase):
         return BloomUser.objects.create_user(email=email, password=None, group=group)
 
     def record(self, user, obj, when, fields):
-        with freeze_time(when):
+        # Live recalculation runs after the transaction commits; a test's
+        # transaction never commits, so run those callbacks here.
+        with freeze_time(when), self.captureOnCommitCallbacks(execute=True):
             CRUDEvent.objects.create(
                 event_type=CRUDEvent.UPDATE,
                 object_id=str(obj.pk),
@@ -87,7 +89,7 @@ class ActiveTimeTestCase(TestCase):
                 user_pk_as_string=str(user.pk),
             )
 
-    def make_nofo(self, number, importer, when, group="cdc"):
+    def make_nofo(self, number, importer, when, group="cdc", imported=True):
         with freeze_time(when):
             nofo = Nofo.objects.create(
                 title=f"Synthetic {number}", number=number, opdiv="CDC", group=group
@@ -96,7 +98,8 @@ class ActiveTimeTestCase(TestCase):
             sub = Subsection.objects.create(
                 section=section, name="Body", body="Text", order=1, tag="h2"
             )
-        self.record(importer, nofo, when, {"action": "nofo_import"})
+        if imported:
+            self.record(importer, nofo, when, {"action": "nofo_import"})
         return nofo, sub
 
     def edit(self, user, sub, *times):
@@ -188,6 +191,64 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
             self.backfill(),
         )
 
+    def test_late_save_made_before_the_download_is_counted(self):
+        self.edit(self.designer, self.sub, at(1, 9, 10))
+        self.download(self.designer, self.nofo, at(1, 10))
+        self.assertEqual(self.fact().staff_seconds, 10 * 60)
+        # A save made at 9:20 that's recorded after the download's recalculation,
+        # as with two overlapping requests.
+        self.edit(self.designer, self.sub, at(1, 9, 20))
+        self.assertEqual(self.fact().staff_seconds, 20 * 60)
+        output = self.backfill()
+        self.assertIn(
+            "Missed triggers (updated; expected 0 after live capture): 0", output
+        )
+
+    def test_saves_after_the_download_dont_recalculate(self):
+        self.edit(self.designer, self.sub, at(1, 9, 10))
+        self.download(self.designer, self.nofo, at(1, 10))
+        before = {f: getattr(self.fact(), f) for f in active.STORED_FIELDS}
+        self.edit(self.designer, self.sub, at(1, 11))
+        after = {f: getattr(self.fact(), f) for f in active.STORED_FIELDS}
+        self.assertEqual(after, before)
+
+    def test_late_import_event_fills_the_totals(self):
+        nofo, sub = self.make_nofo("CDC-LATE", self.designer, at(4, 9), imported=False)
+        self.edit(self.designer, sub, at(4, 9, 10), at(4, 9, 20))
+        self.download(self.designer, nofo, at(4, 10))
+        self.assertIsNone(self.fact(nofo).staff_seconds)
+        # The import event, made at 9:00, is recorded after the download.
+        self.record(self.designer, nofo, at(4, 9), {"action": "nofo_import"})
+        fact = self.fact(nofo)
+        self.assertEqual(fact.imported_at, at(4, 9))
+        self.assertEqual(fact.staff_seconds, 20 * 60)
+        self.assertEqual((fact.totals_from, fact.totals_until), (at(4, 9), at(4, 10)))
+
+    def test_recalculation_waits_for_the_commit(self):
+        self.edit(self.designer, self.sub, at(1, 9, 10))
+        with freeze_time(at(1, 10)), self.captureOnCommitCallbacks() as callbacks:
+            CRUDEvent.objects.create(
+                event_type=CRUDEvent.UPDATE,
+                object_id=str(self.nofo.pk),
+                content_type=ContentType.objects.get_for_model(Nofo),
+                changed_fields=json.dumps(
+                    {
+                        "action": "nofo_print",
+                        "print_mode": ["live"],
+                        "mode": ["attachment"],
+                    }
+                ),
+                user=self.designer,
+                user_pk_as_string=str(self.designer.pk),
+            )
+            # The end point is set at once; the totals wait for the commit.
+            self.assertEqual(self.fact().first_download_at, at(1, 10))
+            self.assertIsNone(self.fact().staff_seconds)
+        self.assertTrue(callbacks)
+        for callback in callbacks:
+            callback()
+        self.assertEqual(self.fact().staff_seconds, 10 * 60)
+
     # --- Deletion --------------------------------------------------------------
 
     def captured(self):
@@ -230,7 +291,10 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
     def test_first_download_backfill_recalculates_the_shorter_window(self):
         self.edit(self.designer, self.sub, *[at(1, 9, m) for m in range(5, 56, 5)])
         self.download(self.designer, self.nofo, at(1, 10))
-        stored = {f: getattr(self.fact(), f) for f in active.STORED_FIELDS}
+        stored = {
+            f: getattr(self.fact(), f)
+            for f in (*active.STORED_FIELDS, *active.WINDOW_FIELDS)
+        }
         self.assertEqual(stored["staff_seconds"], 55 * 60)
         # An older download that only the first-download backfill has seen: the
         # live capture recorded it, so put the fact back as it was before that.
@@ -256,7 +320,9 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
     def test_backfill_fills_and_dry_run_writes_nothing(self):
         self.edit(self.designer, self.sub, at(1, 9, 10))
         self.download(self.designer, self.nofo, at(1, 9, 20))
-        fields = {field: None for field in active.STORED_FIELDS}
+        fields = {
+            field: None for field in (*active.STORED_FIELDS, *active.WINDOW_FIELDS)
+        }
         MetricsNofo.objects.filter(pk=self.nofo.pk).update(active_method="", **fields)
 
         output = self.backfill("--dry-run")

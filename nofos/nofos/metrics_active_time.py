@@ -8,14 +8,19 @@ is in ``documentation/review-evidence/1446/``.
 
 Totals are recalculated, under a lock on the NOFO's fact row, when:
 
-- its first Download PDF is set or moves earlier (``record_download``);
+- its import time or first Download PDF is set or moves earlier;
+- a save made before its first Download PDF is recorded after the totals were
+  calculated (``check_event_after_commit``);
 - a user gets their first eligible activity in a month, which can make their
   earlier saves that month count (``recalculate_for_new_month``);
-- an operator runs ``backfill_active_time``.
+- an operator runs ``backfill_active_time`` or ``backfill_metrics_first_download``.
+
+Live recalculation runs after the triggering transaction commits, so it sees
+every event committed by then.
 
 Stored totals equal a fresh calculation from the current records, except when
 source records were deleted: then they are kept, like the dashboard's other
-metric facts, unless the window itself has shrunk (see ``recalculate``).
+metric facts, unless the window itself has moved (see ``_apply``).
 """
 
 from datetime import datetime, timedelta
@@ -24,6 +29,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils import timezone
 
+from .history_index import _maintain_projection
 from .models import DocumentAuditEvent, MetricsActivity, MetricsNofo, Nofo
 
 # One person's saves this close together count as continuous work.
@@ -185,14 +191,17 @@ def source_events(nofo_id, start, end, using="default"):
     return _window_rows(nofo_id, start, end, using).count()
 
 
-def source_lost(fact, built_end, using="default"):
+def source_lost(fact, using="default"):
     """Were records deleted from the window the stored totals were built for?
 
-    Fewer events than when the totals were stored means audit rows were deleted.
-    An event whose user is gone but whose user id string remains means an account
-    was deleted, which also hides that person's saves.
+    The window is the one stored with the totals (``totals_from`` to
+    ``totals_until``), not the current one, so a window that has since moved
+    isn't mistaken for deleted records. Fewer events than when the totals were
+    stored means audit rows were deleted. An event whose user is gone but whose
+    user id string remains means an account was deleted, which also hides that
+    person's saves.
     """
-    rows = _window_rows(fact.pk, fact.imported_at, built_end, using)
+    rows = _window_rows(fact.pk, fact.totals_from, fact.totals_until, using)
     if rows.count() < fact.source_events:
         return True
     return (
@@ -222,42 +231,50 @@ STORED_FIELDS = (
     "gap_uncertain_seconds",
     "gap_total_seconds",
 )
+# The window the stored totals were built for.
+WINDOW_FIELDS = ("totals_from", "totals_until")
 
 
-def _apply(fact, built_end=None, dry_run=False, using="default"):
-    """Recalculate a locked fact. ``built_end`` is the end of the window its
-    stored totals were built for, when that differs from the current one."""
+def _apply(fact, dry_run=False, using="default"):
+    """Recalculate a locked fact's totals for its current window."""
     if not fact.imported_at or not fact.first_download_at:
         return SKIPPED, None
     if fact.first_download_at < fact.imported_at:
         return SKIPPED, None
-    built_end = built_end or fact.first_download_at
-    loss = fact.source_events is not None and source_lost(fact, built_end, using)
-    if loss and built_end == fact.first_download_at:
-        # Same window: keep what was captured before the records were deleted.
+    has_totals = fact.source_events is not None and fact.totals_until is not None
+    same_window = has_totals and (fact.totals_from, fact.totals_until) == (
+        fact.imported_at,
+        fact.first_download_at,
+    )
+    loss = has_totals and source_lost(fact, using)
+    if loss and same_window:
+        # Keep what was captured before the records were deleted.
         return KEPT_AFTER_LOSS, None
     result = calculate(fact, using)
     new = {field: result[field] for field in STORED_FIELDS}
     old = {field: getattr(fact, field) for field in STORED_FIELDS}
     if loss:
-        # The window shrank, so the stored totals could exceed the new elapsed
-        # time; recalculate from what remains even though it may undercount.
+        # The window moved, so the stored totals no longer fit it (they could
+        # exceed the new elapsed time); recalculate from what remains even though
+        # it may undercount.
         outcome = RECALCULATED_AFTER_LOSS
-    elif fact.source_events is None:
+    elif not has_totals:
         outcome = FILLED
-    elif new == old and fact.active_method == METHOD:
+    elif new == old and same_window and fact.active_method == METHOD:
         outcome = UNCHANGED
     else:
         outcome = UPDATED
     if outcome != UNCHANGED and not dry_run:
         for field, value in new.items():
             setattr(fact, field, value)
+        fact.totals_from = fact.imported_at
+        fact.totals_until = fact.first_download_at
         fact.active_method = METHOD
-        fact.save(update_fields=[*STORED_FIELDS, "active_method"])
+        fact.save(update_fields=[*STORED_FIELDS, *WINDOW_FIELDS, "active_method"])
     return outcome, result
 
 
-def recalculate(fact_id, built_end=None, dry_run=False, using="default"):
+def recalculate(fact_id, dry_run=False, using="default"):
     """Lock one NOFO's fact row and recalculate its totals."""
     with transaction.atomic(using=using):
         fact = (
@@ -268,35 +285,57 @@ def recalculate(fact_id, built_end=None, dry_run=False, using="default"):
         )
         if fact is None:
             return SKIPPED, None
-        return _apply(fact, built_end, dry_run, using)
+        return _apply(fact, dry_run, using)
 
 
-def record_download(fact_id, when, using="default"):
-    """Set the first Download PDF time if ``when`` is earlier, then recalculate.
+def recalculate_after_commit(fact_id, using="default"):
+    """Recalculate once the current transaction commits.
 
-    The end point and the totals change together under the row lock, and the
-    source-loss check uses the window the stored totals were built for.
+    Live triggers run inside the transaction that saves an audit event. Waiting
+    for the commit means the recalculation sees that event, and every other event
+    committed by then, so overlapping requests can't leave the totals missing a
+    save. Outside a transaction it runs straight away.
     """
-    with transaction.atomic(using=using):
-        fact = (
-            MetricsNofo.objects.using(using)
-            .select_for_update()
-            .filter(pk=fact_id)
+    transaction.on_commit(lambda: recalculate(fact_id, using=using), using=using)
+
+
+def check_event_after_commit(event_id, using="default"):
+    """After a NOFO's audit event commits, recalculate if it falls inside an
+    already-calculated window: a save made before the first Download PDF that
+    arrived after it, for example from an overlapping request."""
+
+    def check():
+        row = (
+            DocumentAuditEvent.objects.using(using)
+            .filter(event_id=event_id, visible=True)
+            .values_list("document_id", "datetime")
             .first()
         )
-        if fact is None or fact.created_at > when:
+        if row is None:
             return
-        if fact.first_download_at is not None and fact.first_download_at <= when:
-            return
-        built_end = fact.first_download_at
-        fact.first_download_at = when
-        fact.save(update_fields=["first_download_at"])
-        _apply(fact, built_end, using=using)
+        document_id, when = row
+        fact = (
+            MetricsNofo.objects.using(using)
+            .filter(pk=document_id, first_download_at__gt=when)
+            .values_list("pk", flat=True)
+            .first()
+        )
+        if fact is not None:
+            recalculate(fact, using=using)
+
+    # Like the History index itself, don't let a missing projection table (old
+    # schemas during migrations) break the audit write.
+    transaction.on_commit(lambda: _maintain_projection(using, check), using=using)
 
 
 def recalculate_for_new_month(user_id, month, using="default"):
     """A user's first eligible activity in ``month`` can make their earlier saves
-    that month count: recalculate the downloaded NOFOs they saved on."""
+    that month count: recalculate the downloaded NOFOs they saved on, after the
+    current transaction commits."""
+    _maintain_projection(using, lambda: _schedule_month(user_id, month, using))
+
+
+def _schedule_month(user_id, month, using):
     start = timezone.make_aware(datetime(month.year, month.month, 1))
     end = timezone.make_aware(
         datetime(month.year + month.month // 12, month.month % 12 + 1, 1)
@@ -319,4 +358,4 @@ def recalculate_for_new_month(user_id, month, using="default"):
         .filter(id__in=list(nofo_ids), first_download_at__isnull=False)
         .values_list("id", flat=True)
     ):
-        recalculate(fact_id, using=using)
+        recalculate_after_commit(fact_id, using)
