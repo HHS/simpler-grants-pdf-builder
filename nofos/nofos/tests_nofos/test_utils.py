@@ -74,6 +74,18 @@ class CreateNofoAuditEventTests(TestCase):
         self.assertEqual(changed_fields["print_mode"], ["live"])
         self.assertTrue("updated" in changed_fields)
 
+    def test_print_event_records_request_mode(self):
+        create_nofo_audit_event(
+            "nofo_print", self.nofo, self.user, is_test_pdf=False, mode="attachment"
+        )
+        changed_fields = json.loads(self._last_nofo_event().changed_fields)
+        self.assertEqual(changed_fields["mode"], ["attachment"])
+
+    def test_print_event_without_mode_omits_it(self):
+        create_nofo_audit_event("nofo_print", self.nofo, self.user, is_test_pdf=False)
+        changed_fields = json.loads(self._last_nofo_event().changed_fields)
+        self.assertNotIn("mode", changed_fields)
+
     def test_valid_event_type_nofo_import(self):
         create_nofo_audit_event("nofo_import", self.nofo, self.user)
 

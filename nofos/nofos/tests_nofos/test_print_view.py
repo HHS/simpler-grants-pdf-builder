@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import docraptor
@@ -46,6 +47,37 @@ class PrintNofoAsPDFViewTest(TestCase):
         return CRUDEvent.objects.filter(
             object_id=self.nofo.pk, changed_fields__contains="nofo_print"
         ).count()
+
+    def _last_print_fields(self):
+        event = (
+            CRUDEvent.objects.filter(
+                object_id=self.nofo.pk, changed_fields__contains="nofo_print"
+            )
+            .order_by("-datetime", "-id")
+            .first()
+        )
+        return json.loads(event.changed_fields)
+
+    ###################################################
+    # The print event records which button was used (#1448)
+    ###################################################
+
+    @override_config(DOCRAPTOR_LIVE_MODE=True)
+    @patch("nofos.pdf_service.docraptor.DocApi")
+    def test_print_event_records_preview_and_download_mode(self, mock_doc_api):
+        mock_doc_api.return_value.create_doc.return_value = b"%PDF-1.4 fake pdf"
+
+        # Preview PDF: live only because DOCRAPTOR_LIVE_MODE is on.
+        self.client.post(self.url + "?mode=inline")
+        fields = self._last_print_fields()
+        self.assertEqual(fields["print_mode"], ["live"])
+        self.assertEqual(fields["mode"], ["inline"])
+
+        # Download PDF, exactly as the button sends it.
+        self.client.post(self.url + "?mode=attachment&is_test_pdf=false")
+        fields = self._last_print_fields()
+        self.assertEqual(fields["print_mode"], ["live"])
+        self.assertEqual(fields["mode"], ["attachment"])
 
     ###################################################
     # Unsupported methods return 405, never a 500

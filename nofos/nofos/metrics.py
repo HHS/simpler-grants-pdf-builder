@@ -116,7 +116,13 @@ def nofos_created_by_month(months, group="all"):
 
 
 def time_to_first_live_pdf_by_month(months, group="all"):
-    """Median elapsed hours for each creation cohort, including later first prints."""
+    """Median elapsed hours for each creation cohort, including later first prints.
+
+    The dashboard used this before #1448. It counts copies of NOFOs and any live
+    print, including a live Preview PDF; the dashboard now uses
+    ``time_to_first_download_by_month``. Kept for the ``builder_metrics`` command,
+    which prints both so the change can be compared.
+    """
     results = []
     for start, end in months:
         facts = for_opdiv(
@@ -130,6 +136,32 @@ def time_to_first_live_pdf_by_month(months, group="all"):
         ).values_list("created_at", "first_live_at")
         hours = [
             (printed - created).total_seconds() / 3600 for created, printed in facts
+        ]
+        results.append(median(hours) if hours else None)
+    return results
+
+
+def time_to_first_download_by_month(months, group="all"):
+    """Median elapsed hours from import to the first Download PDF (#1448).
+
+    Grouped by import month, and including later first downloads. Copies of
+    NOFOs have no import time and are left out. A live Preview PDF doesn't count.
+    """
+    results = []
+    for start, end in months:
+        facts = for_opdiv(
+            MetricsNofo.objects.filter(
+                included=True,
+                imported_at__gte=start,
+                imported_at__lt=end,
+                first_download_at__isnull=False,
+            ),
+            group,
+        ).values_list("imported_at", "first_download_at")
+        hours = [
+            (downloaded - imported).total_seconds() / 3600
+            for imported, downloaded in facts
+            if downloaded >= imported
         ]
         results.append(median(hours) if hours else None)
     return results

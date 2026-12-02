@@ -22,7 +22,7 @@ def user_is_nih_group(user):
     return bool(user and hasattr(user, "group") and user.group == "nih")
 
 
-def create_nofo_audit_event(event_type, document, user, is_test_pdf=True):
+def create_nofo_audit_event(event_type, document, user, is_test_pdf=True, mode=None):
     # Define allowed event types
     allowed_event_types = ["nofo_import", "nofo_print", "nofo_reimport"]
 
@@ -42,6 +42,11 @@ def create_nofo_audit_event(event_type, document, user, is_test_pdf=True):
     # Add print_mode if the event_type involves printing
     if event_type == "nofo_print":
         changed_fields_json["print_mode"] = ["test" if is_test_pdf else "live"]
+        # Which button sent the request: "inline" is Preview PDF, "attachment" is
+        # Download PDF. Metrics use it to find the first download (#1448). Print
+        # events recorded before this have no mode.
+        if mode:
+            changed_fields_json["mode"] = [mode]
 
     # Create the audit log event
     CRUDEvent.objects.create(

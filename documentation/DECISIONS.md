@@ -8,6 +8,35 @@ the shared [ADR template](template.md), and link the record here when relevant.
 
 ---
 
+## 2026-12-02 — Measure time to first PDF from import to the first Download PDF
+
+**Context:** The #1446 spike found that the dashboard's "Import → first live PDF"
+card stopped the clock at any live print, including a Preview PDF while
+`DOCRAPTOR_LIVE_MODE` is on, although its definition says downloads. Copies of
+NOFOs also started their own clock. The print audit event didn't record which
+button was used. Implemented in #1448 (PR A of two).
+
+**Decision:**
+
+- Record the request mode (`inline` or `attachment`) in each `nofo_print` audit
+  event.
+- Start at the NOFO's first `nofo_import` event (`MetricsNofo.imported_at`), so
+  copies are left out.
+- End at the first live print that wasn't a Preview PDF
+  (`MetricsNofo.first_download_at`). Older prints with no recorded mode count as
+  downloads when live.
+- Fill history with an operator-run, repeatable management command, not a data
+  migration, so deploys don't scan the audit log.
+- Keep `first_live_at` and the old median, printed by `builder_metrics` for
+  comparison.
+
+**Alternatives considered:** keeping `first_live_at` and only rewording the card
+(leaves previews and copies in); a data migration for the backfill (scans the
+audit log during deploy and misses prints written while old and new instances
+overlap).
+
+---
+
 ## 2026-11-27 — Save applicant notes as note callouts
 
 **Context:** #1349 (#1331) standardized imported note labels and gave note
