@@ -482,8 +482,9 @@ Ships with the card off.
    (`get_or_create` reports `created`), recompute the totals of every NOFO that
    already has a `first_download_at` and that this user saved on during that
    month, with the same per-NOFO lock. This happens at most once per user per
-   month. The rule is that stored totals always equal a fresh calculation from the
-   current records, so live capture and the backfill agree. Eligibility only ever
+   month. The rule is that stored totals equal a fresh calculation from the
+   current records, unless source records were deleted (next paragraph), so live
+   capture and the backfill agree. Eligibility only ever
    expands (rows are never removed), so no other trigger is needed.
 
    **Keep totals when source records are deleted.** Like the dashboard's other
