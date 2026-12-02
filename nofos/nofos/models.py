@@ -1697,9 +1697,10 @@ class MetricsNofo(models.Model):
     staff_seconds = models.PositiveIntegerField(null=True)
     team_seconds = models.PositiveIntegerField(null=True)
     contributors = models.PositiveSmallIntegerField(null=True)
-    # How many audit events the window held when the totals were stored, so a
-    # later recalculation can tell deleted records from a missed update.
+    # The audit events the window held when the totals were stored, so a later
+    # recalculation can tell deleted records from new records that replaced them.
     source_events = models.PositiveIntegerField(null=True)
+    source_event_ids = models.JSONField(null=True)
     # Time between people's consecutive saves: in 15–60 minute gaps, and in all.
     gap_uncertain_seconds = models.PositiveIntegerField(null=True)
     gap_total_seconds = models.PositiveIntegerField(null=True)

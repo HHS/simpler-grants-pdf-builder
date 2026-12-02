@@ -277,6 +277,20 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
         self.assertEqual(self.fact().staff_seconds, before.staff_seconds)
         self.assertEqual(self.fact().source_events, before.source_events)
 
+    def test_deleted_event_is_detected_when_a_later_event_keeps_the_count(self):
+        _, before = self.captured()
+        deleted = DocumentAuditEvent.objects.filter(
+            document_id=self.nofo.pk, datetime=at(1, 9, 20)
+        ).first()
+        deleted_id = str(deleted.pk)
+        deleted.delete()
+        # This replacement keeps the event count unchanged but not the source
+        # population. Stored totals must remain authoritative after source loss.
+        self.edit(self.designer, self.sub, at(1, 9, 50))
+        fact = self.fact()
+        self.assertEqual(fact.staff_seconds, before.staff_seconds)
+        self.assertIn(deleted_id, fact.source_event_ids)
+
     def test_earlier_download_after_deletion_recalculates_within_the_new_window(self):
         helper, _ = self.captured()
         helper.delete()

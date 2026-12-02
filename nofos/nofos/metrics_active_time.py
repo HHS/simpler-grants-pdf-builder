@@ -191,6 +191,14 @@ def source_events(nofo_id, start, end, using="default"):
     return _window_rows(nofo_id, start, end, using).count()
 
 
+def source_event_ids(nofo_id, start, end, using="default"):
+    """Stable identifiers for the audit rows in a stored calculation window."""
+    return sorted(
+        str(pk)
+        for pk in _window_rows(nofo_id, start, end, using).values_list("pk", flat=True)
+    )
+
+
 def source_lost(fact, using="default"):
     """Were records deleted from the window the stored totals were built for?
 
@@ -202,7 +210,11 @@ def source_lost(fact, using="default"):
     person's saves.
     """
     rows = _window_rows(fact.pk, fact.totals_from, fact.totals_until, using)
-    if rows.count() < fact.source_events:
+    if fact.source_event_ids is not None:
+        current_ids = {str(pk) for pk in rows.values_list("pk", flat=True)}
+        if not set(fact.source_event_ids).issubset(current_ids):
+            return True
+    elif rows.count() < fact.source_events:
         return True
     return (
         rows.filter(event__user__isnull=True)
@@ -219,6 +231,7 @@ def calculate(fact, using="default"):
     start, end = fact.imported_at, fact.first_download_at
     result = estimate(eligible_events(fact.pk, start, end, using), start, end)
     result["source_events"] = source_events(fact.pk, start, end, using)
+    result["source_event_ids"] = source_event_ids(fact.pk, start, end, using)
     result["failures"] = invariant_failures(result, start, end)
     return result
 
@@ -228,6 +241,7 @@ STORED_FIELDS = (
     "team_seconds",
     "contributors",
     "source_events",
+    "source_event_ids",
     "gap_uncertain_seconds",
     "gap_total_seconds",
 )
@@ -332,7 +346,15 @@ def recalculate_for_new_month(user_id, month, using="default"):
     """A user's first eligible activity in ``month`` can make their earlier saves
     that month count: recalculate the downloaded NOFOs they saved on, after the
     current transaction commits."""
-    _maintain_projection(using, lambda: _schedule_month(user_id, month, using))
+    # Discover the affected NOFOs after this activity commits. A concurrently
+    # committed first download can otherwise be absent from the discovery query
+    # and never receive the newly eligible user's earlier saves.
+    transaction.on_commit(
+        lambda: _maintain_projection(
+            using, lambda: _schedule_month(user_id, month, using)
+        ),
+        using=using,
+    )
 
 
 def _schedule_month(user_id, month, using):
