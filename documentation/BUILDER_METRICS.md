@@ -168,7 +168,10 @@ either way.
 **Rollout:**
 
 1. After deploying, check the History index is complete
-   (`python manage.py backfill_document_audit_index --check`).
+   (`python manage.py backfill_document_audit_index --check`). If
+   `backfill_metrics_first_download` hasn't been run in this environment yet (see
+   [Time to first PDF download](#time-to-first-pdf-download-1448)), run it first:
+   totals are calculated only for NOFOs with an import and first-download time.
 2. Run `python manage.py backfill_active_time --dry-run`, then without
    `--dry-run`. It fills NOFOs imported since September 2026 that have a first
    Download PDF and prints only aggregate results: outcomes, missed triggers
