@@ -224,11 +224,14 @@ gives it the updated definition, so the pair reads together. Both cards use the
 [proposed chart wording](#proposed-chart-wording). The page shows a "Mockup for
 #1446" banner. Nothing was changed in Builder. First captured December 1, 2026;
 recaptured December 2, 2026 with the proposed chart wording, from the same seeded
-database and baseline commit.
+database and baseline commit. The invented recorded-editing-time values follow the
+OpDiv filter: the seed gives CDC 7–9 NOFOs a month and HRSA and ACF 2 each, so
+HRSA and ACF show "No data" under the 5-NOFO minimum.
 
 | Capture | Caption |
 | --- | --- |
 | [Time cards](mockup-time-cards.png) | The elapsed card is renamed, and the new staff-time card sits next to it with its full definition. 1280 px wide, captured at 2×. |
+| [Time cards, HRSA](mockup-time-cards-hrsa.png) | Filtered to HRSA. The elapsed card still shows values, because the existing card has no cohort minimum; recorded editing time shows "No data" in every month. 2×. |
 | [Glance tiles](mockup-kpi-row.png) | "Typical recorded editing time: 5.4 staff hrs" next to "Typical time to first PDF: 7.0 days". 2×. |
 | [Full page](mockup-dashboard.png) | The whole dashboard at 1280 px, 1×. |
 | [Phone width](mockup-dashboard-mobile.png) | iPhone 13 viewport, 1×. Cards stack. The definition is long but readable. |
@@ -268,8 +271,9 @@ viewer would otherwise have to ask.
   > that month. One person's saves less than 15 minutes apart count as continuous
   > work, and each save adds 5 minutes for the work before it, so short pauses can
   > also count. Everyone's time is added together, so two people working for an
-  > hour count as 2 staff hours. Copies of NOFOs and internal and staging accounts
-  > are excluded. Months with fewer than 5 NOFOs show “No data.” This describes
+  > hour count as 2 staff hours, and the total can exceed the elapsed time when
+  > people work in parallel. Copies of NOFOs and internal and staging accounts are
+  > excluded. Months with fewer than 5 NOFOs show “No data.” This describes
   > how long NOFOs take, not how individuals perform.
 
 | Sentence | Why it's there |
@@ -277,7 +281,7 @@ viewer would otherwise have to ask.
 | "Staff time we can see from saved changes … to the first Download PDF" | States what's measured, where it comes from, and the start and end, before any detail. |
 | "Real effort is usually higher: … aren't counted" | The most important limitation, and which way the real number lies. Keep it if the definition is ever shortened. |
 | "One person's saves less than 15 minutes apart …" | Explains how time is credited, gives the two values so it can be checked, and says it can include short pauses, so it isn't read as a strict minimum. |
-| "Everyone's time is added together …" | Prevents comparing staff hours directly with calendar hours on the card next to it. |
+| "Everyone's time is added together …" | Prevents comparing staff hours directly with calendar hours on the card next to it, and explains why recorded editing time can be higher than elapsed time. |
 | "Copies … internal and staging accounts are excluded" | Explains why counts differ from "NOFOs created". |
 | "fewer than 5 NOFOs show 'No data'" | Explains empty months for small OpDivs. |
 | "not how individuals perform" | Sets expectations for agency viewers. |
@@ -289,8 +293,9 @@ viewer would otherwise have to ask.
 
   > The median calendar time from a NOFO's import to the first time someone
   > selects Download PDF, for NOFOs imported that month. Includes nights,
-  > weekends and time waiting on review, so it is much longer than the recorded
-  > editing time. Preview PDFs and copies of NOFOs don't count.
+  > weekends and time waiting on review. It isn't directly comparable with
+  > recorded editing time, which adds up several people's hours. Preview PDFs and
+  > copies of NOFOs don't count.
 
 The "How historical metrics are preserved" panel should add one sentence: recorded
 editing time is available from September 2026 for NOFOs whose saves were recorded, and

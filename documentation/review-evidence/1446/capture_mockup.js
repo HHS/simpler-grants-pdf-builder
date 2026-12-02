@@ -16,29 +16,35 @@ if (!sessionId || !outDir) {
 }
 const BASE = "http://127.0.0.1:8001";
 
-// Invented median staff-hours for the Sep, Oct and Nov 2026 cohorts.
-const ACTIVE = "[6.8, 6.1, 5.4]";
+// Invented median staff-hours for the Sep, Oct and Nov 2026 cohorts, per OpDiv
+// filter value. mockup_seed.py gives CDC 7–9 NOFOs a month and HRSA and ACF 2
+// each, so HRSA and ACF fall under the 5-NOFO minimum and show "No data". The
+// existing elapsed card has no such minimum and still shows their values.
+const ACTIVE_BY_GROUP = JSON.stringify({ all: [6.8, 6.1, 5.4], cdc: [7.2, 6.4, 5.7] });
 
 const METRIC = `
       activeTime: {
         title: "Import → first PDF download: recorded editing time", unit: "median staff hours", type: "line", color: "var(--color--green)",
-        good: "down", data: ${ACTIVE},
+        good: "down", data: (${ACTIVE_BY_GROUP}[raw.group] || [null, null, null]),
         fmt: function (v) { return v === null || v === undefined ? "No data" : v.toFixed(1) + " staff hrs"; },
-        def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. Real effort is usually higher: reading, reviewing, long stretches of editing between saves, and work outside NOFO Builder (such as Word, email or meetings) aren't counted. Shows the median for NOFOs imported that month. One person's saves less than 15 minutes apart count as continuous work, and each save adds 5 minutes for the work before it, so short pauses can also count. Everyone's time is added together, so two people working for an hour count as 2 staff hours. Copies of NOFOs and internal and staging accounts are excluded. Months with fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how individuals perform."
+        def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. Real effort is usually higher: reading, reviewing, long stretches of editing between saves, and work outside NOFO Builder (such as Word, email or meetings) aren't counted. Shows the median for NOFOs imported that month. One person's saves less than 15 minutes apart count as continuous work, and each save adds 5 minutes for the work before it, so short pauses can also count. Everyone's time is added together, so two people working for an hour count as 2 staff hours, and the total can exceed the elapsed time when people work in parallel. Copies of NOFOs and internal and staging accounts are excluded. Months with fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how individuals perform."
       },
       errorRate: {`;
 
 const ELAPSED_DEF_NOW =
   "The median — the middle value, half faster / half slower — time from a NOFO's first import to the first time someone downloads a finished, non-watermarked PDF for it. This is full calendar time, including any time a NOFO spent waiting on outside review, not just active editing.";
 const ELAPSED_DEF_PROPOSED =
-  "The median calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review, so it is much longer than the recorded editing time. Preview PDFs and copies of NOFOs don't count.";
+  "The median calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review. It isn't directly comparable with recorded editing time, which adds up several people's hours. Preview PDFs and copies of NOFOs don't count.";
 
 const BANNER = `<div class="usa-alert usa-alert--info usa-alert--slim margin-bottom-3"><div class="usa-alert__body"><p class="usa-alert__text"><b>Mockup for #1446.</b> Synthetic data. The recorded editing time card and tile are proposed, not built.</p></div></div>`;
 
-async function capture(context, name, fullPage) {
+async function capture(context, name, fullPage, query = "") {
   await context.addCookies([{ name: "sessionid", value: sessionId, url: BASE }]);
   const page = await context.newPage();
-  await page.route(`${BASE}/nofos/metrics`, async (route) => {
+  await page.route(/\/nofos\/metrics(\?.*)?$/, async (route) => {
+    // Only the page itself is rewritten; the filter's JSON requests pass through,
+    // and the page's own code then picks values for the selected OpDiv.
+    if (route.request().resourceType() !== "document") return route.continue();
     const response = await route.fetch();
     let html = await response.text();
     html = html
@@ -55,7 +61,7 @@ async function capture(context, name, fullPage) {
     if (!html.includes("activeTime")) throw new Error("Dashboard markup changed; update the mockup.");
     await route.fulfill({ response, body: html });
   });
-  await page.goto(`${BASE}/nofos/metrics`);
+  await page.goto(`${BASE}/nofos/metrics${query}`);
   await page.waitForSelector("#metrics-chart-grid .metrics-chart-card");
   await page.screenshot({ path: `${outDir}/${name}.png`, fullPage });
   return page;
@@ -85,10 +91,27 @@ async function capture(context, name, fullPage) {
   const kpi = cropPage.locator("#metrics-kpi-row");
   await kpi.screenshot({ path: `${outDir}/mockup-kpi-row.png` });
 
+  // Filtered to HRSA: elapsed time still shows values, recorded editing time is
+  // suppressed because each month has fewer than 5 HRSA NOFOs.
+  const hrsa = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+  const hrsaPage = await capture(hrsa, "mockup-scratch-hrsa", false, "?group=hrsa");
+  await hrsaPage.evaluate(() => window.scrollTo(0, 0));
+  const hrsaCards = hrsaPage.locator(".metrics-chart-card");
+  const hrsaBoxes = [await hrsaCards.nth(3).boundingBox(), await hrsaCards.nth(4).boundingBox()];
+  const hrsaGrid = await hrsaPage.locator("#metrics-chart-grid").boundingBox();
+  const hrsaTop = Math.min(...hrsaBoxes.map((b) => b.y)) - 8;
+  const hrsaBottom = Math.max(...hrsaBoxes.map((b) => b.y + b.height)) + 8;
+  await hrsaPage.screenshot({
+    path: `${outDir}/mockup-time-cards-hrsa.png`,
+    clip: { x: hrsaGrid.x - 8, y: hrsaTop, width: hrsaGrid.width + 16, height: hrsaBottom - hrsaTop },
+    fullPage: true,
+  });
+
   const phone = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
   await capture(phone, "mockup-dashboard-mobile", true);
 
   await browser.close();
   require("fs").unlinkSync(`${outDir}/mockup-scratch.png`);
+  require("fs").unlinkSync(`${outDir}/mockup-scratch-hrsa.png`);
   void page;
 })();
