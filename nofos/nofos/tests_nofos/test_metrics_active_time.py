@@ -3,6 +3,7 @@
 import json
 from datetime import datetime, timedelta
 from io import StringIO
+from unittest.mock import patch
 
 from constance.test import override_config
 from django.contrib.auth.models import Permission
@@ -248,6 +249,15 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
         for callback in callbacks:
             callback()
         self.assertEqual(self.fact().staff_seconds, 10 * 60)
+
+    @patch("nofos.metrics_active_time._schedule_month")
+    def test_month_discovery_waits_for_the_commit(self, schedule):
+        with self.captureOnCommitCallbacks() as callbacks:
+            active.recalculate_for_new_month(self.designer.pk, at(1, 9).date())
+            schedule.assert_not_called()
+        self.assertEqual(len(callbacks), 1)
+        callbacks[0]()
+        schedule.assert_called_once_with(self.designer.pk, at(1, 9).date(), "default")
 
     # --- Deletion --------------------------------------------------------------
 
