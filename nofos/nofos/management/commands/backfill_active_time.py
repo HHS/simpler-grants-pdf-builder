@@ -87,6 +87,12 @@ class Command(BaseCommand):
             outcomes[outcome] += 1
             fact = MetricsNofo.objects.get(pk=fact_id)
             if result is None:
+                # Totals kept after source loss still show on the dashboard, so
+                # they count toward the reported medians too.
+                if outcome == active.KEPT_AFTER_LOSS and fact.included:
+                    staff_hours[fact.group or "unknown"].append(
+                        fact.staff_seconds / 3600
+                    )
                 continue
             if not result["contributors"]:
                 no_events += 1

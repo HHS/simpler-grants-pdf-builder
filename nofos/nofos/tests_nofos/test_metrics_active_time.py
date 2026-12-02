@@ -203,6 +203,8 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
         output = self.backfill()
         self.assertEqual(self.fact().staff_seconds, before.staff_seconds)
         self.assertIn("Source loss (records deleted): 1 kept", output)
+        # Kept totals still count toward the medians, as on the dashboard.
+        self.assertIn(f"  cdc: {before.staff_seconds / 3600:.1f} (1)", output)
         self.assertIn(
             "Missed triggers (updated; expected 0 after live capture): 0", output
         )
@@ -224,6 +226,30 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
         self.assertEqual(fact.first_download_at, at(1, 9, 15))
         self.assertLessEqual(fact.team_seconds, 15 * 60)
         self.assertLessEqual(fact.staff_seconds, 15 * 60)
+
+    def test_first_download_backfill_recalculates_the_shorter_window(self):
+        self.edit(self.designer, self.sub, *[at(1, 9, m) for m in range(5, 56, 5)])
+        self.download(self.designer, self.nofo, at(1, 10))
+        stored = {f: getattr(self.fact(), f) for f in active.STORED_FIELDS}
+        self.assertEqual(stored["staff_seconds"], 55 * 60)
+        # An older download that only the first-download backfill has seen: the
+        # live capture recorded it, so put the fact back as it was before that.
+        self.download(self.designer, self.nofo, at(1, 9, 30))
+        MetricsNofo.objects.filter(pk=self.nofo.pk).update(
+            first_download_at=at(1, 10), **stored
+        )
+
+        call_command("backfill_metrics_first_download", stdout=StringIO())
+
+        fact = self.fact()
+        self.assertEqual(fact.first_download_at, at(1, 9, 30))
+        self.assertEqual(fact.staff_seconds, 25 * 60)
+        self.assertLessEqual(fact.team_seconds, 30 * 60)
+        output = self.backfill()
+        self.assertIn(
+            "Missed triggers (updated; expected 0 after live capture): 0", output
+        )
+        self.assertIn("Source loss (records deleted): 0 kept, 0 recalculated", output)
 
     # --- Backfill ---------------------------------------------------------------
 

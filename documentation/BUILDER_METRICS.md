@@ -168,11 +168,14 @@ either way.
 **Rollout:**
 
 1. After deploying, check the History index is complete
-   (`python manage.py backfill_document_audit_index --check`). If
-   `backfill_metrics_first_download` hasn't been run in this environment yet (see
-   [Time to first PDF download](#time-to-first-pdf-download-1448)), run it first:
-   totals are calculated only for NOFOs with an import and first-download time.
-2. Run `python manage.py backfill_active_time --dry-run`, then without
+   (`python manage.py backfill_document_audit_index --check`). Do this first:
+   totals are calculated from it.
+2. If `backfill_metrics_first_download` hasn't been run in this environment yet
+   (see [Time to first PDF download](#time-to-first-pdf-download-1448)), run it
+   next: totals are calculated only for NOFOs with an import and first-download
+   time. When it moves a time earlier, it recalculates that NOFO's totals the same
+   way live capture does.
+3. Run `python manage.py backfill_active_time --dry-run`, then without
    `--dry-run`. It fills NOFOs imported since September 2026 that have a first
    Download PDF and prints only aggregate results: outcomes, missed triggers
    (expected 0 once live capture is running), source loss, NOFOs with no eligible
@@ -180,11 +183,10 @@ either way.
    minutes of time between saves under 15, 15–60 and over 60 minutes. It stops if
    the History index is missing events, unless you pass
    `--allow-incomplete-index`.
-3. Read the output. If the numbers look believable and the 15–60 minute share
+4. Read the output. If the numbers look believable and the 15–60 minute share
    isn't high, turn the switch on. Optionally, compare with a few designers' own
    estimates of how long a recent NOFO took.
-4. Rerun the command now and then to check invariants and coverage, and after
-   any rerun of `backfill_metrics_first_download`.
+5. Rerun the command now and then to check invariants and coverage.
 
 **Rollback:** uncheck the switch. Stored totals stay; nothing else changes.
 
@@ -354,7 +356,9 @@ NOFOs it would update. The command only ever moves a time earlier, so it's safe
 to run again: do so if prints were recorded while old and new application
 instances overlapped during the deploy. Until it has run, months before the
 deploy show "No data" on the card. New imports and downloads are captured as they
-happen.
+happen. When it moves a time earlier, it also recalculates that NOFO's
+[recorded editing time](#recorded-editing-time) under the same lock as live
+capture.
 
 ## OpDiv filtering (#886)
 
