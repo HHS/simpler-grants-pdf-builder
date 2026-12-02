@@ -45,9 +45,9 @@ expect undercounting: Builder records a save when someone selects Save on a
 subsection, not while they type. A designer who spends 25 minutes rewriting a
 subsection and then saves is credited about 5 minutes for that stretch, because
 the gap since their last save is longer than 15 minutes. Review-heavy NOFOs will
-be undercounted the most. So the plan adds a cheap check before anything is built
-(stage 0 in the [rollout plan](#rollout-plan)): measure how far apart real saves
-are. If CDC's question is "how long does a NOFO take, including review", tell them
+be undercounted the most. So the plan adds a cheap check before the estimate is
+built (stage 0 in the [rollout plan](#rollout-plan)): measure how far apart real
+saves are. If CDC's question is "how long does a NOFO take, including review", tell them
 early that browser-based tracking may turn out to be necessary.
 
 ## Metric definition
@@ -149,7 +149,7 @@ reuse `first_live_at` as the staff-time end point.
 
 | Option | What it counts | New data collected | History | Effort | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| **A. Sessions from saved changes** | Editing that produces saves | None; derived per-NOFO totals only | Yes, from September 2026 audit events | One follow-up PR: a small pure function, a query, a command and a hidden card | **Do first** |
+| **A. Sessions from saved changes** | Editing that produces saves | None; derived per-NOFO totals only | Yes, from September 2026 audit events | Two follow-up PRs: fix the start and end points, then a small pure function, a query, a command and a hidden card | **Do first** |
 | B. Browser activity signal (page visible and recent input, sent every minute or so) | Editing and reading inside Builder | New per-person, per-minute activity rows | No, starts on release | Larger: endpoint, JavaScript on editing pages, table, retention, privacy review | Only if the pilot shows A misses too much |
 | C. Turn on easyaudit request events | Every page request | Every request's URL, user and IP | No | Small to switch on, large in storage and privacy | No |
 | D. Ask designers to log time | Whatever people remember to log | Self-reported sheets | No | Ongoing staff effort | Pilot validation only |
@@ -297,54 +297,82 @@ download.
 If the save-gap check or the pilot changes the 15-minute or 5-minute values,
 update the definition in the same PR.
 
-## Implementation plan (follow-up PR)
+## Implementation plan (follow-up PRs)
 
-One PR, titled something like `feat: estimate staff time from import to first PDF download (#1446)`.
-It ships with the card off.
+Two PRs, with the save-gap check between them. Each needs its own issue under the
+[contribution workflow](../../CONTRIBUTION_WORKFLOW.md); one implementation issue
+covering both is also fine. PR A fixes the existing chart and starts recording
+clean Download PDF events, whatever happens to recorded editing time. PR B depends
+on the save-gap result.
+
+### PR A: fix the start and end points
+
+Something like `fix: measure time to first PDF from import to the first Download PDF`.
+Small and low risk; can start now.
 
 1. **Record the print request mode.** Add a `mode` field to `create_nofo_audit_event`
    (`["inline"]` or `["attachment"]`) and pass it from `PrintNofoAsPDFView`. This
    changes `nofos/nofos/utils.py` but not import behavior, so `IMPORT_RULES.md`
    needs no change. Say so in the PR.
-2. **New `MetricsNofo` fields** (one migration, all nullable): `imported_at`,
-   `first_download_at`, `staff_seconds`, `team_seconds`, `contributors` and
-   `active_method` (for example `save-gaps-v1:15m:5m`, so a later parameter change
-   can be told apart). No per-person values are stored.
-3. **Capture at write time**, as `metrics_signals.py` already does. A
-   `nofo_import` event sets `imported_at`. The first live `attachment` print sets
-   `first_download_at` with the same "keep the earliest" conditional update, then
-   computes the staff and team seconds for that window. That's one indexed query
-   over one NOFO's events. `first_live_at` stays unchanged.
-4. **Estimator module** `nofos/nofos/metrics_active_time.py`: the pure interval
+2. **New `MetricsNofo` fields** (one migration, nullable): `imported_at` and
+   `first_download_at`. A `nofo_import` event sets `imported_at`. The first live
+   `attachment` print sets `first_download_at` with the same "keep the earliest"
+   conditional update as `first_live_at`, which stays unchanged.
+3. **Backfill** both fields from existing audit events for NOFOs since
+   `METRICS_SINCE`. Older live prints have no `mode` and are treated as downloads;
+   report how many.
+4. **Elapsed card** moves to `imported_at → first_download_at`, for imported NOFOs
+   only, with the [proposed title and definition](#proposed-chart-wording). This
+   slightly changes historical values on the existing chart, so get agreement
+   before it ships, and say so in the "How historical metrics are preserved" panel.
+5. **Tests**: preview vs. download in live mode, copies excluded, earliest download
+   kept, backfill. **Docs**: update [BUILDER_METRICS.md](../../BUILDER_METRICS.md)
+   and add a `DECISIONS.md` entry for the new end point.
+
+### Save-gap check (between PR A and PR B)
+
+The one-off, aggregate-only query in [stage 0](#rollout-plan). Bloomworks can run
+it in the production Django shell with no PR. Make it a small management-command
+PR only if the team wants it reviewed and repeatable; it then needs a deploy
+before it can run. Go on to PR B only if the result supports it.
+
+### PR B: recorded editing time
+
+Something like `feat: add recorded editing time from import to first PDF download`.
+Ships with the card off.
+
+1. **More `MetricsNofo` fields** (nullable): `staff_seconds`, `team_seconds`,
+   `contributors` and `active_method` (for example `save-gaps-v1:15m:5m`, so a
+   later parameter change can be told apart). No per-person values are stored.
+2. **Estimator module** `nofos/nofos/metrics_active_time.py`: the pure interval
    functions from this experiment and the query, with the parameters as module
    constants.
-5. **Management command** `backfill_active_time` with `--dry-run`. It first checks
+3. **Capture at write time**, as `metrics_signals.py` already does: when PR A's
+   `first_download_at` is first set, compute the staff and team seconds for that
+   window. That's one indexed query over one NOFO's events.
+4. **Management command** `backfill_active_time` with `--dry-run`. It first checks
    that the History index is complete, then fills facts for NOFOs imported since
    `METRICS_SINCE`. It prints only aggregate output: counts, medians by OpDiv,
-   NOFOs with no eligible events, and invariant failures. Older live prints have
-   no `mode` and are treated as downloads; the command reports how many.
-6. **Dashboard** behind a new Constance switch `BUILDER_METRICS_ACTIVE_TIME_ENABLED`
+   NOFOs with no eligible events, and invariant failures.
+5. **Dashboard** behind a new Constance switch `BUILDER_METRICS_ACTIVE_TIME_ENABLED`
    (default off, help text explains the pilot): `staff_time_to_first_download_by_month`
    in `metrics.py`, `activeTimeHours` in the JSON payload, the card and tile as
    mocked with the [proposed wording](#proposed-chart-wording), and "No data"
    below the 5-NOFO cohort minimum.
-7. **Tests**: estimator invariants and edge cases (single save, clamping, overlaps,
-   excluded groups, anonymous events); signal capture, including preview vs.
-   download and copies; OpDiv filtering; the cohort minimum; the switch on and off
-   without a restart; the command's dry run.
-8. **Docs**: a section in [BUILDER_METRICS.md](../../BUILDER_METRICS.md) covering the
+6. **Tests**: estimator invariants and edge cases (single save, clamping, overlaps,
+   excluded groups, anonymous events); capture at first download; OpDiv filtering;
+   the cohort minimum; the switch on and off without a restart; the command's dry run.
+7. **Docs**: a section in [BUILDER_METRICS.md](../../BUILDER_METRICS.md) covering the
    definition, limits, switch, rollout and rollback, plus a `DECISIONS.md` entry for
-   the chosen definition. No editor task changes, because editors' workflows
-   don't change.
+   the chosen method.
 
-Decide in that PR whether the elapsed card also moves to `first_download_at` and
-imported NOFOs only (recommended, so both cards share a cohort), or keeps its
-current definition with a note.
+Neither PR changes how editors work, so neither needs an
+[editor task](../../EDITOR_TASKS.md) update.
 
 ## Validation plan
 
 - **Save gaps** (stage 0): the distribution of gaps between a person's consecutive
-  saves on a NOFO, before any build. This is the earliest signal of how much
+  saves on a NOFO, before PR B is built. This is the earliest signal of how much
   editing the estimate will miss.
 - **Invariants**, automated and in the command's report: for every NOFO, each
   person ≤ elapsed, team ≤ elapsed, team ≤ staff ≤ contributors × elapsed.
@@ -368,8 +396,8 @@ current definition with a note.
 
 | Stage | What happens | Move on when | Stop or revise when |
 | --- | --- | --- | --- |
-| 0. Save-gap check (before the follow-up PR) | Bloomworks runs a one-off, aggregate-only query in production: for each person's consecutive saves on a NOFO, how often the gap is under 15 minutes, 15–60 minutes, and over 60 minutes. No names or NOFO titles leave the query. | Most gaps are under 15 minutes, so the method sees most editing | A large share of gaps fall between 15 and 60 minutes: the estimate would miss real work. Revisit the gap value, or discuss browser-based tracking with CDC before building |
-| 1. Merge | Follow-up PR merged with the switch off. Capture starts for new prints. | CI green and the migration applied in the normal deploy | — |
+| 0. Save-gap check (after PR A, before PR B) | Bloomworks runs a one-off, aggregate-only query in production: for each person's consecutive saves on a NOFO, how often the gap is under 15 minutes, 15–60 minutes, and over 60 minutes. No names or NOFO titles leave the query. | Most gaps are under 15 minutes, so the method sees most editing | A large share of gaps fall between 15 and 60 minutes: the estimate would miss real work. Revisit the gap value, or discuss browser-based tracking with CDC before building |
+| 1. Merge | PR A, then PR B, merged with the switch off. Capture starts for new prints. | CI green and the migrations applied in the normal deploy | — |
 | 2. Dev checks | In the development environment: confirm the History index is backfilled, run `backfill_active_time --dry-run`, then for real. Check invariants, runtime and coverage. | No invariant failures; the command finishes in reasonable time | Invariant failures, or a large share of NOFOs with no events: fix before going further |
 | 3. Production dry run | Bloomworks runs the dry run in production and shares only the aggregate output with CDC. | Numbers look plausible to CDC | CDC finds them implausible: revise parameters or stop |
 | 4. CDC pilot | Backfill production, then run the 2–4 week time-log comparison. Switch still off. | Pilot thresholds met | Thresholds missed: revise (a different gap, or reconsider option B) or stop and record why in `DECISIONS.md` |
