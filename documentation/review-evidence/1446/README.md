@@ -461,8 +461,9 @@ Something like `feat: add recorded editing time from import to first PDF downloa
 Ships with the card off.
 
 1. **More `MetricsNofo` fields** (nullable): `staff_seconds`, `team_seconds`,
-   `contributors` and `active_method` (for example `save-gaps-v1:15m:5m`, so a
-   later parameter change can be told apart). No per-person values are stored.
+   `contributors`, `source_events` (how many audit events the totals were built
+   from) and `active_method` (for example `save-gaps-v1:15m:5m`, so a later
+   parameter change can be told apart). No per-person values are stored.
 2. **Estimator module** `nofos/nofos/metrics_active_time.py`: the pure interval
    functions from this experiment and the query, with the parameters as module
    constants.
@@ -484,15 +485,29 @@ Ships with the card off.
    month. The rule is that stored totals always equal a fresh calculation from the
    current records, so live capture and the backfill agree. Eligibility only ever
    expands (rows are never removed), so no other trigger is needed.
+
+   **Keep totals when source records are deleted.** Like the dashboard's other
+   metric facts, stored totals survive account and audit-history deletion
+   ([BUILDER_METRICS.md](../../BUILDER_METRICS.md#historical-metrics)). Deleting
+   an account sets the audit events' `user` to null (their `user_pk_as_string`
+   stays) and clears `MetricsActor.user`, so a fresh calculation would no longer
+   see that person's saves; deleted audit rows are simply missing. Every
+   recalculation, live or in the backfill, therefore checks for source loss before
+   writing: if the fresh calculation finds fewer events than `source_events`, or
+   any event in the window has a null `user` but a non-empty `user_pk_as_string`,
+   it keeps the stored totals and doesn't overwrite them. The cost is that such a
+   NOFO no longer picks up later eligibility expansions or an earlier download;
+   the backfill reports how many NOFOs that applies to.
 4. **Management command** `backfill_active_time` with `--dry-run`. It first checks
    that the History index is complete, then fills facts for NOFOs imported since
-   `METRICS_SINCE`. It recomputes every completed NOFO from the current records,
-   so it agrees with live capture by construction. It prints only aggregate output:
-   counts, medians by OpDiv, NOFOs with no eligible events, invariant failures,
-   **NOFOs whose stored totals differed from the fresh calculation** (expected to
-   be zero after live capture; a non-zero count means capture missed a trigger),
-   and the counts and total minutes of time between saves in each gap group (under
-   15, 15–60 and over 60 minutes).
+   `METRICS_SINCE`. It fills NOFOs with no totals and recalculates completed ones
+   under the same source-loss rule as live capture. It prints only aggregate output:
+   counts, medians by OpDiv, NOFOs with no eligible events, invariant failures, and
+   two separate counts for completed NOFOs whose fresh calculation differs from
+   the stored totals: **source loss** (records deleted; stored totals kept) and
+   **missed triggers** (no records missing, but the totals were out of date;
+   corrected, and expected to be zero). It also prints the counts and total minutes
+   of time between saves in each gap group (under 15, 15–60 and over 60 minutes).
 5. **Dashboard** behind a new Constance switch `BUILDER_METRICS_ACTIVE_TIME_ENABLED`
    (default off; help text says what it shows and links to the guide):
    `staff_time_to_first_download_by_month`
@@ -507,6 +522,9 @@ Ships with the card off.
    the same-month sequence (a Bloomworks user saves on a NOFO, it's downloaded,
    then they move to an OpDiv and edit another NOFO that month): live capture
    updates the first NOFO's totals, and the backfill then reports no differences;
+   deletion (capture totals, then delete a contributor's account or the NOFO's
+   audit events): live recalculation and the backfill both keep the stored totals
+   and the backfill reports it as source loss, not a missed trigger;
    OpDiv filtering; the cohort minimum; the switch on and off without a restart;
    the command's dry run.
 7. **Docs**: copy the [draft guide text](#draft-guide-text-for-builder_metricsmd)
@@ -519,9 +537,10 @@ Neither PR changes how editors work, so neither needs an
 
 ## Validation plan
 
-- **Capture matches backfill**: the backfill reports how many NOFOs' stored
-  totals differ from a fresh calculation. It should be zero; anything else means
-  a recalculation trigger was missed.
+- **Capture matches backfill**: the backfill reports NOFOs whose stored totals
+  differ from a fresh calculation in two groups. Missed triggers should be zero;
+  anything else means a recalculation trigger was missed. Source loss (deleted
+  accounts or audit rows) is expected over time and keeps the stored totals.
 - **Invariants**, automated and in the command's report: for every NOFO, each
   person ≤ elapsed, team ≤ elapsed, team ≤ staff ≤ contributors × elapsed.
 - **Reconciliation with elapsed time**: after PR A, both cards should cover the
