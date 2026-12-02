@@ -45,6 +45,7 @@ retain useful rationale and evidence. No automatic age-based deletion applies.
 - [Draft readability — #1059](draft-readability-1059/README.md), with [characterization details](draft-readability-1059/characterization.md)
 - [Readability launch observations — #1239](readability-readiness-1239/README.md)
 - [Synthetic design-pilot fixtures — #1146](design-pilot-1146/README.md)
+- [Active staff time to first PDF download — #1446](1446/README.md)
 
 Other folders retain their issue or descriptive names and capture records.
 

@@ -60,6 +60,18 @@ behind the same `nofos.view_builder_metrics` permission as the dashboard.
 Non-blocking formatting warnings have no equivalent page: `ImportAttempt` stores a
 warning count, not the warning text, so there is nothing to list.
 
+## Recorded editing time (proposed, #1446)
+
+Not built. The "Import → first live PDF" card reports calendar time, including
+nights, weekends and review waits. [Spike #1446](review-evidence/1446/README.md)
+recommends a "recorded editing time" card: staff time estimated from saved changes
+already in the audit log, behind an on/off switch that defaults to off. It also
+found that `first_live_at` can be set by a live **Preview PDF** while
+`DOCRAPTOR_LIVE_MODE` is on, although the card's definition says downloads. The
+spike record has the definition, a dashboard mockup, draft text for this section,
+and the implementation, validation and rollout plans. When the feature ships,
+this section is replaced by that guide text.
+
 ## Granting and removing access
 
 Migration 0135 creates the **Metrics viewers** Django permission group. Add each
