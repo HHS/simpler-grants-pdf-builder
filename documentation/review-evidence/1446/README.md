@@ -10,8 +10,10 @@ Method: source inspection, an experiment on invented data against Builder's real
 audit tables in a local SQLite database, and a dashboard mockup captured from a
 local Builder. No deployed environment, production database or real user data
 was read. The experiment checks the estimator's mechanics, invariants and parameter
-sensitivity. **It does not show how accurate the estimate is for real editors.** The
-CDC pilot below is meant to answer that.
+sensitivity. **It does not show how accurate the estimate is for real editors.**
+That will come from production data once the feature is built: the card's monthly
+table shows how much of the time between saves falls in uncertain gaps (see the
+[rollout plan](#rollout-plan)).
 
 ## Recommendation: go, in stages, starting with existing audit records
 
@@ -30,12 +32,13 @@ save can include idle time (scenarios B, D and E below come out 1–7% high):
    selects **Download PDF**, not a live **Preview PDF**. Builder can't tell those
    two apart today. The start point is the NOFO's import, which today also counts
    copies (see [What Builder records today](#what-builder-records-today)).
-3. **Show the result to metrics viewers only after a CDC pilot** shows it's close
-   enough to what designers report. Until then, a management command produces the
-   numbers and the dashboard card stays behind a Constance switch that defaults to off.
+3. **Ship the card behind an on/off switch that defaults to off.** After the
+   backfill, look at the numbers in the command output, turn the card on when they
+   look believable, and keep watching the time-between-saves column. Turning the
+   switch off hides the card again without a deploy.
 4. **Don't build browser activity tracking yet** (option B). It would also capture
    reading time, but it adds a new kind of per-person monitoring, new storage and
-   JavaScript on every editing page. Reconsider it only if the pilot shows that the
+   JavaScript on every editing page. Reconsider it only if production data shows the
    saved-change estimate misses too much.
 
 The main limitation must stay visible wherever the number appears: time spent
@@ -48,10 +51,11 @@ expect undercounting: Builder records a save when someone selects Save on a
 subsection, not while they type. A designer who spends 25 minutes rewriting a
 subsection and then saves is credited about 5 minutes for that stretch, because
 the gap since their last save is longer than 15 minutes. Review-heavy NOFOs will
-be undercounted the most. So the plan adds a cheap check before the estimate is
-built (stage 0 in the [rollout plan](#rollout-plan)): measure how far apart real
-saves are. If CDC's question is "how long does a NOFO take, including review", tell them
-early that browser-based tracking may turn out to be necessary.
+be undercounted the most. So the card's monthly table shows, next to each median,
+the share of time between saves that falls in 15–60 minute gaps: the gaps where
+real work may be dropped. If that share is high, the number is probably low, and
+browser-based tracking may turn out to be necessary to answer "how long does a NOFO
+take, including review".
 
 ## Metric definition
 
@@ -153,9 +157,9 @@ reuse `first_live_at` as the staff-time end point.
 | Option | What it counts | New data collected | History | Effort | Recommendation |
 | --- | --- | --- | --- | --- | --- |
 | **A. Sessions from saved changes** | Editing that produces saves | None; derived per-NOFO totals only | Yes, from September 2026 audit events | Two follow-up PRs: fix the start and end points, then a small pure function, a query, a command and a hidden card | **Do first** |
-| B. Browser activity signal (page visible and recent input, sent every minute or so) | Editing and reading inside Builder | New per-person, per-minute activity rows | No, starts on release | Larger: endpoint, JavaScript on editing pages, table, retention, privacy review | Only if the pilot shows A misses too much |
+| B. Browser activity signal (page visible and recent input, sent every minute or so) | Editing and reading inside Builder | New per-person, per-minute activity rows | No, starts on release | Larger: endpoint, JavaScript on editing pages, table, retention, privacy review | Only if production data shows A misses too much |
 | C. Turn on easyaudit request events | Every page request | Every request's URL, user and IP | No | Small to switch on, large in storage and privacy | No |
-| D. Ask designers to log time | Whatever people remember to log | Self-reported sheets | No | Ongoing staff effort | Pilot validation only |
+| D. Ask designers to log time | Whatever people remember to log | Self-reported sheets | No | Ongoing staff effort | No; at most an informal sanity check |
 
 ## Experiment on synthetic data
 
@@ -171,10 +175,12 @@ every call.
 | B | Two designers editing in parallel. |
 | C | A 90-minute review with only three saves. |
 | D | A Bloomworks helper also edits. Their time is excluded. |
-
-After the scenarios are built, the designer moves to Bloomworks and the helper to CDC. Results are unchanged, which shows eligibility follows the group at the time of each save, not the current group.
 | E | A live **Preview PDF** two days before the download. |
 | F | A copy with no import event, so it has no start point. |
+
+After the scenarios are built, the designer moves to Bloomworks and the helper to
+CDC. Results are unchanged, which shows eligibility follows the group at the time
+of each save, not the current group.
 
 Results with a 15-minute idle gap and 5-minute lead-in:
 
@@ -210,7 +216,7 @@ What this shows:
   and meetings. The same applies to long editing stretches before a save: the
   form edit itself leaves no trace until Save. How often designers read or edit
   for long stretches without saving can only be learned from real data, which is
-  why the save-gap check and the pilot come before the dashboard.
+  why the card shows the time-between-saves share next to the number.
 - The values are invented, and the save intervals were chosen to fit the estimator.
 
 ## Dashboard mockup
@@ -225,8 +231,9 @@ also renames the elapsed card to "Import → first PDF download: elapsed time" a
 gives it the updated definition, so the pair reads together. Both cards use the
 [proposed chart wording](#proposed-chart-wording). The page shows a "Mockup for
 #1446" banner. Nothing was changed in Builder. First captured December 1, 2026;
-recaptured December 2, 2026 with the proposed chart wording, from the same seeded
-database and baseline commit. The invented recorded-editing-time values follow the
+recaptured December 2, 2026 with the proposed chart wording (latest: the shorter
+definition with a "How to read this number" link), from the same seeded database
+and baseline commit. The invented recorded-editing-time values follow the
 OpDiv filter: the seed gives CDC 7–9 NOFOs a month and HRSA and ACF 2 each, so
 HRSA and ACF show "No data" under the 5-NOFO minimum.
 
@@ -234,19 +241,19 @@ HRSA and ACF show "No data" under the 5-NOFO minimum.
 | --- | --- |
 | [Time cards](mockup-time-cards.png) | The elapsed card is renamed, and the new staff-time card sits next to it with its full definition. 1280 px wide, captured at 2×. |
 | [Time cards, HRSA](mockup-time-cards-hrsa.png) | Filtered to HRSA. The elapsed card still shows values, because the existing card has no cohort minimum; recorded editing time shows "No data" in every month. 2×. |
-| [Monthly table](mockup-monthly-table.png) | The new card with "View monthly data" open: the median, the number of NOFOs behind it, and the share of time between saves in 15–60 minute gaps. All OpDivs, 2×. |
+| [Monthly table](mockup-monthly-table.png) | The new card with "View monthly data" open: the median, the number of NOFOs behind it, and the share of time between saves in 15–60 minute gaps. The definition ends with the "How to read this number" link. All OpDivs, 2×. |
 | [Monthly table, HRSA](mockup-monthly-table-hrsa.png) | The same table filtered to HRSA: 2 NOFOs a month, so the median and gap share show "No data" while the NOFO count explains why. 2×. |
 | [Glance tiles](mockup-kpi-row.png) | "Typical recorded editing time: 5.4 staff hrs" next to "Typical time to first PDF: 7.0 days". 2×. |
 | [Full page](mockup-dashboard.png) | The whole dashboard at 1280 px, 1×. |
-| [Phone width](mockup-dashboard-mobile.png) | iPhone 13 viewport, 1×. Cards stack. The definition is long but readable. |
+| [Phone width](mockup-dashboard-mobile.png) | iPhone 13 viewport, 1×. Cards stack. |
 
 Design notes for the follow-up:
 
 - A seventh glance tile leaves one tile alone on the last row at desktop width.
   Either accept that or show recorded editing time under the elapsed value in the same tile.
   The mockup shows the simplest option.
-- The definition is long because the caveat about what isn't counted must stay with the number.
-  Keep the sentence about reading and outside work even if the rest is trimmed.
+- The card keeps a short definition and links to the guide for the detail. Keep
+  the sentence about what isn't counted even if the rest is trimmed further.
 - Hide a month's value as "No data" when fewer than 5 NOFOs are in the selected
   cohort. A small OpDiv in a quiet month would otherwise show, in effect, one
   person's working time.
@@ -258,8 +265,16 @@ which way the real effort lies. The card is named after what it actually counts,
 **recorded editing time**, instead of adding a qualifier such as "minimum". That
 word was considered and dropped: next to "Typical" it reads like the smallest
 value, and it isn't strictly true, because the 5-minute credit per save can add
-a little time. The mockup uses this wording. Each sentence answers a question a
-viewer would otherwise have to ask.
+a little time.
+
+The card keeps a short definition and links to a new section of
+[BUILDER_METRICS.md](../../BUILDER_METRICS.md) for the detail: how the estimate
+works, how to read the monthly table, and why it's based on saves. That guide
+text is drafted [below](#draft-guide-text-for-builder_metricsmd). The link
+points to the guide on GitHub, as the footer's "Latest updates" link and the
+release banner already do for `CHANGELOG.md`. The link resolves once PR B adds
+the `## Recorded editing time` section; until then the guide has a short
+"proposed" note under a different heading. The mockup uses this wording.
 
 **New card**
 
@@ -269,34 +284,27 @@ viewer would otherwise have to ask.
 - Definition:
 
   > Staff time we can see from saved changes in NOFO Builder, from import to the
-  > first Download PDF. Real effort is usually higher: reading, reviewing, long
-  > stretches of editing between saves, and work outside NOFO Builder (such as
-  > Word, email or meetings) aren't counted. Shows the median for NOFOs imported
-  > that month. One person's saves less than 15 minutes apart count as continuous
-  > work, and each save adds 5 minutes for the work before it, so short pauses can
-  > also count. Everyone's time is added together, so two people working for an
-  > hour count as 2 staff hours, and the total can exceed the elapsed time when
-  > people work in parallel. Copies of NOFOs and internal and staging accounts are
-  > excluded. Months with fewer than 5 NOFOs show “No data.” This describes
-  > how long NOFOs take, not how individuals perform.
+  > first Download PDF. It's an estimate: reading, long stretches of editing
+  > between saves, and work outside NOFO Builder aren't counted, so real effort is
+  > usually higher. Everyone's time is added together. Months with fewer than 5
+  > NOFOs show “No data.” [How to read this number](https://github.com/HHS/simpler-grants-pdf-builder/blob/main/documentation/BUILDER_METRICS.md#recorded-editing-time)
 
 | Sentence | Why it's there |
 | --- | --- |
-| "Staff time we can see from saved changes … to the first Download PDF" | States what's measured, where it comes from, and the start and end, before any detail. |
-| "Real effort is usually higher: … aren't counted" | The most important limitation, and which way the real number lies. Keep it if the definition is ever shortened. |
-| "One person's saves less than 15 minutes apart …" | Explains how time is credited, gives the two values so it can be checked, and says it can include short pauses, so it isn't read as a strict minimum. |
-| "Everyone's time is added together …" | Prevents comparing staff hours directly with calendar hours on the card next to it, and explains why recorded editing time can be higher than elapsed time. |
-| "Copies … internal and staging accounts are excluded" | Explains why counts differ from "NOFOs created". |
+| "Staff time we can see from saved changes … to the first Download PDF" | States what's measured, where it comes from, and the start and end. |
+| "It's an estimate: … aren't counted, so real effort is usually higher" | The most important limitation, and which way the real number lies. Keep it if the definition is ever shortened. |
+| "Everyone's time is added together" | Prevents comparing staff hours directly with calendar hours on the card next to it. |
 | "fewer than 5 NOFOs show 'No data'" | Explains empty months for small OpDivs. |
-| "not how individuals perform" | Sets expectations for agency viewers. |
+| "How to read this number" | Everything else (the 15- and 5-minute values, the monthly table, exclusions, why it's save-based, that it describes NOFOs and not people) is in the guide. |
 
 **Monthly table** ("View monthly data") for the new card adds two columns to
-Month and Value. Both follow the OpDiv filter.
+Month and Value. Both follow the OpDiv filter. Headings stay short; the guide
+explains them.
 
 | Column | What it shows | How to read it |
 | --- | --- | --- |
 | NOFOs | How many NOFOs are behind the month's median: imported that month, with a first Download PDF. Shown even when the median is hidden. | The sample size. It also explains a "No data" month (fewer than 5). |
-| Time between saves in 15–60 min gaps | Of all the time between a person's consecutive saves on these NOFOs, the share that fell in gaps of 15 to 60 minutes. Measured by minutes, not by number of gaps, so a 55-minute gap weighs more than a 16-minute one. Hidden with the median. | A warning light for how much work the number may be missing. These gaps are counted as 5 minutes, so real work in them is dropped. **Lower is more trustworthy**: under about 15%, people save often and the number is probably close; around 30% or more, much of the work may be happening between saves and the real figure is probably noticeably higher. The cut-offs are rough until there's real data. |
+| Time in 15–60 min gaps | Of all the time between a person's consecutive saves on these NOFOs, the share that fell in gaps of 15 to 60 minutes. Measured by minutes, not by number of gaps, so a 55-minute gap weighs more than a 16-minute one. Hidden with the median. | A warning light for how much work the number may be missing. These gaps are counted as 5 minutes, so real work in them is dropped. **Lower is more trustworthy**: under about 15%, people save often and the number is probably close; around 30% or more, much of the work may be happening between saves and the real figure is probably noticeably higher. The cut-offs are rough until there's real data. |
 
 **Existing elapsed card**, updated to share the new end point and cohort:
 
@@ -314,16 +322,109 @@ editing time is available from September 2026 for NOFOs whose saves were recorde
 NOFOs printed before the request mode was recorded treat any live print as a
 download.
 
-If the save-gap check or the pilot changes the 15-minute or 5-minute values,
-update the definition in the same PR.
+If production data leads to different 15-minute or 5-minute values, update the
+guide and `active_method` in the same PR.
+
+## Draft guide text for BUILDER_METRICS.md
+
+Proposed text for a new `## Recorded editing time` section of
+[BUILDER_METRICS.md](../../BUILDER_METRICS.md). It describes the feature as it
+would work after PR B, so PR B copies it into the guide; until then it stays here
+for review. The card's "How to read this number" link points to that section.
+
+---
+
+> ## Recorded editing time
+>
+> The **Import → first PDF download: recorded editing time** card estimates how
+> much staff time goes into a NOFO in NOFO Builder, from the time it's imported to
+> the first time someone selects **Download PDF**. Each month shows the median for
+> NOFOs imported that month.
+>
+> ### How it's estimated
+>
+> NOFO Builder doesn't track when someone is working. It records when someone
+> saves a change. The estimate is built from those saves:
+>
+> - Saves by the same person less than 15 minutes apart count as continuous work.
+> - Each save also adds 5 minutes for the work that led to it.
+> - Gaps longer than 15 minutes are treated as a break, so only those 5 minutes
+>   count.
+> - Everyone's time is added together: two people working for the same hour count
+>   as 2 staff hours. The total can be more than the elapsed time when people work
+>   in parallel.
+>
+> For example, one designer's saves on a NOFO:
+>
+> ```
+> 9:00   9:04   9:09   9:13        9:45   9:50
+>  |------|------|------|           |------|
+>    4m     5m     4m      32m        5m
+> ```
+>
+> The short gaps count in full. The 32-minute gap counts as 5 minutes. If the
+> designer was in a meeting, that's about right; if they spent 30 minutes rewriting
+> a section before saving, 25 minutes of real work isn't counted.
+>
+> ### What it doesn't capture
+>
+> - Reading or reviewing without saving.
+> - Long stretches of editing between saves, beyond the 5 minutes credited.
+> - Work outside NOFO Builder, such as editing in Word, email or meetings.
+> - Preview PDFs: the end point is the first Download PDF.
+> - Copies of NOFOs, and Bloomworks and staging accounts (judged by each person's
+>   group when they saved).
+>
+> Real effort is usually higher than the number. Occasionally it's a little lower,
+> because short pauses between saves count as work.
+>
+> ### Reading the monthly table
+>
+> Open **View monthly data** on the card:
+>
+> | Column | Meaning |
+> | --- | --- |
+> | Value | The median recorded editing time for NOFOs imported that month. |
+> | NOFOs | How many NOFOs are behind the median: imported that month, with a first Download PDF. Fewer than 5 shows "No data", so a small group can't reveal one person's time. |
+> | Time in 15–60 min gaps | Of all the time between a person's saves, the share that fell in gaps of 15 to 60 minutes. These are the gaps where real work may be dropped. |
+>
+> Use the last column to judge how much to trust the number. **Lower is more
+> trustworthy.**
+>
+> - **Under about 15%:** people save often, and the number is probably close.
+> - **Around 30% or more:** much of the work may happen between saves, and the
+>   real figure is probably noticeably higher.
+>
+> These cut-offs are rough guides, not exact thresholds.
+>
+> ### Why it's based on saves
+>
+> Tracking activity in the browser would also capture reading time, but it would
+> mean recording what each person does minute by minute, new storage, and code on
+> every editing page. The save-based estimate uses records NOFO Builder already
+> keeps, covers NOFOs from before the card existed, and stores only totals per
+> NOFO, never per-person times. Browser tracking can still be added later if the
+> estimate turns out to miss too much.
+>
+> This describes how long NOFOs take, not how individuals perform.
+>
+> ### Turning the card on and off
+>
+> The card is controlled by **Django admin → Constance → Config →
+> `BUILDER_METRICS_ACTIVE_TIME_ENABLED`**, off by default. Checking it shows the card
+> and its glance tile to everyone who can open the metrics dashboard; unchecking it
+> hides them on the next page load. No deploy or restart is needed, and the
+> calculated values are kept either way.
+
+---
 
 ## Implementation plan (follow-up PRs)
 
-Two PRs, with the save-gap check between them. Each needs its own issue under the
+Two PRs, one after the other. Each needs its own issue under the
 [contribution workflow](../../CONTRIBUTION_WORKFLOW.md); one implementation issue
 covering both is also fine. PR A fixes the existing chart and starts recording
-clean Download PDF events, whatever happens to recorded editing time. PR B depends
-on the save-gap result.
+clean Download PDF events. PR B adds recorded editing time, hidden until it's
+turned on.
 
 ### PR A: fix the start and end points
 
@@ -349,13 +450,6 @@ Small and low risk; can start now.
    kept, backfill. **Docs**: update [BUILDER_METRICS.md](../../BUILDER_METRICS.md)
    and add a `DECISIONS.md` entry for the new end point.
 
-### Save-gap check (between PR A and PR B)
-
-The one-off, aggregate-only query in [stage 0](#rollout-plan). Bloomworks can run
-it in the production Django shell with no PR. Make it a small management-command
-PR only if the team wants it reviewed and repeatable; it then needs a deploy
-before it can run. Go on to PR B only if the result supports it.
-
 ### PR B: recorded editing time
 
 Something like `feat: add recorded editing time from import to first PDF download`.
@@ -377,9 +471,12 @@ Ships with the card off.
 4. **Management command** `backfill_active_time` with `--dry-run`. It first checks
    that the History index is complete, then fills facts for NOFOs imported since
    `METRICS_SINCE`. It prints only aggregate output: counts, medians by OpDiv,
-   NOFOs with no eligible events, and invariant failures.
+   NOFOs with no eligible events, invariant failures, and the counts and total
+   minutes of time between saves in each gap group (under 15, 15–60 and over 60
+   minutes).
 5. **Dashboard** behind a new Constance switch `BUILDER_METRICS_ACTIVE_TIME_ENABLED`
-   (default off, help text explains the pilot): `staff_time_to_first_download_by_month`
+   (default off; help text says what it shows and links to the guide):
+   `staff_time_to_first_download_by_month`
    in `metrics.py`, `activeTimeHours` in the JSON payload, the card and tile as
    mocked with the [proposed wording](#proposed-chart-wording), and "No data"
    below the 5-NOFO cohort minimum. The monthly table adds the NOFO count and the
@@ -390,18 +487,16 @@ Ships with the card off.
    first download, including an older download moving the end point earlier;
    OpDiv filtering;
    the cohort minimum; the switch on and off without a restart; the command's dry run.
-7. **Docs**: a section in [BUILDER_METRICS.md](../../BUILDER_METRICS.md) covering the
-   definition, limits, switch, rollout and rollback, plus a `DECISIONS.md` entry for
-   the chosen method.
+7. **Docs**: copy the [draft guide text](#draft-guide-text-for-builder_metricsmd)
+   into [BUILDER_METRICS.md](../../BUILDER_METRICS.md), updated to the final
+   behavior, and add a `DECISIONS.md` entry for the chosen method. The card's "How
+   to read this number" link points to that section.
 
 Neither PR changes how editors work, so neither needs an
 [editor task](../../EDITOR_TASKS.md) update.
 
 ## Validation plan
 
-- **Save gaps** (stage 0): counts and total minutes of the gaps between a person's
-  consecutive saves on a NOFO, before PR B is built. This is the earliest signal of how much
-  editing the estimate will miss.
 - **Invariants**, automated and in the command's report: for every NOFO, each
   person ≤ elapsed, team ≤ elapsed, team ≤ staff ≤ contributors × elapsed.
 - **Reconciliation with elapsed time**: after PR A, both cards should cover the
@@ -413,31 +508,29 @@ Neither PR changes how editors work, so neither needs an
   under 1).
 - **Coverage**: the share of cohort NOFOs with no eligible events (for example,
   only Bloomworks edits), reported, not hidden.
+- **Time between saves**: the command reports counts and total minutes per gap
+  group, and the card shows the 15–60 minute share by month. Treat it as a warning
+  light, not proof of accuracy: lower is more trustworthy.
 - **Sensitivity**: rerun the dry run with gaps of 10, 15 and 30 minutes. If the
   median changes by more than about 25% between 10 and 30, the parameter choice is
-  driving the answer. Revise the definition before showing it.
-- **Ground truth (CDC pilot)**: 3–5 CDC designers note start and stop times for
-  each Builder sitting on the NOFOs they work on for 2–4 weeks, using a simple
-  shared sheet. Compare per NOFO and report errors in both directions, since the
-  estimate can be too low or too high. Proposed success: the median ratio of
-  estimated to logged time is between 0.6 and 1.1, and the estimate is more than
-  10% above the logged time for no more than 20% of NOFOs. Agree the thresholds
-  with CDC before the pilot starts.
+  driving the answer. Revise the values before turning the card on.
+- **Sanity check (optional)**: ask a few designers roughly how long a recent NOFO
+  took them in NOFO Builder and compare. Not a formal pilot; just a check that the
+  numbers are in a believable range.
 
 ## Rollout plan
 
 | Stage | What happens | Move on when | Stop or revise when |
 | --- | --- | --- | --- |
-| 0. Save-gap check (after PR A, before PR B) | Bloomworks runs a one-off, aggregate-only query in production on each person's consecutive saves on a NOFO, grouped into under 15 minutes, 15–60 minutes and over 60 minutes. It reports both the **number of gaps** and the **total minutes** in each group, because many quick saves can outnumber a few long editing stretches that hold most of the time. Gap minutes can include idle time; they aren't measured editing time. No names or NOFO titles leave the query. | Treat the result as a screening signal, not proof of coverage: a small share of gap **minutes** in the 15–60 minute group suggests the estimate sees most of the work | The 15–60 minute group holds a large share of gap minutes, or the numbers otherwise raise concerns: revisit the gap value, or discuss browser-based tracking with CDC before building |
-| 1. Merge | PR A, then PR B, merged with the switch off. Capture starts for new prints. | CI green and the migrations applied in the normal deploy | — |
-| 2. Dev checks | In the development environment: confirm the History index is backfilled, run `backfill_active_time --dry-run`, then for real. Check invariants, runtime and coverage. | No invariant failures; the command finishes in reasonable time | Invariant failures, or a large share of NOFOs with no events: fix before going further |
-| 3. Production dry run | Bloomworks runs the dry run in production and shares only the aggregate output with CDC. | Numbers look plausible to CDC | CDC finds them implausible: revise parameters or stop |
-| 4. CDC pilot | Backfill production, then run the 2–4 week time-log comparison. Switch still off. | Pilot thresholds met | Thresholds missed: revise (a different gap, or reconsider option B) or stop and record why in `DECISIONS.md` |
-| 5. Expose | Turn on `BUILDER_METRICS_ACTIVE_TIME_ENABLED` in Constance. Metrics viewers see the card. | — | Rollback: turn the switch off. Captured facts stay; nothing else changes. |
+| 1. PR A | Merged and deployed. Print events record the request mode; the elapsed card moves to import → first Download PDF. | CI green and the migration applied in the normal deploy | — |
+| 2. PR B | Merged and deployed with `BUILDER_METRICS_ACTIVE_TIME_ENABLED` off. Totals are calculated for new downloads. | CI green and the migration applied | — |
+| 3. Dev checks | In the development environment: confirm the History index is backfilled, run `backfill_active_time --dry-run`, then for real. Check invariants, runtime and coverage. | No invariant failures; the command finishes in reasonable time | Invariant failures, or a large share of NOFOs with no events: fix before going further |
+| 4. Production backfill | Run the backfill in production and read its output: medians by OpDiv, coverage, invariant failures and time between saves. Optionally do the sanity check with a few designers. | The numbers look believable and the 15–60 minute share isn't high | The numbers look implausible or the 15–60 minute share is high: adjust the values, keep the card off, or reconsider browser tracking |
+| 5. Turn on | Check `BUILDER_METRICS_ACTIVE_TIME_ENABLED` in Constance. Metrics viewers see the card and tile. | — | Rollback: uncheck the switch. Calculated values stay; nothing else changes. |
 
-Monitoring after stage 5: rerun the dry run monthly for invariants and coverage, and
-watch for a jump in NOFOs with no events, which would mean an editing path stopped
-writing audit events.
+After stage 5, keep an eye on the card's NOFO counts and 15–60 minute share, and
+rerun the dry run now and then for invariants and coverage. A jump in NOFOs with
+no events would mean an editing path stopped writing audit events.
 
 ## Privacy and sensitivity
 
@@ -447,17 +540,16 @@ writing audit events.
   shows only medians across a cohort of at least 5 NOFOs.
 - Say clearly, in the dashboard definition and in BUILDER_METRICS.md, that this
   measures how long NOFOs take, not how well individuals perform. Even so, check
-  with the HHS privacy contact before stage 3, because time derived per person is
-  sensitive whatever we intend.
+  with the HHS privacy contact before turning the card on (stage 5), because time
+  derived per person is sensitive whatever we intend.
 
-## Open questions for product and CDC
+## Open questions
 
-- Is staff time (summed) the number CDC wants, or team time (wall clock)? This
-  spike recommends staff time as the headline and team time in the monthly table.
+- Is summed staff time the right headline, or team time (time when anyone was
+  working)? This spike recommends staff time on the card; team time is calculated
+  too and could be added to the monthly table.
 - Should the elapsed card also switch to first download and imported-only NOFOs?
-  That changes historical values slightly.
-- Should Bloomworks help on a CDC NOFO count as CDC staff time? This plan excludes
-  it, the same as the rest of the dashboard.
+  That changes historical values slightly. PR A assumes yes.
 - Is reimporting a revised Word document real work to count? Here the reimport
   event counts as a save, but the Word editing before it doesn't.
 

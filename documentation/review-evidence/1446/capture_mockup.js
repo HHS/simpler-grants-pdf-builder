@@ -43,10 +43,10 @@ const METRIC = `
         extraCols: [
           { label: "NOFOs", values: (${NOFOS_BY_GROUP}[raw.group] || [null, null, null]),
             fmt: function (v) { return v === null || v === undefined ? "0" : String(v); } },
-          { label: "Time between saves in 15–60 min gaps", values: (${GAP_SHARE_BY_GROUP}[raw.group] || [null, null, null]),
+          { label: "Time in 15–60 min gaps", values: (${GAP_SHARE_BY_GROUP}[raw.group] || [null, null, null]),
             fmt: function (v) { return v === null || v === undefined ? "No data" : v + "%"; } }
         ],
-        def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. Real effort is usually higher: reading, reviewing, long stretches of editing between saves, and work outside NOFO Builder (such as Word, email or meetings) aren't counted. Shows the median for NOFOs imported that month. One person's saves less than 15 minutes apart count as continuous work, and each save adds 5 minutes for the work before it, so short pauses can also count. Everyone's time is added together, so two people working for an hour count as 2 staff hours, and the total can exceed the elapsed time when people work in parallel. Copies of NOFOs and internal and staging accounts are excluded. Months with fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how individuals perform."
+        def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. It's an estimate: reading, long stretches of editing between saves, and work outside NOFO Builder aren't counted, so real effort is usually higher. Everyone's time is added together. Months with fewer than 5 NOFOs show “No data.” <a class='usa-link' href='https://github.com/HHS/simpler-grants-pdf-builder/blob/main/documentation/BUILDER_METRICS.md#recorded-editing-time'>How to read this number</a>"
       },
       errorRate: {`;
 
