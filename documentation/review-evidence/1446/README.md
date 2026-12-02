@@ -494,20 +494,34 @@ Ships with the card off.
    stays) and clears `MetricsActor.user`, so a fresh calculation would no longer
    see that person's saves; deleted audit rows are simply missing. Every
    recalculation, live or in the backfill, therefore checks for source loss before
-   writing: if the fresh calculation finds fewer events than `source_events`, or
-   any event in the window has a null `user` but a non-empty `user_pk_as_string`,
-   it keeps the stored totals and doesn't overwrite them. The cost is that such a
-   NOFO no longer picks up later eligibility expansions or an earlier download;
-   the backfill reports how many NOFOs that applies to.
+   writing. The check always uses the window the stored totals were built for
+   (import to the previous `first_download_at`, read under the row lock before the
+   end point is updated), not the new one: there, finding
+   fewer events than `source_events`, or any event with a null `user` but a
+   non-empty `user_pk_as_string`, means records were deleted.
+
+   - **No source loss:** recalculate for the current window and store the new
+     totals and `source_events`. This covers an earlier download, which shortens
+     the window and legitimately lowers the event count.
+   - **Source loss, same window** (an eligibility expansion or a backfill check):
+     keep the stored totals. Such a NOFO no longer picks up later eligibility
+     expansions.
+   - **Source loss and an earlier download:** the stored totals describe a longer
+     window and could exceed the new elapsed time, so they can't be kept.
+     Recalculate for the new window from the remaining records. The result may
+     undercount, but it always satisfies the invariants.
+
+   The backfill reports how many NOFOs fall into each source-loss case.
 4. **Management command** `backfill_active_time` with `--dry-run`. It first checks
    that the History index is complete, then fills facts for NOFOs imported since
    `METRICS_SINCE`. It fills NOFOs with no totals and recalculates completed ones
    under the same source-loss rule as live capture. It prints only aggregate output:
    counts, medians by OpDiv, NOFOs with no eligible events, invariant failures, and
-   two separate counts for completed NOFOs whose fresh calculation differs from
-   the stored totals: **source loss** (records deleted; stored totals kept) and
-   **missed triggers** (no records missing, but the totals were out of date;
-   corrected, and expected to be zero). It also prints the counts and total minutes
+   separate counts for completed NOFOs whose fresh calculation differs from the
+   stored totals: **source loss** (records deleted), split into totals kept and
+   totals recalculated for an earlier download, and **missed triggers** (no
+   records missing, but the totals were out of date; corrected, and expected to
+   be zero). It also prints the counts and total minutes
    of time between saves in each gap group (under 15, 15–60 and over 60 minutes).
 5. **Dashboard** behind a new Constance switch `BUILDER_METRICS_ACTIVE_TIME_ENABLED`
    (default off; help text says what it shows and links to the guide):
@@ -525,7 +539,11 @@ Ships with the card off.
    updates the first NOFO's totals, and the backfill then reports no differences;
    deletion (capture totals, then delete a contributor's account or the NOFO's
    audit events): live recalculation and the backfill both keep the stored totals
-   and the backfill reports it as source loss, not a missed trigger;
+   and the backfill reports it as source loss, not a missed trigger; an earlier
+   download with no deletion (totals recalculated for the shorter window, with
+   team time ≤ the new elapsed time, and not reported as source loss); and an
+   earlier download after a deletion (recalculated for the new window, invariants
+   hold, reported as source loss);
    OpDiv filtering; the cohort minimum; the switch on and off without a restart;
    the command's dry run.
 7. **Docs**: copy the [draft guide text](#draft-guide-text-for-builder_metricsmd)
