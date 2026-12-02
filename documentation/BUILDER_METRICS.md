@@ -2,7 +2,8 @@
 
 The metrics dashboard supports issue #865 and reports total users, monthly active
 users, NOFOs created, time from import to first PDF download, blocking import
-errors, and warnings per successful import.
+errors, and warnings per successful import. A recorded editing time card can be
+switched on as well (see [Recorded editing time](#recorded-editing-time)).
 
 For how to investigate findings, distinguish document help from product changes,
 and propose priorities, see [quality review and triage](QUALITY_REVIEW_AND_TRIAGE.md).
@@ -11,7 +12,9 @@ and propose priorities, see [quality review and triage](QUALITY_REVIEW_AND_TRIAG
 
 Open `/nofos/metrics` on the environment's normal hostname.
 
-There is no feature toggle or additional environment variable to enable. Access
+The dashboard itself has no feature toggle or additional environment variable to
+enable. Only the recorded editing time card has a switch (see
+[Turning the card on and off](#turning-the-card-on-and-off)). Access
 is controlled by the `nofos.view_builder_metrics` permission. Active superusers
 have access automatically.
 
@@ -60,17 +63,129 @@ behind the same `nofos.view_builder_metrics` permission as the dashboard.
 Non-blocking formatting warnings have no equivalent page: `ImportAttempt` stores a
 warning count, not the warning text, so there is nothing to list.
 
-## Recorded editing time (proposed, #1446)
+## Recorded editing time
 
-Not built. The "Import → first live PDF" card reports calendar time, including
-nights, weekends and review waits. [Spike #1446](review-evidence/1446/README.md)
-recommends a "recorded editing time" card: staff time estimated from saved changes
-already in the audit log, behind an on/off switch that defaults to off. It also
-found that `first_live_at` can be set by a live **Preview PDF** while
-`DOCRAPTOR_LIVE_MODE` is on, although the card's definition says downloads. The
-spike record has the definition, a dashboard mockup, draft text for this section,
-and the implementation, validation and rollout plans. When the feature ships,
-this section is replaced by that guide text.
+The **Import → first PDF download: recorded editing time** card estimates how
+much staff time goes into a NOFO in NOFO Builder, from the time it's imported to
+the first time someone selects **Download PDF**. Each month shows the median for
+NOFOs imported that month. It was added in #1448, following the
+[#1446 spike](review-evidence/1446/README.md). The card is hidden until an
+administrator turns it on (see [Turning the card on and off](#turning-the-card-on-and-off)).
+
+### How it's estimated
+
+NOFO Builder doesn't track when someone is working. It records when someone saves
+a change. The estimate is built from those saves:
+
+- Saves by the same person less than 15 minutes apart count as continuous work.
+- Each save also adds 5 minutes for the work that led to it.
+- Gaps longer than 15 minutes are treated as a break, so only those 5 minutes
+  count.
+- Everyone's time is added together: two people working for the same hour count
+  as 2 staff hours. The total can be more than the elapsed time when people work
+  in parallel.
+
+For example, one designer's saves on a NOFO:
+
+```
+9:00   9:04   9:09   9:13        9:45   9:50
+ |------|------|------|           |------|
+   4m     5m     4m      32m        5m
+```
+
+The short gaps count in full. The 32-minute gap counts as 5 minutes. If the
+designer was in a meeting, that's about right; if they spent 30 minutes rewriting
+a section before saving, 25 minutes of real work isn't counted.
+
+Saves count from the import up to, but not including, the first Download PDF.
+
+### What it doesn't capture
+
+- Reading or reviewing without saving.
+- Long stretches of editing between saves, beyond the 5 minutes credited.
+- Work outside NOFO Builder, such as editing in Word, email or meetings.
+- Preview PDFs: the end point is the first Download PDF.
+- Copies of NOFOs, and Bloomworks and staging accounts. Accounts are judged by
+  their group in the month they saved: someone who joins an OpDiv mid-month has
+  that whole month counted, because NOFO Builder stores no group per save.
+
+Real effort is usually higher than the number. Occasionally it's a little lower,
+because short pauses between saves count as work.
+
+### Reading the monthly table
+
+Open **View monthly data** on the card:
+
+| Column | Meaning |
+| --- | --- |
+| Value | The median recorded editing time for NOFOs imported that month. |
+| NOFOs | How many NOFOs are behind the median: imported that month, with a first Download PDF. Fewer than 5 shows "No data", so a small group can't reveal one person's time. |
+| Time in 15–60 min gaps | Of all the time between a person's saves, the share that fell in gaps of 15 to 60 minutes. These gaps are credited only 5 minutes, so real work in them may be dropped. |
+
+Use the last column as a warning sign: **a high share means the real figure is
+probably noticeably higher** than the number. A low share doesn't prove the number
+is close. Saves 90 minutes apart give 0% while most of that time is dropped, and
+reading without saving never shows up. The only way to know how close it is: compare
+it with how long people say a NOFO took them.
+
+### Why it's based on saves
+
+Tracking activity in the browser would also capture reading time, but it would
+mean recording what each person does minute by minute, new storage, and code on
+every editing page. The save-based estimate uses records NOFO Builder already
+keeps, covers NOFOs from before the card existed, and stores only totals per NOFO,
+never per-person times. Browser tracking can still be added later if the estimate
+turns out to miss too much.
+
+This describes how long NOFOs take, not how individuals perform.
+
+### How totals are stored and kept
+
+Each NOFO's totals are stored on `MetricsNofo` (`staff_seconds`, `team_seconds`,
+`contributors`, `source_events`, `gap_uncertain_seconds`, `gap_total_seconds`,
+`active_method`) and recalculated under a lock on that row when:
+
+- its first Download PDF is set or moves earlier;
+- someone gets their first eligible activity in a month, which can make their
+  earlier saves that month count;
+- an operator runs `backfill_active_time`.
+
+Like the dashboard's other metric facts, totals survive account and audit-history
+deletion. `source_events` records how many audit events the window held, so a
+recalculation can tell deleted records from a missed update. When records were
+deleted, the stored totals are kept, unless the first Download PDF has moved
+earlier, in which case they're recalculated for the shorter window from what
+remains. The code is in `nofos/nofos/metrics_active_time.py`.
+
+### Turning the card on and off
+
+The card and its glance tile are controlled by **Django admin → Constance →
+Config → `BUILDER_METRICS_ACTIVE_TIME_ENABLED`**, off by default. Checking it shows
+them to everyone who can open the metrics dashboard; unchecking it hides them on
+the next page load. No deploy or restart is needed, and totals are calculated
+either way.
+
+**Rollout:**
+
+1. After deploying, check the History index is complete
+   (`python manage.py backfill_document_audit_index --check`).
+2. Run `python manage.py backfill_active_time --dry-run`, then without
+   `--dry-run`. It fills NOFOs imported since September 2026 that have a first
+   Download PDF and prints only aggregate results: outcomes, missed triggers
+   (expected 0 once live capture is running), source loss, NOFOs with no eligible
+   saves, invariant failures, median staff hours by OpDiv, and the counts and
+   minutes of time between saves under 15, 15–60 and over 60 minutes. It stops if
+   the History index is missing events, unless you pass
+   `--allow-incomplete-index`.
+3. Read the output. If the numbers look believable and the 15–60 minute share
+   isn't high, turn the switch on. Optionally, compare with a few designers' own
+   estimates of how long a recent NOFO took.
+4. Rerun the command now and then to check invariants and coverage, and after
+   any rerun of `backfill_metrics_first_download`.
+
+**Rollback:** uncheck the switch. Stored totals stay; nothing else changes.
+
+Before and after screenshots: [review evidence for #1448](review-evidence/1448/README.md).
 
 ## Granting and removing access
 
@@ -156,8 +271,9 @@ and NOFOs. This addresses #873 under #865.
   move into or out of Bloomworks/staging affects future activity only.
 - `MetricsNofo` records the NOFO UUID, creation time, creation eligibility,
   import time, earliest live PDF timestamp and earliest Download PDF timestamp
-  (see [Time to first PDF download](#time-to-first-pdf-download-1448)). It has no
-  foreign key to the deletable NOFO.
+  (see [Time to first PDF download](#time-to-first-pdf-download-1448)), and its
+  recorded editing time totals (see [Recorded editing time](#recorded-editing-time)).
+  It has no foreign key to the deletable NOFO.
 - `ImportAttempt.metrics_included` freezes import-time user eligibility. Null
   means unknown, which is excluded from both import-quality calculations.
 

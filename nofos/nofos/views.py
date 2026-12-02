@@ -104,6 +104,7 @@ from .metrics import (
     nofos_created_by_month,
     opdiv_choices,
     recent_import_errors,
+    recorded_editing_time_by_month,
     time_to_first_download_by_month,
     total_users_by_month,
     word_downloads_by_month,
@@ -3401,6 +3402,13 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
             # after the filter re-renders the cards.
             "importErrorsUrl": "{}?group={}".format(
                 reverse("nofos:builder_metrics_import_errors"), group
+            ),
+            # Recorded editing time (#1448): computed only when its card is on.
+            "activeTimeEnabled": config.BUILDER_METRICS_ACTIVE_TIME_ENABLED,
+            "activeTime": (
+                recorded_editing_time_by_month(months, group)
+                if config.BUILDER_METRICS_ACTIVE_TIME_ENABLED
+                else None
             ),
             "wordDownloads": word_downloads_by_month(months, group),
             "wordDownloadsUrl": "{}?group={}".format(

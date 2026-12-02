@@ -1692,6 +1692,19 @@ class MetricsNofo(models.Model):
     # Earliest live print that wasn't a Preview PDF: the first Download PDF (#1448).
     first_download_at = models.DateTimeField(null=True)
 
+    # Recorded editing time from import to the first Download PDF (#1448), as
+    # per-NOFO totals only. See nofos/metrics_active_time.py.
+    staff_seconds = models.PositiveIntegerField(null=True)
+    team_seconds = models.PositiveIntegerField(null=True)
+    contributors = models.PositiveSmallIntegerField(null=True)
+    # How many audit events the window held when the totals were stored, so a
+    # later recalculation can tell deleted records from a missed update.
+    source_events = models.PositiveIntegerField(null=True)
+    # Time between people's consecutive saves: in 15–60 minute gaps, and in all.
+    gap_uncertain_seconds = models.PositiveIntegerField(null=True)
+    gap_total_seconds = models.PositiveIntegerField(null=True)
+    active_method = models.CharField(max_length=40, blank=True, default="")
+
 
 class MetricsActivity(models.Model):
     """One eligible activity per actor/month/group, without audit payloads."""

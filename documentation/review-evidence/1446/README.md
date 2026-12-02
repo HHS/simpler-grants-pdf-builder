@@ -6,6 +6,15 @@ December 1, 2026. Source baseline: `542a68a5ab902fe7e162f26e1c92ba989989cb3e`
 and [#839](https://github.com/HHS/simpler-grants-pdf-builder/issues/839). The current
 dashboard is described in [BUILDER_METRICS.md](../../BUILDER_METRICS.md).
 
+**Status, December 2, 2026:** implemented under
+[#1448](https://github.com/HHS/simpler-grants-pdf-builder/issues/1448): the start
+and end points in [#1449](https://github.com/HHS/simpler-grants-pdf-builder/pull/1449),
+and recorded editing time in a follow-up PR. Current behavior is in
+[BUILDER_METRICS.md](../../BUILDER_METRICS.md#recorded-editing-time). One change
+from this plan: saves count from import up to, but not including, the first
+Download PDF, so live capture and the backfill see the same events. This record
+is kept as the dated investigation.
+
 Method: source inspection, an experiment on invented data against Builder's real
 audit tables in a local SQLite database, and a dashboard mockup captured from a
 local Builder. No deployed environment, production database or real user data
