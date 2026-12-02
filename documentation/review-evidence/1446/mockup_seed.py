@@ -26,6 +26,22 @@ sys.path.insert(0, os.getcwd())
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "bloom_nofos.settings")
 
 import django  # noqa: E402
+from django.conf import settings  # noqa: E402
+
+# Settings can ignore DATABASE_URL: when DB_HOST, DB_NAME, DB_USER and AWS_REGION
+# are all set (including from a local .env), they select PostgreSQL instead.
+# Check the database Django actually resolved before any connection or write.
+database = settings.DATABASES["default"]
+expected_path = Path(DB_URL[len("sqlite:///") :]).resolve()
+if (
+    database["ENGINE"] != "django.db.backends.sqlite3"
+    or Path(database["NAME"]).resolve() != expected_path
+    or expected_path.exists()
+):
+    sys.exit(
+        "Django resolved a different database than the requested new SQLite file. "
+        "Unset DB_HOST, DB_NAME, DB_USER and AWS_REGION (check bloom_nofos/.env)."
+    )
 
 django.setup()
 

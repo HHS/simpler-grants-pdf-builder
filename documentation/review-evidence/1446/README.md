@@ -16,8 +16,11 @@ CDC pilot below is meant to answer that.
 ## Recommendation: go, in stages, starting with existing audit records
 
 CDC asked how much staff time goes into a NOFO between import and the first
-finished PDF. Builder can give a useful, cheap **lower-bound** answer from the audit
-events it already records, with no new tracking in the browser:
+finished PDF. Builder can give a useful, cheap **save-based estimate** from the
+audit events it already records, with no new tracking in the browser. It is not a
+lower bound: it usually undercounts real effort, because unsaved work is invisible,
+but it can also overcount a little, because joined gaps and the 5-minute credit per
+save can include idle time (scenarios B, D and E below come out 1–7% high):
 
 1. **Estimate staff time from saved changes** (option A below). Each save already
    records who saved and when. Saves close together form a working session. No new
@@ -81,7 +84,7 @@ Links are pinned to the baseline commit.
 | The print view knows the request mode (`inline` for Preview, `attachment` for Download) but doesn't record it in the audit event. | [views.py `PrintNofoAsPDFView`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/views.py#L2591), [utils.py `create_nofo_audit_event`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/utils.py#L25), [print_button.html](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/bloom_nofos/templates/includes/print_button.html#L17) | The follow-up must add `mode` to the print event. Older events can't be split reliably. **Download PDF** always sends `is_test_pdf=false`, and a live preview needs the admin switch, so treating older live prints as downloads is a small, documented approximation. |
 | A `MetricsNofo` row is created for every new `Nofo`, including copies and the archived copy made when a NOFO gets a successor. | [metrics_signals.py `record_nofo`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/metrics_signals.py#L41), [views.py `duplicate_nofo`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/views.py#L215) | Copies start with a full NOFO's content, so including them would understate the time to make a NOFO. Imports record a `nofo_import` event ([views.py](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/views.py#L1171)) and copies don't, which tells them apart. Whether to also fix the elapsed metric's cohort is an open question below. |
 | Every NOFO, section and subsection save is an easyaudit `CRUDEvent` with the user and a timestamp. `DocumentAuditEvent` maps each one to its NOFO, with an index on document and time. | [models.py `DocumentAuditEvent`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/models.py#L1901), [history_index.py](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/history_index.py), [DOCUMENT_HISTORY.md](../../DOCUMENT_HISTORY.md) | Option A reads existing data and needs no new collection. The index is complete for an environment only after `backfill_document_audit_index` has run there; the follow-up must check that before backfilling. |
-| Request events are off, and no editing page sends an activity signal. | [settings.py `DJANGO_EASY_AUDIT_WATCH_REQUEST_EVENTS = False`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/bloom_nofos/settings.py#L603) | Reading without saving leaves no trace. That is the lower-bound limitation. |
+| Request events are off, and no editing page sends an activity signal. | [settings.py `DJANGO_EASY_AUDIT_WATCH_REQUEST_EVENTS = False`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/bloom_nofos/settings.py#L603) | Reading without saving leaves no trace. That is the main reason the estimate usually undercounts. |
 | `visible=False` events are updates that touch only `updated`, `status`, `hidden`, `optional`, `conditional_questions` or `filename`. | [history_index.py `EXCLUDED_FIELDS`](https://github.com/HHS/simpler-grants-pdf-builder/blob/542a68a5ab902fe7e162f26e1c92ba989989cb3e/nofos/nofos/history_index.py#L26) | Filtering on `visible=True` uses the History page's partial index and leaves out bookkeeping saves. It also leaves out a status-only change, which is minor. |
 
 ### How the current elapsed chart is calculated
@@ -235,7 +238,7 @@ Design notes for the follow-up:
 - A seventh glance tile leaves one tile alone on the last row at desktop width.
   Either accept that or show recorded editing time under the elapsed value in the same tile.
   The mockup shows the simplest option.
-- The definition is long because the lower-bound caveat must stay with the number.
+- The definition is long because the caveat about what isn't counted must stay with the number.
   Keep the sentence about reading and outside work even if the rest is trimmed.
 - Hide a month's value as "No data" when fewer than 5 NOFOs are in the selected
   cohort. A small OpDiv in a quiet month would otherwise show, in effect, one
@@ -263,17 +266,17 @@ viewer would otherwise have to ask.
   > stretches of editing between saves, and work outside NOFO Builder (such as
   > Word, email or meetings) aren't counted. Shows the median for NOFOs imported
   > that month. One person's saves less than 15 minutes apart count as continuous
-  > work, and each save adds 5 minutes for the work before it. Everyone's time is
-  > added together, so two people working for an hour count as 2 staff hours.
-  > Copies of NOFOs and internal and staging accounts are excluded. Months with
-  > fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how
-  > individuals perform.
+  > work, and each save adds 5 minutes for the work before it, so short pauses can
+  > also count. Everyone's time is added together, so two people working for an
+  > hour count as 2 staff hours. Copies of NOFOs and internal and staging accounts
+  > are excluded. Months with fewer than 5 NOFOs show “No data.” This describes
+  > how long NOFOs take, not how individuals perform.
 
 | Sentence | Why it's there |
 | --- | --- |
 | "Staff time we can see from saved changes … to the first Download PDF" | States what's measured, where it comes from, and the start and end, before any detail. |
 | "Real effort is usually higher: … aren't counted" | The most important limitation, and which way the real number lies. Keep it if the definition is ever shortened. |
-| "One person's saves less than 15 minutes apart …" | Explains how time is credited and gives the two values so it can be checked. |
+| "One person's saves less than 15 minutes apart …" | Explains how time is credited, gives the two values so it can be checked, and says it can include short pauses, so it isn't read as a strict minimum. |
 | "Everyone's time is added together …" | Prevents comparing staff hours directly with calendar hours on the card next to it. |
 | "Copies … internal and staging accounts are excluded" | Explains why counts differ from "NOFOs created". |
 | "fewer than 5 NOFOs show 'No data'" | Explains empty months for small OpDivs. |
@@ -387,10 +390,11 @@ Neither PR changes how editors work, so neither needs an
   driving the answer. Revise the definition before showing it.
 - **Ground truth (CDC pilot)**: 3–5 CDC designers note start and stop times for
   each Builder sitting on the NOFOs they work on for 2–4 weeks, using a simple
-  shared sheet. Compare per NOFO. Success: the estimate is at or below the logged
-  time for at least 80% of NOFOs (it's meant to be a lower bound), and the median
-  ratio of estimated to logged time is at least 0.6. Agree the thresholds with
-  CDC before the pilot starts.
+  shared sheet. Compare per NOFO and report errors in both directions, since the
+  estimate can be too low or too high. Proposed success: the median ratio of
+  estimated to logged time is between 0.6 and 1.1, and the estimate is more than
+  10% above the logged time for no more than 20% of NOFOs. Agree the thresholds
+  with CDC before the pilot starts.
 
 ## Rollout plan
 
@@ -459,5 +463,8 @@ execute_from_command_line(['manage.py', 'runserver', '127.0.0.1:8001', '--norelo
 cd ../documentation/review-evidence/1446 && node capture_mockup.js <session id> .
 ```
 
-Both scripts refuse to run unless `DATABASE_URL` names a new SQLite file, so
-they can't touch a shared database.
+Both scripts refuse to run unless `DATABASE_URL` names a new SQLite file **and**
+Django resolves to that same file. Settings switch to PostgreSQL when `DB_HOST`,
+`DB_NAME`, `DB_USER` and `AWS_REGION` are all set (including from
+`bloom_nofos/.env`), so the scripts check the resolved database before connecting
+and stop if it differs.
