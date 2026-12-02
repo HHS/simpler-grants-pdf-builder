@@ -234,6 +234,8 @@ HRSA and ACF show "No data" under the 5-NOFO minimum.
 | --- | --- |
 | [Time cards](mockup-time-cards.png) | The elapsed card is renamed, and the new staff-time card sits next to it with its full definition. 1280 px wide, captured at 2×. |
 | [Time cards, HRSA](mockup-time-cards-hrsa.png) | Filtered to HRSA. The elapsed card still shows values, because the existing card has no cohort minimum; recorded editing time shows "No data" in every month. 2×. |
+| [Monthly table](mockup-monthly-table.png) | The new card with "View monthly data" open: the median, the number of NOFOs behind it, and the share of time between saves in 15–60 minute gaps. All OpDivs, 2×. |
+| [Monthly table, HRSA](mockup-monthly-table-hrsa.png) | The same table filtered to HRSA: 2 NOFOs a month, so the median and gap share show "No data" while the NOFO count explains why. 2×. |
 | [Glance tiles](mockup-kpi-row.png) | "Typical recorded editing time: 5.4 staff hrs" next to "Typical time to first PDF: 7.0 days". 2×. |
 | [Full page](mockup-dashboard.png) | The whole dashboard at 1280 px, 1×. |
 | [Phone width](mockup-dashboard-mobile.png) | iPhone 13 viewport, 1×. Cards stack. The definition is long but readable. |
@@ -287,6 +289,14 @@ viewer would otherwise have to ask.
 | "Copies … internal and staging accounts are excluded" | Explains why counts differ from "NOFOs created". |
 | "fewer than 5 NOFOs show 'No data'" | Explains empty months for small OpDivs. |
 | "not how individuals perform" | Sets expectations for agency viewers. |
+
+**Monthly table** ("View monthly data") for the new card adds two columns to
+Month and Value. Both follow the OpDiv filter.
+
+| Column | What it shows | How to read it |
+| --- | --- | --- |
+| NOFOs | How many NOFOs are behind the month's median: imported that month, with a first Download PDF. Shown even when the median is hidden. | The sample size. It also explains a "No data" month (fewer than 5). |
+| Time between saves in 15–60 min gaps | Of all the time between a person's consecutive saves on these NOFOs, the share that fell in gaps of 15 to 60 minutes. Measured by minutes, not by number of gaps, so a 55-minute gap weighs more than a 16-minute one. Hidden with the median. | A warning light for how much work the number may be missing. These gaps are counted as 5 minutes, so real work in them is dropped. **Lower is more trustworthy**: under about 15%, people save often and the number is probably close; around 30% or more, much of the work may be happening between saves and the real figure is probably noticeably higher. The cut-offs are rough until there's real data. |
 
 **Existing elapsed card**, updated to share the new end point and cohort:
 
@@ -372,7 +382,9 @@ Ships with the card off.
    (default off, help text explains the pilot): `staff_time_to_first_download_by_month`
    in `metrics.py`, `activeTimeHours` in the JSON payload, the card and tile as
    mocked with the [proposed wording](#proposed-chart-wording), and "No data"
-   below the 5-NOFO cohort minimum.
+   below the 5-NOFO cohort minimum. The monthly table adds the NOFO count and the
+   15–60 minute gap share, both filter-aware, so the gap breakdown is visible on
+   the page and not only in command output.
 6. **Tests**: estimator invariants and edge cases (single save, clamping, overlaps,
    excluded groups, anonymous events, a user who changes groups later); capture at
    first download, including an older download moving the end point earlier;
@@ -392,10 +404,13 @@ Neither PR changes how editors work, so neither needs an
   editing the estimate will miss.
 - **Invariants**, automated and in the command's report: for every NOFO, each
   person ≤ elapsed, team ≤ elapsed, team ≤ staff ≤ contributors × elapsed.
-- **Reconciliation with elapsed time**: for each month and OpDiv, the staff-time
-  cohort is the elapsed cohort minus copies and NOFOs without a download. The
-  command reports both counts and the difference. Report the median ratio of team
-  time to elapsed time as a sanity check (expected to be well under 1).
+- **Reconciliation with elapsed time**: after PR A, both cards should cover the
+  same NOFOs. Check that they use the same NOFO IDs, OpDiv classification and
+  `imported_at` and `first_download_at` values, including the same treatment of
+  older live prints with no recorded mode. Equal counts alone don't prove this.
+  Report eligible-event coverage separately (see Coverage). Report the median
+  ratio of team time to elapsed time as a sanity check (expected to be well
+  under 1).
 - **Coverage**: the share of cohort NOFOs with no eligible events (for example,
   only Bloomworks edits), reported, not hidden.
 - **Sensitivity**: rerun the dry run with gaps of 10, 15 and 30 minutes. If the

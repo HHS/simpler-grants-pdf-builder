@@ -21,12 +21,31 @@ const BASE = "http://127.0.0.1:8001";
 // each, so HRSA and ACF fall under the 5-NOFO minimum and show "No data". The
 // existing elapsed card has no such minimum and still shows their values.
 const ACTIVE_BY_GROUP = JSON.stringify({ all: [6.8, 6.1, 5.4], cdc: [7.2, 6.4, 5.7] });
+// NOFOs behind each month's median: imported that month, with a first Download
+// PDF. These match the seed's counts for each filter, and are shown even when the
+// median is hidden, so viewers can see why a month says "No data".
+const NOFOS_BY_GROUP = JSON.stringify({
+  all: [11, 12, 13],
+  cdc: [7, 8, 9],
+  hrsa: [2, 2, 2],
+  acf: [2, 2, 2],
+});
+// Share of the time between a person's saves that fell in 15–60 minute gaps
+// (by minutes, not by number of gaps). Lower means the estimate is more
+// trustworthy. Hidden with the median below the 5-NOFO minimum.
+const GAP_SHARE_BY_GROUP = JSON.stringify({ all: [14, 16, 13], cdc: [13, 15, 12] });
 
 const METRIC = `
       activeTime: {
         title: "Import → first PDF download: recorded editing time", unit: "median staff hours", type: "line", color: "var(--color--green)",
         good: "down", data: (${ACTIVE_BY_GROUP}[raw.group] || [null, null, null]),
         fmt: function (v) { return v === null || v === undefined ? "No data" : v.toFixed(1) + " staff hrs"; },
+        extraCols: [
+          { label: "NOFOs", values: (${NOFOS_BY_GROUP}[raw.group] || [null, null, null]),
+            fmt: function (v) { return v === null || v === undefined ? "0" : String(v); } },
+          { label: "Time between saves in 15–60 min gaps", values: (${GAP_SHARE_BY_GROUP}[raw.group] || [null, null, null]),
+            fmt: function (v) { return v === null || v === undefined ? "No data" : v + "%"; } }
+        ],
         def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. Real effort is usually higher: reading, reviewing, long stretches of editing between saves, and work outside NOFO Builder (such as Word, email or meetings) aren't counted. Shows the median for NOFOs imported that month. One person's saves less than 15 minutes apart count as continuous work, and each save adds 5 minutes for the work before it, so short pauses can also count. Everyone's time is added together, so two people working for an hour count as 2 staff hours, and the total can exceed the elapsed time when people work in parallel. Copies of NOFOs and internal and staging accounts are excluded. Months with fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how individuals perform."
       },
       errorRate: {`;
@@ -56,7 +75,17 @@ async function capture(context, name, fullPage, query = "") {
       .replace('<div class="metrics-page">', '<div class="metrics-page">' + BANNER)
       // Proposed rename and definition, so the two cards share an end point and cohort.
       .replace('title: "Import → first live PDF"', 'title: "Import → first PDF download: elapsed time"')
-      .replace(ELAPSED_DEF_NOW, ELAPSED_DEF_PROPOSED);
+      .replace(ELAPSED_DEF_NOW, ELAPSED_DEF_PROPOSED)
+      // Let a metric add columns to its "View monthly data" table.
+      .replace(
+        `<th scope="col">Value</th></tr></thead><tbody>' +`,
+        `<th scope="col">Value</th>' + (m.extraCols || []).map(function (c) { return '<th scope="col">' + c.label + '</th>'; }).join('') + '</tr></thead><tbody>' +`
+      )
+      .replace(
+        `'</th><td>' + m.fmt(m.data[i]) + '</td></tr>';`,
+        `'</th><td>' + m.fmt(m.data[i]) + '</td>' + (m.extraCols || []).map(function (c) { return '<td>' + c.fmt(c.values[i]) + '</td>'; }).join('') + '</tr>';`
+      );
+    if (!html.includes("m.extraCols || []")) throw new Error("Monthly table markup changed; update the mockup.");
     if (!html.includes(ELAPSED_DEF_PROPOSED)) throw new Error("Elapsed definition changed; update the mockup.");
     if (!html.includes("activeTime")) throw new Error("Dashboard markup changed; update the mockup.");
     await route.fulfill({ response, body: html });
@@ -106,6 +135,13 @@ async function capture(context, name, fullPage, query = "") {
     clip: { x: hrsaGrid.x - 8, y: hrsaTop, width: hrsaGrid.width + 16, height: hrsaBottom - hrsaTop },
     fullPage: true,
   });
+
+  // The new card with its monthly table open, for All OpDivs and for HRSA.
+  for (const [page, file] of [[cropPage, "mockup-monthly-table.png"], [hrsaPage, "mockup-monthly-table-hrsa.png"]]) {
+    const card = page.locator(".metrics-chart-card").nth(4);
+    await card.locator("details.metrics-data-details").evaluate((el) => { el.open = true; });
+    await card.screenshot({ path: `${outDir}/${file}` });
+  }
 
   const phone = await browser.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
   await capture(phone, "mockup-dashboard-mobile", true);
