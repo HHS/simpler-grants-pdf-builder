@@ -835,24 +835,3 @@ class ExportDocumentPageBreakCssTests(TestCase):
         # The old blanket rule applying break-after: page to every <section>
         # (with no :not(:last-child) qualifier) should be gone.
         self.assertNotRegex(css, r"section,\s*\n\s*span\.page-break\s*\{")
-
-
-class ExportDocumentLongTextWrappingCssTests(TestCase):
-    """Long, unspaced query terms must wrap instead of exceeding PDF margins."""
-
-    def test_subsection_bodies_allow_emergency_wrapping(self):
-        css_path = finders.find("theme-export.css")
-        self.assertIsNotNone(
-            css_path, "theme-export.css not found by staticfiles finders"
-        )
-        with open(css_path, encoding="utf-8") as f:
-            css = f.read()
-
-        rule_match = re.search(
-            r"\.nofo_view \.styled-subsection-body\s*\{([^}]*)\}", css
-        )
-        self.assertIsNotNone(
-            rule_match,
-            "No export wrapping rule found for .styled-subsection-body",
-        )
-        self.assertIn("overflow-wrap: anywhere", rule_match.group(1))

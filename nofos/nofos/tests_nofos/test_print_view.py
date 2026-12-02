@@ -1,8 +1,11 @@
 import json
+import re
 from unittest.mock import patch
 
 import docraptor
+from bs4 import BeautifulSoup
 from constance.test import override_config
+from django.contrib.staticfiles import finders
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from easyaudit.models import CRUDEvent
@@ -57,6 +60,52 @@ class PrintNofoAsPDFViewTest(TestCase):
             .first()
         )
         return json.loads(event.changed_fields)
+
+    @patch("nofos.pdf_service.docraptor.DocApi")
+    def test_pdf_template_wraps_long_subsection_text(self, mock_doc_api):
+        """PDF output uses theme-base.css for ordinary subsection content."""
+        mock_doc_api.return_value.create_doc.return_value = b"%PDF-1.4 fake pdf"
+        section = Section.objects.create(nofo=self.nofo, name="Appendix", order=1)
+        long_query = "QUERY" * 100
+        Subsection.objects.create(
+            section=section,
+            name="Long query",
+            tag="h6",
+            order=1,
+            body=long_query,
+        )
+
+        generate_nofo_pdf(
+            self.nofo,
+            base_url="https://builder.example.org/nofos/authorized-record",
+            is_test_pdf=True,
+        )
+
+        html = mock_doc_api.return_value.create_doc.call_args.args[0][
+            "document_content"
+        ]
+        soup = BeautifulSoup(html, "html.parser")
+        paragraph = soup.find("p", string=long_query)
+        self.assertIsNotNone(paragraph)
+        self.assertIn("section--content", paragraph.parent.get("class", []))
+        self.assertIn("theme-base.css", html)
+        self.assertNotIn("theme-export.css", html)
+
+        css_path = finders.find("theme-base.css")
+        self.assertIsNotNone(
+            css_path, "theme-base.css not found by staticfiles finders"
+        )
+        with open(css_path, encoding="utf-8") as f:
+            css = f.read()
+
+        rule_match = re.search(
+            r"\.nofo_view \.section--content > p,\s*"
+            r"\.nofo_view \.section--content > ul,\s*"
+            r"\.nofo_view \.section--content > ol\s*\{([^}]*)\}",
+            css,
+        )
+        self.assertIsNotNone(rule_match, "No PDF content wrapping rule found")
+        self.assertIn("overflow-wrap: break-word", rule_match.group(1))
 
     ###################################################
     # The print event records which button was used (#1448)

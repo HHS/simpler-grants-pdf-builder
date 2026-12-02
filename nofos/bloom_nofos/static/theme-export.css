@@ -20,12 +20,6 @@ body {
     sans-serif;
 }
 
-/* Preserve long machine-readable strings, such as ESSENCE queries, within
- * the printable content width instead of allowing them to overflow the page. */
-.nofo_view .styled-subsection-body {
-  overflow-wrap: anywhere;
-}
-
 /* Headings */
 
 .nofo_view h1,

@@ -5,6 +5,15 @@
 
 /* CSS vars are in shared.css */
 
+/* nofo_pdf.html extends nofo_view.html, which renders ordinary subsection
+ * content directly under .section--content. Prince uses this stylesheet for
+ * PDF output, so long machine-readable strings need a last-resort wrap here. */
+.nofo_view .section--content > p,
+.nofo_view .section--content > ul,
+.nofo_view .section--content > ol {
+  overflow-wrap: break-word;
+}
+
 /* Assign named pages */
 
 section.nofo--cover-page {
