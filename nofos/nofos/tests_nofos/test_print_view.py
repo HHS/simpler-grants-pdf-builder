@@ -88,6 +88,7 @@ class PrintNofoAsPDFViewTest(TestCase):
         paragraph = soup.find("p", string=long_query)
         self.assertIsNotNone(paragraph)
         self.assertIn("section--content", paragraph.parent.get("class", []))
+        self.assertIn(paragraph, soup.select(".section--content > p"))
         self.assertIn("theme-base.css", html)
         self.assertNotIn("theme-export.css", html)
 
@@ -99,9 +100,9 @@ class PrintNofoAsPDFViewTest(TestCase):
             css = f.read()
 
         rule_match = re.search(
-            r"\.nofo_view \.section--content > p,\s*"
-            r"\.nofo_view \.section--content > ul,\s*"
-            r"\.nofo_view \.section--content > ol\s*\{([^}]*)\}",
+            r"\.section--content > p,\s*"
+            r"\.section--content > ul,\s*"
+            r"\.section--content > ol\s*\{([^}]*)\}",
             css,
         )
         self.assertIsNotNone(rule_match, "No PDF content wrapping rule found")
