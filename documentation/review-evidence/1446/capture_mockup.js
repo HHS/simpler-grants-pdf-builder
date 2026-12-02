@@ -21,12 +21,17 @@ const ACTIVE = "[6.8, 6.1, 5.4]";
 
 const METRIC = `
       activeTime: {
-        title: "Import → first PDF download: staff time", unit: "median staff hours", type: "line", color: "var(--color--green)",
+        title: "Import → first PDF download: staff time", unit: "median staff hours, minimum", type: "line", color: "var(--color--green)",
         good: "down", data: ${ACTIVE},
         fmt: function (v) { return v === null || v === undefined ? "No data" : v.toFixed(1) + " staff hrs"; },
-        def: "Proposed (#1446). For NOFOs imported that month, the median recorded staff time from import to the first Download PDF. Staff time adds up each person's working time: two people working for an hour count as two hours. Working time is estimated from saved changes. Saves less than 15 minutes apart count as continuous work, and each save adds up to 5 minutes for the work before it. Reading without saving and work outside NOFO Builder are not counted, so this is a lower bound. Internal and staging accounts are excluded."
+        def: "Estimated minimum hands-on time in NOFO Builder from import to the first Download PDF. Shows the median for NOFOs imported that month. Estimated from saved changes: one person's saves less than 15 minutes apart count as continuous work, and each save adds 5 minutes for the work before it. Everyone's time is added together, so two people working for an hour count as 2 staff hours. Not counted: reading or reviewing without saving, long editing stretches between saves, and work outside NOFO Builder such as Word, email or meetings. Copies of NOFOs and internal and staging accounts are excluded. Months with fewer than 5 NOFOs show “No data.” This describes how long NOFOs take, not how individuals perform."
       },
       errorRate: {`;
+
+const ELAPSED_DEF_NOW =
+  "The median — the middle value, half faster / half slower — time from a NOFO's first import to the first time someone downloads a finished, non-watermarked PDF for it. This is full calendar time, including any time a NOFO spent waiting on outside review, not just active editing.";
+const ELAPSED_DEF_PROPOSED =
+  "The median calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review, so it is much longer than the staff time. Preview PDFs and copies of NOFOs don't count.";
 
 const BANNER = `<div class="usa-alert usa-alert--info usa-alert--slim margin-bottom-3"><div class="usa-alert__body"><p class="usa-alert__text"><b>Mockup for #1446.</b> Synthetic data. The staff time card and tile are proposed, not built.</p></div></div>`;
 
@@ -40,11 +45,13 @@ async function capture(context, name, fullPage) {
       .replace("      errorRate: {", METRIC)
       .replace(
         '["timeToPdf", "Typical time to first PDF"],',
-        '["timeToPdf", "Typical time to first PDF"],\n      ["activeTime", "Typical staff time to first PDF"],'
+        '["timeToPdf", "Typical time to first PDF"],\n      ["activeTime", "Typical staff time to first PDF (minimum)"],'
       )
       .replace('<div class="metrics-page">', '<div class="metrics-page">' + BANNER)
-      // Proposed rename, so the two cards read as a pair with the same end point.
-      .replace('title: "Import → first live PDF"', 'title: "Import → first PDF download: elapsed time"');
+      // Proposed rename and definition, so the two cards share an end point and cohort.
+      .replace('title: "Import → first live PDF"', 'title: "Import → first PDF download: elapsed time"')
+      .replace(ELAPSED_DEF_NOW, ELAPSED_DEF_PROPOSED);
+    if (!html.includes(ELAPSED_DEF_PROPOSED)) throw new Error("Elapsed definition changed; update the mockup.");
     if (!html.includes("activeTime")) throw new Error("Dashboard markup changed; update the mockup.");
     await route.fulfill({ response, body: html });
   });
