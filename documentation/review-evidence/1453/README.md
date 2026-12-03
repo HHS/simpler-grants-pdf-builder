@@ -42,6 +42,11 @@ loads signed out; the menu still has no **Readability Checker** link.
 
 - [Keyboard focus in the panel](07-after-keyboard-focus-in-panel.png): the 4px
   USWDS focus ring on **Readability Checker**.
+- [Admin icon in forced colors](11-after-admin-icon-forced-colors.png): normal,
+  dark high contrast and light high contrast, each collapsed then expanded. The
+  +/− icon is a mask filled with the text colour, so it stays visible in all
+  three (a background-image icon vanished on the dark background). Captured with
+  Playwright's `forcedColors: 'active'` emulation, not Windows High Contrast.
 
 ## Prototype (background)
 

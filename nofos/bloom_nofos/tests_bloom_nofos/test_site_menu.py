@@ -219,3 +219,21 @@ class SiteMenuTests(TestCase):
         self.assertRegex(
             css, r"\.site-header \.usa-nav__close\s*{[^}]*margin-right:\s*0;"
         )
+
+    def test_admin_icon_follows_forced_colors(self):
+        # A background-image icon vanishes on a dark high-contrast background;
+        # the icon is a mask filled with the text colour instead.
+        css = (Path(settings.BASE_DIR) / "bloom_nofos/static/styles.css").read_text()
+        icon = r"button\.usa-accordion__button::before"
+        self.assertRegex(
+            css, icon + r"\s*{[^}]*background-color:\s*currentColor;[^}]*mask:"
+        )
+        self.assertRegex(
+            css,
+            r"@media \(forced-colors: active\)\s*{\s*[^{]*"
+            + icon
+            + r"\s*{\s*background-color:\s*ButtonText;",
+        )
+        self.assertNotRegex(
+            css, r"usa-accordion__button[^{]*{[^}]*background-image:\s*url"
+        )

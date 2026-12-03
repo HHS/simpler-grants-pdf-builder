@@ -545,6 +545,10 @@ USWDS has no menu-only desktop layout. The **Site menu** rules in
 header layout and the 42.5em override in `shared.css` for `.site-header` only.
 They also reset the **Close** button's USWDS `-1rem` right margin, which would
 otherwise clip the right side of its focus outline at the screen edge.
+Draw icons in the panel as a CSS mask filled with `currentColor`, with a
+`forced-colors` fallback, not as a background image: the **Admin** +/− icon as a
+background image disappeared in dark high-contrast mode. The current item's left
+bar has the same fallback.
 The USWDS JavaScript is unchanged: it reads whether the panel is open from CSS
 (the close button's visibility), not the window width. It moves focus to
 **Close**, keeps focus in the panel, makes the page behind inert, and returns
@@ -595,6 +599,8 @@ PDFs, so site navigation and the skip link must not be added there.
 5. Press Tab once on any page: **Skip to main content** appears.
 6. Signed out, open **Menu** on the login page and on the checker with the public
    switch on: only **Home** and **Login** appear.
+7. In a forced-colors (high contrast) mode, dark and light: the current item's
+   bar and the **Admin** +/− icon stay visible, collapsed, expanded and on hover.
 
 [Review evidence for #1453](review-evidence/1453/README.md) has before-and-after
 screenshots, including signed in and signed out.

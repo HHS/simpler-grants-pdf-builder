@@ -588,16 +588,40 @@ details > summary > span:hover {
   font-weight: 400;
   line-height: 1.2;
   background-color: transparent;
-  background-image: url("/static/img/usa-icons/add.svg");
-  background-position: right 1rem center;
-  background-repeat: no-repeat;
-  background-size: 1.25rem;
+  background-image: none;
+  position: relative;
 }
 
 .site-header .usa-nav .usa-nav__primary button.usa-accordion__button[aria-expanded="true"] {
   color: #005ea2;
   background-color: #f0f0f0;
-  background-image: url("/static/img/usa-icons/remove.svg");
+}
+
+/* Expand/collapse icon: a mask filled with the text colour, so it follows
+   forced colours (a background-image icon vanishes on a dark high-contrast
+   background). ::before, because .usa-nav__link:hover::after is hidden. */
+.site-header .usa-nav .usa-nav__primary button.usa-accordion__button::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  background-color: currentColor;
+  -webkit-mask: url("/static/img/usa-icons/add.svg") no-repeat center / contain;
+  mask: url("/static/img/usa-icons/add.svg") no-repeat center / contain;
+}
+
+.site-header .usa-nav .usa-nav__primary button.usa-accordion__button[aria-expanded="true"]::before {
+  -webkit-mask-image: url("/static/img/usa-icons/remove.svg");
+  mask-image: url("/static/img/usa-icons/remove.svg");
+}
+
+@media (forced-colors: active) {
+  .site-header .usa-nav .usa-nav__primary button.usa-accordion__button::before {
+    background-color: ButtonText;
+  }
 }
 
 .site-header .usa-nav .usa-nav__primary button.usa-accordion__button span {
