@@ -1107,6 +1107,30 @@ Preview and download require the configured PDF service. The controls are
 disabled when the app is accessed through localhost; the local walkthrough
 did not generate or verify PDFs.
 
+### TASK-DESIGN-HANDOFF — Import a reviewed design file
+
+An administrator must enable the pilot and grant your account the design
+handoff permission. Use synthetic files unless real-document operation has
+been separately approved.
+
+1. Open **Import NOFO**, then choose **Import a Builder design file**.
+2. Choose a version 1 Builder design JSON file with no images, then select
+   **Continue**. Builder checks the file without creating a draft.
+3. On **Confirm design import**, check the title, opportunity number, and
+   destination group. The destination is your current group, not a value from
+   the file. Open **Design settings and content** if you need to check the
+   Assistance Listing number or other details. Content and custom CSS are
+   shown as text, not as a visual preview.
+4. Select **Create editable draft** to confirm. The result opens in the
+   ordinary Builder editor; nothing is published. Reconfirming the same handoff
+   for the same group opens the existing NOFO without overwriting it, if it
+   is still available.
+
+If the confirmation expires or its settings no longer match your account, upload
+the file again. An unsupported file is rejected rather than partially
+imported. See the [handoff guide](design-pilot/DESIGN_HANDOFF.md) for the current
+format and limits.
+
 ## Synthetic local design pilot
 
 These tasks apply only to the isolated synthetic profile, not a deployed Builder

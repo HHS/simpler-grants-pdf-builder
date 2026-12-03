@@ -25,6 +25,9 @@ def template_context(request):
     return {
         "GITHUB_SHA": settings.GITHUB_SHA,
         "GRABZIT_WORD_EXPORT_ENABLED": grabzit_word_export_enabled,
+        "DESIGN_HANDOFF_ENABLED": SimpleLazyObject(
+            lambda: config.HHS_NOFO_DESIGN_HANDOFF_ENABLED
+        ),
         "VERSION": get_version(),
         # Lazy, so only templates that render the banner (base.html) read the
         # Constance settings.

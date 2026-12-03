@@ -1,0 +1,301 @@
+"""Validate and materialize the explicitly supported, image-free design handoff."""
+
+import hashlib
+import json
+import re
+from urllib.parse import urlsplit
+
+from bs4 import BeautifulSoup
+from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
+from martor.utils import markdownify
+
+from .forms import NofoThemeOptionsForm
+from .models import DesignHandoffReceipt, Nofo, Section, Subsection
+from .nofo import _build_document
+
+MAX_BYTES = 256 * 1024
+HEX_DIGEST = re.compile(r"[0-9a-f]{64}")
+HTML_ID = re.compile(r"[a-zA-Z0-9_-]+")
+NOFO_FIELDS = {
+    "title",
+    "short_name",
+    "number",
+    "opdiv",
+    "agency",
+    "tagline",
+    "application_deadline",
+    "assistance_listing_number",
+    "theme",
+    "cover",
+    "icon_style",
+    "subagency",
+    "subagency2",
+    "author",
+    "subject",
+    "keywords",
+    "inline_css",
+    "before_you_begin",
+    "pdf_contents_layout",
+}
+SECTION_FIELDS = {
+    "name",
+    "order",
+    "html_id",
+    "has_section_page",
+    "html_class",
+    "subsections",
+}
+SUBSECTION_FIELDS = {
+    "name",
+    "order",
+    "html_id",
+    "tag",
+    "body",
+    "callout_box",
+    "callout_style",
+    "html_class",
+}
+# A deliberately small CSS grammar, not a general CSS sanitizer. No external
+# URLs, at-rules, escapes, unscoped selectors, or content-hiding declarations.
+CSS_RULE = re.compile(
+    r"\.section--[a-z0-9-]+ table\s*\{\s*"
+    r"border-top\s*:\s*[1-4]px solid #[a-fA-F0-9]{6}\s*;?\s*\}"
+)
+
+
+def _error(message):
+    raise ValidationError(message)
+
+
+def digest(value):
+    encoded = json.dumps(
+        value, sort_keys=True, separators=(",", ":"), cls=DjangoJSONEncoder
+    )
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def _unique_pairs(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        _error("The JSON file contains repeated fields.")
+    return obj
+
+
+def read_upload(upload):
+    if (
+        not upload
+        or upload.size > MAX_BYTES
+        or not upload.name.lower().endswith(".json")
+    ):
+        _error("Choose one JSON handoff file no larger than 256 KB.")
+    try:
+        return json.loads(
+            upload.read(MAX_BYTES + 1).decode("utf-8"), object_pairs_hook=_unique_pairs
+        )
+    except (ValueError, RecursionError):
+        _error("The handoff file must contain valid UTF-8 JSON.")
+
+
+def _shape(data, allowed, required):
+    if not isinstance(data, dict) or data.keys() - allowed or required - data.keys():
+        _error("The handoff contains missing or unsupported fields.")
+
+
+def _text(data):
+    if any(type(value) is not str or "\x00" in value for value in data.values()):
+        _error("Document and design fields must be text.")
+    try:
+        for value in data.values():
+            value.encode("utf-8")
+    except UnicodeEncodeError:
+        _error("The handoff contains invalid Unicode text.")
+
+
+def _check_markdown(value, targets):
+    # V1 supports image-free Markdown, not verbatim HTML or renderer variables.
+    if "<" in value or ">" in value or "{" in value or "}" in value:
+        _error(
+            "The first handoff format supports Markdown without raw HTML or template variables."
+        )
+    soup = BeautifulSoup(markdownify(value), "html.parser")
+    if soup.find("img"):
+        _error("The first handoff format does not support images.")
+    for link in soup.find_all("a"):
+        href = link.get("href", "")
+        if href.startswith("#") and href[1:] in targets:
+            continue
+        try:
+            url = urlsplit(href)
+        except ValueError:
+            _error("The handoff contains an invalid link.")
+        if (url.scheme in {"https", "http"} and url.netloc) or (
+            url.scheme == "mailto" and url.path
+        ):
+            continue
+        _error("The handoff contains an unsupported or unresolved link.")
+
+
+def validate(package, user):
+    _shape(
+        package,
+        {"version", "source_revision", "nofo"},
+        {"version", "source_revision", "nofo"},
+    )
+    revision = package["source_revision"]
+    if type(package["version"]) is not int or package["version"] != 1:
+        _error("This handoff version is not supported.")
+    if not isinstance(revision, str) or not HEX_DIGEST.fullmatch(revision):
+        _error("The handoff needs a valid source revision.")
+    document = package["nofo"]
+    _shape(
+        document,
+        NOFO_FIELDS | {"sections"},
+        {
+            "title",
+            "number",
+            "opdiv",
+            "assistance_listing_number",
+            "theme",
+            "cover",
+            "sections",
+        },
+    )
+    fields = {key: value for key, value in document.items() if key != "sections"}
+    _text(fields)
+    css = fields.get("inline_css", "")
+    if css and (len(css) > 2000 or not CSS_RULE.fullmatch(css.strip())):
+        _error(
+            "Only a scoped table top-border rule is supported for custom CSS in this pilot."
+        )
+    if fields["cover"] != "nofo--cover-page--text":
+        _error("This pilot supports text-only covers.")
+    listing = fields["assistance_listing_number"]
+    if listing and not re.fullmatch(r"[0-9]{2}\.[0-9]{3}", listing):
+        _error("Enter the Assistance Listing number in the form 93.123.")
+    nofo = Nofo(group=user.group, **fields)
+    choices = NofoThemeOptionsForm(
+        data={
+            "theme": nofo.theme,
+            "cover": nofo.cover,
+            "icon_style": nofo.icon_style,
+            "pdf_contents_layout": nofo.pdf_contents_layout,
+        },
+        instance=nofo,
+        user=user,
+    )
+    if not choices.is_valid():
+        _error(
+            "The theme, cover, icons, or contents layout is not available to your group."
+        )
+    if "pdf_contents_layout" in fields and "pdf_contents_layout" not in choices.fields:
+        _error("This draft does not support choosing its contents layout.")
+    nofo.full_clean()
+    sections = document["sections"]
+    if not isinstance(sections, list) or not 1 <= len(sections) <= 32:
+        _error("Include between one and 32 sections.")
+    names, ids, section_orders, bodies = set(), set(), set(), []
+
+    def check_row(row, excluded, order_set):
+        _text({key: value for key, value in row.items() if key not in excluded})
+        if (
+            type(row["order"]) is not int
+            or not 0 <= row["order"] <= 10000
+            or row["order"] in order_set
+        ):
+            _error("Each item needs a unique order within its parent.")
+        order_set.add(row["order"])
+        if not HTML_ID.fullmatch(row["html_id"]) or row["html_id"] in ids:
+            _error("Each section and subsection needs a unique, simple anchor.")
+        ids.add(row["html_id"])
+
+    for section in sections:
+        _shape(section, SECTION_FIELDS, SECTION_FIELDS - {"html_class"})
+        check_row(section, {"order", "has_section_page", "subsections"}, section_orders)
+        if type(section["has_section_page"]) is not bool or section["name"] in names:
+            _error("Each section needs a unique name and a section page setting.")
+        names.add(section["name"])
+        if section.get("html_class", "") not in {"", "section--tables-full-width"}:
+            _error("The handoff contains an unsupported section style.")
+        section_model = Section(
+            nofo=nofo, **{k: v for k, v in section.items() if k != "subsections"}
+        )
+        section_model.full_clean(exclude=["nofo"])
+        subs = section["subsections"]
+        if not isinstance(subs, list) or len(subs) > 64:
+            _error("Each section can contain up to 64 subsections.")
+        sub_orders = set()
+        for sub in subs:
+            _shape(
+                sub,
+                SUBSECTION_FIELDS,
+                SUBSECTION_FIELDS - {"html_class", "callout_style"},
+            )
+            check_row(sub, {"order", "callout_box"}, sub_orders)
+            if type(sub["callout_box"]) is not bool or sub.get(
+                "html_class", ""
+            ) not in {"", "page-break-before"}:
+                _error("The handoff contains an unsupported subsection style.")
+            if sub["tag"] not in {"", "h2", "h3", "h4", "h5", "h6"}:
+                _error("The handoff contains an unsupported heading level.")
+            sub_model = Subsection(section=section_model, **sub)
+            sub_model.full_clean(exclude=["section"])
+            if sub_model.callout_box != sub["callout_box"]:
+                _error("The handoff contains conflicting callout settings.")
+            bodies.append(sub["body"])
+    targets = ids | {f"section--{item['html_id']}" for item in sections}
+    for body in [*bodies, fields.get("tagline", "")]:
+        _check_markdown(body, targets)
+    return nofo, sections
+
+
+@transaction.atomic
+def confirm(package, user):
+    nofo, sections = validate(package, user)
+    receipt, created = DesignHandoffReceipt.objects.get_or_create(
+        destination_group=user.group,
+        digest=digest(package),
+        defaults={"source_revision": package["source_revision"], "confirmed_by": user},
+    )
+    if not created:
+        if (
+            not receipt.nofo
+            or receipt.nofo.archived
+            or receipt.nofo.group != user.group
+        ):
+            _error(
+                "This handoff was already imported, but its draft is no longer available here."
+            )
+        return receipt.nofo
+    nofo.save()
+    _build_document(nofo, sections, Section, Subsection)
+    # Read back every supported incoming field; no silent conversion or truncation.
+    persisted = Nofo.objects.get(pk=nofo.pk)
+    expected = package["nofo"]
+    for field, value in expected.items():
+        if field != "sections" and getattr(persisted, field) != value:
+            _error("Builder could not preserve a document field. No draft was saved.")
+    stored_sections = list(persisted.sections.order_by("order"))
+    if len(stored_sections) != len(sections):
+        _error("Builder could not preserve the section structure. No draft was saved.")
+    for incoming, stored in zip(
+        sorted(sections, key=lambda row: row["order"]), stored_sections
+    ):
+        if any(
+            getattr(stored, key) != value
+            for key, value in incoming.items()
+            if key != "subsections"
+        ):
+            _error("Builder could not preserve a section field. No draft was saved.")
+        expected_subs = sorted(incoming["subsections"], key=lambda row: row["order"])
+        stored_subs = list(stored.subsections.order_by("order"))
+        if len(expected_subs) != len(stored_subs) or any(
+            getattr(sub, key) != value
+            for row, sub in zip(expected_subs, stored_subs)
+            for key, value in row.items()
+        ):
+            _error("Builder could not preserve a subsection field. No draft was saved.")
+    receipt.nofo = persisted
+    receipt.save(update_fields=["nofo"])
+    return persisted
