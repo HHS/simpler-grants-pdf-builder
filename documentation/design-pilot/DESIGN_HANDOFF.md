@@ -15,8 +15,10 @@ for real documents without the separate handling and operating approval in #1145
 Follow [Import a reviewed design file](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
 Confirmation is bound to the authenticated user, destination group, exact payload
 and a 15-minute preview lifetime. Re-uploading and confirming the same payload
-for the same group returns the same draft, or an error if it is no longer
-available. The receipt retains the payload fingerprint, claimed source revision,
+for the same group opens the existing NOFO without overwriting it, or returns
+an error if it is no longer available. The confirmation screen helps the operator
+verify the destination and file contents; it does not attest to prior design
+approval. The receipt retains the payload fingerprint, claimed source revision,
 confirmation actor and time, not the file content. The current preview payload
 is temporarily in the normal server-side session and removed on confirmation or
 replacement; normal session cleanup applies to abandoned previews. Deployments

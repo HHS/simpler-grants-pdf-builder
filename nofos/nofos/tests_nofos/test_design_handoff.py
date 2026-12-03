@@ -1,6 +1,7 @@
 import json
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from constance.test import override_config
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
@@ -78,6 +79,25 @@ class DesignHandoffTests(TestCase):
     def confirm(self, token):
         return self.client.post(self.url, {"action": "confirm", "preview_token": token})
 
+    def test_confirmation_puts_identity_first_and_collapses_design_details(self):
+        upload = self.client.get(self.url)
+        self.assertContains(upload, "Import a Builder design file")
+        self.assertContains(upload, "Continue")
+        preview = self.preview()
+        self.assertContains(preview, "Confirm design import")
+        self.assertContains(preview, "This does not publish anything.")
+        self.assertContains(preview, "without overwriting it")
+        html = BeautifulSoup(preview.content, "html.parser")
+        self.assertEqual(
+            [label.get_text() for label in html.select("main .grid-container > dl dt")],
+            ["Title", "Opportunity number", "Destination group"],
+        )
+        details = html.find("summary", string="Design settings and content").parent
+        self.assertFalse(details.has_attr("open"))
+        self.assertIn("93.123", details.get_text())
+        self.assertIn("Custom CSS", details.get_text())
+        self.assertIn("See [criteria](#criteria).", details.get_text())
+
     def test_preview_and_confirm_preserve_required_data_and_retry(self):
         preview = self.preview()
         self.assertContains(preview, "93.123")
@@ -109,8 +129,12 @@ class DesignHandoffTests(TestCase):
         self.assertContains(rendered, package()["nofo"]["inline_css"])
         self.assertContains(rendered, 'href="#criteria"')
         self.assertContains(rendered, "<td>Two</td>", html=True)
+        created.title = "Edited after import"
+        created.save(update_fields=["title"])
         self.assertEqual(self.confirm(token).url, result.url)
         self.assertEqual(self.confirm(self.preview().context["token"]).url, result.url)
+        created.refresh_from_db()
+        self.assertEqual(created.title, "Edited after import")
         self.assertEqual(Nofo.objects.count(), 1)
 
     def test_replaced_preview_and_tampered_token_cannot_create(self):

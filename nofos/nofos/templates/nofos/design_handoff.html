@@ -1,55 +1,63 @@
 {% extends 'base.html' %}
-{% block title %}Import a reviewed design{% endblock %}
+{% block title %}{% if proposal %}Confirm design import{% else %}Import a Builder design file{% endif %}{% endblock %}
 {% block content %}
   {% url 'nofos:nofo_import' as back_href %}
-  {% include "includes/page_heading.html" with title="Import a reviewed design" back_text="Back to NOFO import" back_href=back_href only %}
   {% if proposal %}
+    {% include "includes/page_heading.html" with title="Confirm design import" back_text="Back to NOFO import" back_href=back_href only %}
     {% if error %}
       <div class="usa-alert usa-alert--error" role="alert">
         <div class="usa-alert__body"><p class="usa-alert__text">{{ error }}</p></div>
       </div>
     {% endif %}
-    <p>Review the imported settings and content. No new draft is created until you confirm.</p>
+    <p>Check the NOFO and destination group before creating an editable draft. This does not publish anything.</p>
     <dl>
       <dt>Title</dt><dd>{{ proposal.title }}</dd>
       <dt>Opportunity number</dt><dd>{{ proposal.number }}</dd>
-      <dt>OpDiv</dt><dd>{{ proposal.opdiv }}</dd>
-      <dt>Assistance Listing number</dt><dd>{{ proposal.assistance_listing_number|default:"Not provided" }}</dd>
       <dt>Destination group</dt><dd>{{ request.user.get_group_display }}</dd>
-      <dt>Theme</dt><dd>{{ proposal.theme }}</dd>
-      <dt>Cover</dt><dd>Text only</dd>
-      {% for label, value in metadata %}
-        <dt>{{ label }}</dt><dd>{{ value|default:"Not provided" }}</dd>
-      {% endfor %}
     </dl>
-    {% if proposal.inline_css %}
-      <details><summary>Custom CSS (not applied in this preview)</summary><pre class="text-pre-wrap">{{ proposal.inline_css }}</pre></details>
-    {% endif %}
-    <h2 class="font-heading-lg text-bold">Sections and content</h2>
-    {% for section in proposal.sections|dictsort:"order" %}
-      <details>
-        <summary>{{ section.name }}{% if section.html_class %} (full-width tables){% endif %}</summary>
-        {% for sub in section.subsections|dictsort:"order" %}
-          <h3 class="font-heading-sm text-bold">{{ sub.name|default:"Section text" }}</h3>
-          {% if sub.html_class %}<p>Starts on a new page.</p>{% endif %}
-          {% if sub.callout_box %}<p>Callout: {{ sub.callout_style|default:"box" }}</p>{% endif %}
-          <pre class="text-pre-wrap">{{ sub.body }}</pre>
+    <details>
+      <summary>Design settings and content</summary>
+      <p>Content and custom CSS are shown as text, not as a visual preview.</p>
+      <dl>
+        <dt>OpDiv</dt><dd>{{ proposal.opdiv }}</dd>
+        <dt>Assistance Listing number</dt><dd>{{ proposal.assistance_listing_number|default:"Not provided" }}</dd>
+        <dt>Theme</dt><dd>{{ proposal.theme }}</dd>
+        <dt>Cover</dt><dd>Text only</dd>
+        {% for label, value in metadata %}
+          <dt>{{ label }}</dt><dd>{{ value|default:"Not provided" }}</dd>
         {% endfor %}
-      </details>
-    {% endfor %}
+      </dl>
+      {% if proposal.inline_css %}
+        <details><summary>Custom CSS</summary><pre class="text-pre-wrap">{{ proposal.inline_css }}</pre></details>
+      {% endif %}
+      <h2 class="font-heading-lg text-bold">Sections and content</h2>
+      {% for section in proposal.sections|dictsort:"order" %}
+        <details>
+          <summary>{{ section.name }}{% if section.html_class %} (full-width tables){% endif %}</summary>
+          {% for sub in section.subsections|dictsort:"order" %}
+            <h3 class="font-heading-sm text-bold">{{ sub.name|default:"Section text" }}</h3>
+            {% if sub.html_class %}<p>Starts on a new page.</p>{% endif %}
+            {% if sub.callout_box %}<p>Callout: {{ sub.callout_style|default:"box" }}</p>{% endif %}
+            <pre class="text-pre-wrap">{{ sub.body }}</pre>
+          {% endfor %}
+        </details>
+      {% endfor %}
+    </details>
     <form method="post" class="margin-top-3">
+      <p>If this file was already imported for this group, Builder opens the existing NOFO without overwriting it.</p>
       {% csrf_token %}
       <input type="hidden" name="action" value="confirm">
       <input type="hidden" name="preview_token" value="{{ token }}">
       <button class="usa-button" type="submit">Create editable draft</button>
-      <a href="{% url 'nofos:nofo_design_handoff' %}">Choose a different file</a>
+      <a class="usa-link" href="{% url 'nofos:nofo_design_handoff' %}">Choose a different file</a>
     </form>
   {% else %}
+    {% include "includes/page_heading.html" with title="Import a Builder design file" back_text="Back to NOFO import" back_href=back_href only %}
     <form method="post" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
       <input type="hidden" name="action" value="preview">
-      {% include "includes/file_input.html" with id="handoff" label="Choose a design handoff file" hint="Choose an image-free Builder handoff JSON file, up to 256 KB." accept=".json,application/json" error=error only %}
-      <button class="usa-button margin-top-3" type="submit">Review handoff</button>
+      {% include "includes/file_input.html" with id="handoff" label="Choose a Builder design file" hint="Choose a Builder design JSON file with no images, up to 256 KB." accept=".json,application/json" error=error only %}
+      <button class="usa-button margin-top-3" type="submit">Continue</button>
     </form>
   {% endif %}
 {% endblock %}

@@ -26,7 +26,7 @@
   {% url 'nofos:nofo_index' as back_href %}
   {% include "includes/page_heading.html" with title="Import a new NOFO" back_text="All NOFOs" back_href=back_href only %}
   {% if perms.nofos.import_design_handoff and DESIGN_HANDOFF_ENABLED %}
-    <p>Already reviewed a design? <a href="{% url 'nofos:nofo_design_handoff' %}">Import a reviewed design</a>.</p>
+    <p>Have a design file from Builder? <a class="usa-link" href="{% url 'nofos:nofo_design_handoff' %}">Import a Builder design file</a>.</p>
   {% endif %}
 
   {% if show_readability_checker %}
