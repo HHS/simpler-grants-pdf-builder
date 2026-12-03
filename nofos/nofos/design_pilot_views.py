@@ -57,7 +57,21 @@ class LocalReceiverBoundary:
             "::1",
         } or request.headers.get("Authorization"):
             return HttpResponseNotFound()
-        return self.get_response(request)
+        if request.path_info.startswith("/nofos/") and request.path_info.rstrip(
+            "/"
+        ).endswith("/print"):
+            return HttpResponse(
+                "PDF actions are unavailable in the local design pilot.", status=403
+            )
+        response = self.get_response(request)
+        response["Cache-Control"] = "no-store"
+        response["Referrer-Policy"] = "same-origin"
+        response["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; "
+            "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        )
+        return response
 
 
 def pilot_view(view):

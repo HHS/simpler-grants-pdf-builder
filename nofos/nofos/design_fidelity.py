@@ -1,9 +1,9 @@
 """Bounded, offline evidence about converted content in filtered local HTML.
 
 Not Word extraction validation or a complete fidelity/acceptance determination.
-Exact matches deliberately avoid text-normalization waivers. Generated output
-may contain extra elements; missing exact matches require reconciliation, not an
-automatic claim that Builder has a defect.
+Matches deliberately avoid text-normalization waivers. Only a uniquely matched
+authored heading link may change its fragment. Generated output may contain
+extra elements; missing matches require reconciliation.
 """
 
 import hashlib
@@ -19,6 +19,7 @@ MAX_HTML_BYTES = 4 * 1024 * 1024
 MAX_ITEMS = 1000
 MAX_ASSET_BYTES = 5 * 1024 * 1024
 MAX_TOTAL_ASSET_BYTES = 16 * 1024 * 1024
+HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 
 
 def _signature(value):
@@ -34,6 +35,82 @@ def _input_digest(*inputs):
         for offset in range(0, len(value), 65536):
             digest.update(value[offset : offset + 65536].encode())
     return digest.hexdigest()
+
+
+def _link_inventory(soup):
+    ids = Counter(node["id"] for node in soup.find_all(id=True))
+    heading_text = Counter(node.get_text().strip() for node in soup.find_all(HEADINGS))
+    targets = {}
+    for node in soup.find_all(id=True):
+        if ids[node["id"]] != 1:
+            continue
+        heading = node if node.name in HEADINGS else None
+        if (
+            node.name == "a"
+            and not node.has_attr("href")
+            and not node.get_text(strip=True)
+        ):
+            if node.parent.name in HEADINGS:
+                heading = node.parent
+        if heading:
+            title = heading.get_text().strip()
+            if title and heading_text[title] == 1:
+                targets[f"#{node['id']}"] = title
+    links = []
+    for node in soup.find_all("a"):
+        if (
+            not node.has_attr("href")
+            and (node.has_attr("id") or node.has_attr("name"))
+            and not node.get_text(strip=True)
+        ):
+            # An empty Word bookmark is a target, not a missing outbound link.
+            continue
+        href = str(node.get("href", ""))
+        links.append(
+            (
+                href,
+                targets.get(href),
+                node.get_text().strip(),
+                node.find_parent(class_="section--content") is not None,
+            )
+        )
+    return links
+
+
+def _link_match(wanted, actual):
+    href, heading, label, _ = wanted
+    actual_href, actual_heading, actual_label, authored_body = actual
+    if not href:
+        return False
+    if heading:
+        # With source heading evidence, an unchanged href alone still cannot
+        # justify a link to a missing, duplicate or renamed destination.
+        return bool(
+            authored_body
+            and label
+            and label == actual_label
+            and heading == actual_heading
+        )
+    return href == actual_href
+
+
+def _inspect_links(expected, observed):
+    cursor = iter(observed)
+    moved = 0
+    for wanted in expected:
+        for actual in cursor:
+            if _link_match(wanted, actual):
+                moved += wanted[0] != actual[0]
+                break
+        else:
+            return "fail", (
+                "The authored destinations could not be matched in order. "
+                "Only a unique heading target and matching link text can verify a renamed bookmark."
+            )
+    return "pass", (
+        f"Matched {len(expected)} converted links in order. "
+        f"Verified heading bookmark renames: {moved}."
+    )
 
 
 def inventory(html):
@@ -82,7 +159,7 @@ def inventory(html):
         )
         for node in soup.find_all("ol")
     ]
-    links = [str(a.get("href", "")) for a in soup.find_all("a")]
+    links = _link_inventory(soup)
     images = [str(img.get("src", "")) for img in soup.find_all("img")]
     assets = sorted(
         {
@@ -165,6 +242,8 @@ def inspect(conversion_html, rendered_html):
                 "not_assessed",
                 "No corresponding elements were present in the retained conversion. Original Word coverage is not established.",
             )
+        elif key == "links":
+            status, detail = _inspect_links(expected, observed)
         else:
             missing = Counter(expected) - Counter(observed)
             # Count checks alone would miss reordering. Match converted elements

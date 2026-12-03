@@ -5,7 +5,14 @@ from tempfile import TemporaryDirectory
 from constance.test import override_config
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase, override_settings
+from django.http import HttpResponse
+from django.test import (
+    Client,
+    RequestFactory,
+    SimpleTestCase,
+    TestCase,
+    override_settings,
+)
 from django.urls import reverse
 
 from nofos import design_pilot_host as host
@@ -13,11 +20,32 @@ from nofos import design_pilot_review as review
 from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
 from nofos.design_handoff_seal import make_envelope, verify_envelope
+from nofos.design_pilot_views import LocalReceiverBoundary
 from nofos.models import DesignHandoffReceipt, DesignPilotSeal, Nofo
 from nofos.tests_nofos.test_design_handoff import DesignHandoffTests, v2_package
 from nofos.tests_nofos.test_design_pilot_review import CandidateReviewTests
 
 RECIPIENT = "a" * 32
+
+
+class LocalReceiverBoundaryTests(SimpleTestCase):
+    def test_local_browser_responses_do_not_allow_remote_resources(self):
+        view = LocalReceiverBoundary(lambda _request: HttpResponse("local"))
+        rf = RequestFactory()
+        self.assertEqual(view(rf.get("/", REMOTE_ADDR="192.0.2.2")).status_code, 404)
+        self.assertEqual(
+            view(rf.get("/", HTTP_AUTHORIZATION="Bearer synthetic")).status_code, 404
+        )
+        response = view(rf.get("/", REMOTE_ADDR="127.0.0.1"))
+        self.assertIn("default-src 'self'", response["Content-Security-Policy"])
+        self.assertIn("font-src 'self'", response["Content-Security-Policy"])
+        self.assertEqual(response["Referrer-Policy"], "same-origin")
+        self.assertEqual(
+            view(
+                rf.post("/nofos/synthetic/print", REMOTE_ADDR="127.0.0.1")
+            ).status_code,
+            403,
+        )
 
 
 def provision(root, key, filename):

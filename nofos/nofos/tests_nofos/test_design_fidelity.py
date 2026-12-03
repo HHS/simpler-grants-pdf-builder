@@ -83,6 +83,35 @@ class FidelityInventoryTests(SimpleTestCase):
             self.assertEqual(rows(source, output)["links"]["status"], "fail")
         self.assertEqual(rows(IMAGE, "")["images"]["status"], "fail")
 
+    def test_word_bookmark_rename_requires_the_same_unique_heading_and_authored_link(
+        self,
+    ):
+        source = (
+            '<a href="#old">See details</a><h2><a id="old"></a>Important schedule</h2>'
+        )
+        link = '<a href="#new">See details</a>'
+        target = '<h3 id="new">Important schedule</h3>'
+        authored = '<div class="section--content">' + link + "</div>"
+        finding = rows(source, authored + target)["links"]
+        self.assertEqual(finding["status"], "pass")
+        self.assertIn("renames: 1", finding["evidence"])
+        for rendered in (
+            authored,
+            link + target,  # generated or outside the authored document body
+            authored.replace("See details", "Different label") + target,
+            authored + target.replace("Important schedule", "Other schedule"),
+            authored + target + '<h3 id="another">Important schedule</h3>',
+            authored + target + '<span id="new"></span>',
+            authored.replace("#new", "#old") + '<h3 id="old">Other schedule</h3>',
+        ):
+            self.assertEqual(rows(source, rendered)["links"]["status"], "fail")
+        self.assertEqual(
+            rows('<h2><a id="target"></a>Bookmark only</h2>', target)["links"][
+                "status"
+            ],
+            "not_assessed",
+        )
+
     def test_absent_conversion_elements_are_not_claimed_absent_in_word(self):
         result = rows("<p>Plain prose only</p>", "<p>Plain prose only</p>")
         for key in ("tables", "ordered_lists", "links", "images", "static-assets"):

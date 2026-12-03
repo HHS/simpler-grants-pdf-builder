@@ -163,3 +163,6 @@ agent's permissions or require giving it any Builder credential.
 
 See the [synthetic browser verification](../review-evidence/1149/README.md)
 for the upload, preview, confirmation, and retry checks.
+
+See the [integrated two-instance walkthrough](../review-evidence/1151/README.md)
+for sealed transfer, receiver verification, and editable draft evidence.

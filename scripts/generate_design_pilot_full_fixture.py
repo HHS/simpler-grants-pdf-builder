@@ -11,6 +11,12 @@ out = Path(sys.argv[1])
 title = "Synthetic FY27 Community Learning Pilot"
 doc = document(title)
 introduction(doc)
+if "--ready-for-review" in sys.argv[2:]:
+    # The tagline is extracted during import. Give Basic information its own
+    # applicant-facing text so it is not an empty h3 before Eligibility.
+    next(p for p in doc.paragraphs if p.text == "Tagline").insert_paragraph_before(
+        "This invented opportunity supports public learning workshops."
+    )
 
 
 def sub(title, *paragraphs):
