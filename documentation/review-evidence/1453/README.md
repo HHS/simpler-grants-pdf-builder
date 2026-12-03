@@ -22,14 +22,26 @@ The guidance this change follows lives in
 | NOFO edit page at 640px wide (1280px at 200% zoom), superuser (after: menu open) | ![Before: no header links](04-before-200-zoom-nofo-edit.png) | ![After: menu reachable; Contents toggle hidden](04-after-200-zoom-nofo-edit.png) |
 | First Tab press on the NOFO list | ![Before: focus goes to the banner button](05-before-first-tab.png) | ![After: Skip to main content](05-after-first-tab.png) |
 
-After only:
+### Signed in and signed out
 
-- [Menu open on the NOFO list](06-after-menu-open-editor.png): **Home** is the
-  current page.
+The same rules on two pages a signed-out visitor can reach, plus the signed-in
+menus for comparison. The public checker switch
+(`HHS_NOFO_PDF_METRICS_PILOT_ENABLED`) was on for row 09, so the checker page
+loads signed out; the menu still has no **Readability Checker** link.
+
+| Screen | Before | After (menu open) |
+| --- | --- | --- |
+| Login page, signed out | ![Before: Login link](08-before-signed-out-login.png) | ![After: Home and Login; Login is current](08-after-signed-out-login.png) |
+| Readability Checker, signed out, public switch on | ![Before: Login link](09-before-checker-signed-out.png) | ![After: Home and Login only](09-after-checker-signed-out.png) |
+
+| Signed out | Signed in (editor) | Signed in (superuser) |
+| --- | --- | --- |
+| ![Home and Login](08-after-signed-out-login.png) | ![Home, Compare, Readability Checker, Account](06-after-menu-open-editor.png) | ![Adds Admin, expanded](10-after-menu-open-superuser.png) |
+
+### After only
+
 - [Keyboard focus in the panel](07-after-keyboard-focus-in-panel.png): the 4px
   USWDS focus ring on **Readability Checker**.
-- [Signed out on the login page](08-after-signed-out-login.png): **Home** and
-  **Login** only; **Login** is the current page.
 
 ## Prototype (background)
 
@@ -75,8 +87,10 @@ scratch folder `$SP`:
 2. Run `manage.py shell < capture/session.py` in each checkout and save the JSON
    after `JSON` as `$SP/sess-before.json` and `$SP/sess-after.json`.
 3. Start upstream `main` on port 8001 and this branch on 8002.
-4. `node capture/evidence.js "$SP" documentation/review-evidence/1453` captures
-   the images. `node capture/real_a11y.js "$SP"` runs the accessibility and
+4. Turn on `HHS_NOFO_PDF_METRICS_PILOT_ENABLED` in both databases for the
+   signed-out checker images (row 09). `node capture/evidence.js "$SP"
+   documentation/review-evidence/1453` captures the images; an optional third
+   argument such as `08,09,10` captures only those. `node capture/real_a11y.js "$SP"` runs the accessibility and
    keyboard checks below.
 
 ## Validation and limits

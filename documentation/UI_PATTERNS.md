@@ -563,6 +563,11 @@ toggle, whose `z-top` would otherwise sit above the menu overlay.
 3. As a superuser, expand **Admin** on a subsection page and check its links.
 4. On a NOFO edit page, open **Menu** and confirm the Contents toggle is hidden.
 5. Press Tab once on any page: **Skip to main content** appears.
+6. Signed out, open **Menu** on the login page and on the checker with the public
+   switch on: only **Home** and **Login** appear.
+
+[Review evidence for #1453](review-evidence/1453/README.md) has before-and-after
+screenshots, including signed in and signed out.
 
 ## Leftover template instruction warning after Word import
 
