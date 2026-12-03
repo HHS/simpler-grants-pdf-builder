@@ -309,6 +309,7 @@ class Nofo(BaseNofo):
                 "view_builder_metrics",
                 "Can view NOFO Builder usage & quality metrics",
             ),
+            ("import_design_handoff", "Can import reviewed NOFO design handoffs"),
         ]
 
     title = models.TextField(
@@ -611,6 +612,26 @@ class Nofo(BaseNofo):
                 parser.parseString(self.inline_css)
             except Exception as e:
                 raise ValidationError("Invalid CSS: {}".format(e))
+
+
+class DesignHandoffReceipt(models.Model):
+    """Keep confirmation idempotent without retaining the uploaded document."""
+
+    destination_group = models.CharField(max_length=16)
+    digest = models.CharField(max_length=64)
+    source_revision = models.CharField(max_length=64)
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL
+    )
+    confirmed_at = models.DateTimeField(auto_now_add=True)
+    nofo = models.ForeignKey(Nofo, null=True, on_delete=models.SET_NULL)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["destination_group", "digest"], name="unique_design_handoff"
+            ),
+        ]
 
 
 class BaseSection(models.Model):
