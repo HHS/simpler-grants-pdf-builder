@@ -626,6 +626,7 @@ DJANGO_EASY_AUDIT_UNREGISTERED_CLASSES_EXTRA = [
     "nofos.DesignPilotReviewDecision",
     "nofos.DesignPilotAcceptance",
     "nofos.DesignPilotSeal",
+    "nofos.DesignPilotDiscard",
     "nofos.MetricsActor",
     "nofos.MetricsNofo",
     "nofos.MetricsActivity",

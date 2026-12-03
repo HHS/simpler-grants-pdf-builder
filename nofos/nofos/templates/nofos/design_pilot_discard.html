@@ -1,0 +1,13 @@
+{% extends 'nofos/design_pilot_base.html' %}
+{% block pilot_content %}
+<h1 class="font-heading-xl text-bold">Discard this candidate?</h1>
+<p><strong>{{ run.nofo.title }}</strong> ({{ run.source_name }})</p>
+<p>This removes the unaccepted draft, its saved content, and Builder’s copy of the Word file from this local pilot. No receiving or production draft is linked. Your original Word file is not deleted.</p>
+<p>Builder keeps a small retry record without the document content. This does not erase backups or copies outside this pilot.</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="expected_revision" value="{{ revision }}">
+  <a class="usa-button usa-button--outline" href="{% url 'design_pilot:review' run.pk %}">Cancel and keep candidate</a>
+  <button class="usa-button usa-button--secondary" name="confirm" value="discard" type="submit">Discard this candidate</button>
+</form>
+{% endblock %}

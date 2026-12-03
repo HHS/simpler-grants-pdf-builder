@@ -1220,9 +1220,15 @@ Returning to the candidate or uploading the same file will not repair it. The
 developer must remove the affected candidate and its associated NOFO before you
 upload the original file again; this removes that candidate's saved changes.
 
+To reject an unaccepted draft, choose **Discard unaccepted candidate**.
+**Cancel and keep candidate** returns without making changes.
+**Discard this candidate** removes the local draft and its saved source copy.
+Your original Word file is not deleted. Accepted or sealed designs do not offer
+this action. If a discard fails, return to review before retrying.
+
 **PDF unavailable** is expected. Acceptance is local and does not transfer or
-publish anything. Cover changes, production transfer and discard are not
-implemented. The human
+publish anything. Cover changes and production transfer are not implemented.
+The human
 login is not an agent credential. Do not use ordinary editor tasks to bypass the
 local profile's restrictions. Stopping the server does not erase the scratch
 database or the source documents it contains.
@@ -1285,7 +1291,7 @@ and deletion are not available in this slice.
 5. Use the existing theme/table-width controls for presentation corrections.
    Changes invalidate old review evidence. Optionally select **View current HTML
    (opens a new tab)**; **PDF unavailable** is expected and not a blocker.
-6. If **Warning not acknowledged** appears, review the refreshed findings.
+6. If **Finding decision not saved** appears, review the refreshed findings.
    An unchanged warning keeps your explanation in its form; submit it again only
    after checking the current candidate. If the warning changed or is no longer
    available, the old explanation appears separately for copying and is not

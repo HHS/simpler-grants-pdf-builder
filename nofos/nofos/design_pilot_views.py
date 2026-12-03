@@ -4,7 +4,7 @@ from functools import wraps
 
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
-from django.db import OperationalError
+from django.db import IntegrityError, OperationalError
 from django.http import Http404, HttpResponse, HttpResponseNotFound
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from . import design_handoff_local as local
+from . import design_pilot_discard as candidate_discard
 from . import design_pilot_host as host
 from . import design_pilot_review as candidate_review
 from . import design_pilot_tools as tools
@@ -104,10 +105,15 @@ def index(request):
                 message = " ".join(exc.messages)
             except DesignRequestError as exc:
                 message = str(exc)
+            except OperationalError:
+                message = "The local database is busy. Choose the file and try again."
     return render(
         request,
         "nofos/design_pilot_upload.html",
-        {"upload_error": message},
+        {
+            "upload_error": message,
+            "discarded": request.session.pop("local_pilot_discarded", False),
+        },
         status=400 if message else 200,
     )
 
@@ -361,6 +367,40 @@ def sealed_file(request, candidate_id):
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@pilot_view
+@require_http_methods(["GET", "POST"])
+def discard(request, candidate_id):
+    try:
+        if request.method == "GET":
+            run, revision = candidate_discard.preview(request.user, candidate_id)
+            return render(
+                request,
+                "nofos/design_pilot_discard.html",
+                {"run": run, "revision": revision},
+            )
+        if (
+            len(request.body) > 4096
+            or set(request.POST)
+            - {"csrfmiddlewaretoken", "expected_revision", "confirm"}
+            or len(request.POST.getlist("expected_revision")) != 1
+            or request.POST.getlist("confirm") != ["discard"]
+        ):
+            return error(request, "Explicitly confirm which candidate to discard.")
+        candidate_discard.confirm(
+            request.user, candidate_id, request.POST["expected_revision"]
+        )
+    except DesignRequestError as exc:
+        return error(request, str(exc), 409)
+    except (OperationalError, IntegrityError):
+        return error(
+            request,
+            "Builder could not complete the discard. Return to review before retrying.",
+            409,
+        )
+    request.session["local_pilot_discarded"] = True
+    return redirect("design_pilot:index")
 
 
 @pilot_view

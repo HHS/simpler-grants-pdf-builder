@@ -124,4 +124,7 @@
 <label class="usa-label" for="reason-{{ section.pk }}">Reason for this change</label><input class="usa-input" id="reason-{{ section.pk }}" name="reason" maxlength="500" required><button class="usa-button margin-top-2">Save table width</button>
 </form>{% endfor %}
 {% endif %}
+{% if not seal and not report.acceptance and not report.prior_acceptance %}
+<p><a class="usa-link" href="{% url 'design_pilot:discard' run.pk %}">Discard unaccepted candidate</a></p>
+{% endif %}
 {% endblock %}

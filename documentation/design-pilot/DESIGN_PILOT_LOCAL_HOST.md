@@ -146,16 +146,38 @@ or transfers a destination NOFO and is not a production approval or a PDF QA res
 See the [December 3 synthetic acceptance evidence](../review-evidence/1148/README.md)
 for the tested browser states and scope.
 
-No promotion, discard, production transfer or model runtime is implemented.
+### Discard an unaccepted local candidate
+
+Discard is an owner-only confirmation; opening the page or using Cancel does
+not write anything. Confirm removes the exact current unaccepted draft and
+its owned database artifacts, including the saved source copy and any old
+pilot audit snapshots linked to that draft. If it cannot finish, the database
+transaction rolls back. No rendering or PDF request is made. Accepted and sealed
+candidates, incoming handoff results, unrelated drafts, and the original Word
+file are not deleted.
+
+The pilot is synchronous. A successful discard invalidates the candidate key
+and keeps only a local owner-bound retry marker, not content or filename. It
+prevents duplicate confirms and identical-source retries by that owner from
+recreating the draft. To start again, import a revised synthetic Word file.
+SQLite free pages, filesystem backups or snapshots, login events, and copies
+outside the pilot are not guaranteed erased. The local operator controls
+abandoned scratch directories and their eventual removal; no automatic
+scheduled purge or shared retention policy is implied.
+
+See the [December 3 discard verification](../review-evidence/1150/README.md)
+for browser evidence and failure-path coverage.
+
+No promotion, production transfer or model runtime is implemented.
 An ordinary human login is **not** a candidate-scoped credential;
 the optional HTTP interface uses separate expiring/revocable keys. Remaining
 runtime and human-authority boundaries must be implemented and
 independently reviewed before claiming #1147 complete or running agent/real-data
-work. Processing is synchronous, not a cancellable worker. Discard/retention and
+work. Processing is synchronous, not a cancellable worker. Governed retention and
 full resource/time budgets are follow-up work; stopping the server does not erase
 the scratch database, source bytes or local audit records.
 
 The revision fingerprint is a freshness check, not an archived immutable HTML
 artifact. Historical renderer reconstruction, broader fidelity support, trusted
-transfer and discard remain follow-ups under #1148/#1149/#1150. This slice
+transfer and governed retention remain follow-ups under #1148/#1149/#1150. This slice
 does not close those issues or constitute operating approval.

@@ -15,6 +15,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.template.loader import render_to_string
+from django.utils.crypto import salted_hmac
 from users.models import BloomUser
 
 from .design_candidate import DesignCandidate, DesignRequestError, apply_design_request
@@ -22,7 +23,7 @@ from .design_candidate_choices import design_capabilities
 from .document_processing import process_document_content
 from .forms import NofoThemeOptionsForm
 from .metadata_provenance import check_trace, package_trace
-from .models import DesignPilotCandidate
+from .models import DesignPilotCandidate, DesignPilotDiscard
 from .nofo import (
     add_headings_to_document,
     add_page_breaks_to_headings,
@@ -41,6 +42,7 @@ WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 def require_profile():
     if (
         not getattr(settings, "DESIGN_PILOT_ENABLED", False)
+        or settings.IS_PROD
         or settings.DEBUG
         or settings.DOCRAPTOR_API_KEY
         or settings.DATABASES["default"]["ENGINE"] != "django.db.backends.sqlite3"
@@ -269,6 +271,23 @@ def review_artifact(run):
     return revision, html
 
 
+def source_retry_fingerprint(owner, digest):
+    return salted_hmac(
+        "builder.local-design-discard",
+        f"{owner.pk}:{digest}",
+        algorithm="sha256",
+    ).hexdigest()
+
+
+def _reject_discarded_source(owner, digest):
+    if DesignPilotDiscard.objects.filter(
+        owner=owner, source_fingerprint=source_retry_fingerprint(owner, digest)
+    ).exists():
+        raise DesignRequestError(
+            "This source was already discarded. Use a revised synthetic Word file."
+        )
+
+
 def import_candidate(user, upload):
     owner = current_owner(user)
     if (
@@ -283,6 +302,7 @@ def import_candidate(user, upload):
     if len(data) > 1024 * 1024:
         raise ValidationError("Choose a Word file no larger than 1 MB.")
     digest = hashlib.sha256(data).hexdigest()
+    _reject_discarded_source(owner, digest)
     existing = DesignPilotCandidate.objects.filter(
         owner=owner, source_sha256=digest
     ).first()
@@ -323,6 +343,8 @@ def import_candidate(user, upload):
     )
     try:
         with transaction.atomic():
+            owner = current_owner(user)
+            _reject_discarded_source(owner, digest)
             nofo = create_nofo(
                 "Synthetic design candidate",
                 content.sections,

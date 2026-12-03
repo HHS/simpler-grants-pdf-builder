@@ -2097,6 +2097,20 @@ class DesignPilotSeal(models.Model):
     artifact = models.BinaryField(editable=False)
 
 
+class DesignPilotDiscard(models.Model):
+    """Local retry marker without the discarded content or source filename."""
+
+    candidate_id = models.UUIDField(primary_key=True, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    owner_group = models.CharField(max_length=32)
+    revision = models.CharField(max_length=64)
+    source_fingerprint = models.CharField(max_length=64)
+    discarded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["owner", "source_fingerprint"])]
+
+
 class WordComparison(models.Model):
     """Explicitly retained, immutable Checker measurements; no source text."""
 
