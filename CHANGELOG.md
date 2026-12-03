@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.68.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.67.0...nofos-v3.68.0) (2026-12-03)
+
+
+### Features
+
+* add a site menu to the header and link the Readability Checker ([#1454](https://github.com/HHS/simpler-grants-pdf-builder/issues/1454)) ([7b41431](https://github.com/HHS/simpler-grants-pdf-builder/commit/7b414315593e72c9a3b352920347f9fa2e5c708b))
+
 ## [3.67.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.66.0...nofos-v3.67.0) (2026-12-02)
 
 
