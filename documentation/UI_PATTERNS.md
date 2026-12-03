@@ -543,6 +543,8 @@ document pages keep their own toolbar headers; see
 USWDS has no menu-only desktop layout. The **Site menu** rules in
 [`styles.css`](../nofos/bloom_nofos/static/styles.css) switch off its ≥64em
 header layout and the 42.5em override in `shared.css` for `.site-header` only.
+They also reset the **Close** button's USWDS `-1rem` right margin, which would
+otherwise clip the right side of its focus outline at the screen edge.
 The USWDS JavaScript is unchanged: it reads whether the panel is open from CSS
 (the close button's visibility), not the window width. It moves focus to
 **Close**, keeps focus in the panel, makes the page behind inert, and returns

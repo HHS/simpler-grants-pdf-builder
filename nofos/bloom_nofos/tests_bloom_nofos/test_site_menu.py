@@ -212,3 +212,10 @@ class SiteMenuTests(TestCase):
             css,
             r"body\.usa-js-mobile-nav--active #side-nav-container\s*{\s*display:\s*none",
         )
+
+    def test_close_button_keeps_its_focus_outline_inside_the_panel(self):
+        # USWDS's -1rem right margin clips Close's focus outline at the screen edge.
+        css = (Path(settings.BASE_DIR) / "bloom_nofos/static/styles.css").read_text()
+        self.assertRegex(
+            css, r"\.site-header \.usa-nav__close\s*{[^}]*margin-right:\s*0;"
+        )

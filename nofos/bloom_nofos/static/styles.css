@@ -486,6 +486,9 @@ details > summary > span:hover {
 
 .site-header .usa-nav__close {
   display: flex;
+  /* USWDS uses -1rem, which puts Close against the screen edge and clips the
+     right side of its focus outline inside the scrolling panel. */
+  margin-right: 0;
 }
 
 .site-header.usa-header--basic .usa-nav {

@@ -74,7 +74,11 @@ def get_site_menu(request):
     url_name = getattr(match, "url_name", "") or ""
     section = SITE_MENU_SECTIONS.get(namespace or url_name)
     current = section if url_name in SITE_MENU_PAGES.get(section, ()) else None
-    checker_available, _ = checker_access(request)
+    # Error pages for a rejected host render before AuthenticationMiddleware
+    # sets request.user; leave the checker link off there.
+    checker_available = False
+    if getattr(request, "user", None) is not None:
+        checker_available, _ = checker_access(request)
     return {
         "section": section,
         "current": current,

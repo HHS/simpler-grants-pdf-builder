@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from bloom_nofos.context_processors import template_context
+from bloom_nofos.context_processors import get_site_menu, template_context
 from bloom_nofos.views import server_error
 from django.test import Client, RequestFactory, SimpleTestCase, override_settings
 
@@ -51,3 +51,13 @@ class InvalidHostTests(SimpleTestCase):
         response = server_error(request)
         self.assertEqual(response.status_code, 500)
         self.assertIn(b"500", response.content)
+
+    def test_site_menu_without_request_user(self):
+        # A rejected host never reaches AuthenticationMiddleware, so the error
+        # page's request has no user. The menu must not need one.
+        request = self.factory.get("/", HTTP_HOST="invalid.example")
+        self.assertFalse(hasattr(request, "user"))
+        self.assertEqual(
+            get_site_menu(request),
+            {"section": None, "current": None, "checker_available": False},
+        )
