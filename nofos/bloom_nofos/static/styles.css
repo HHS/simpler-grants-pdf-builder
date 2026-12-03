@@ -486,6 +486,9 @@ details > summary > span:hover {
 
 .site-header .usa-nav__close {
   display: flex;
+  /* Flex ignores USWDS's text-align: center, so centre the X explicitly. */
+  align-items: center;
+  justify-content: center;
   /* USWDS uses -1rem, which puts Close against the screen edge and clips the
      right side of its focus outline inside the scrolling panel. */
   margin-right: 0;
@@ -678,6 +681,8 @@ details > summary > span:hover {
   color: #565c65;
   font-size: 0.8rem;
   font-weight: 400;
+  /* Long addresses wrap inside the panel instead of running off the screen. */
+  overflow-wrap: anywhere;
 }
 
 /* Only one panel at a time: hide the NOFO edit page Contents toggle while the

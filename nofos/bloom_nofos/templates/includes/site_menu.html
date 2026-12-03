@@ -77,7 +77,7 @@
         {% endif %}
         <li class="usa-nav__primary-item">
           {% if user.is_authenticated %}
-            <a href="{% url 'users:user_view' %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Account</span><span class="site-header__email">{{ user.email }}</span></a>
+            <a href="{% url 'users:user_view' %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Account</span> <span class="site-header__email">{{ user.email }}</span></a>
           {% else %}
             <a href="{% url 'users:login' %}{% if login_next %}?next={{ login_next|urlencode }}{% endif %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Login</span></a>
           {% endif %}

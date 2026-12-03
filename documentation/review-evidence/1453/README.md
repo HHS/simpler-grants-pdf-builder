@@ -12,6 +12,8 @@ deployed environment were used.
 The guidance this change follows lives in
 [UI patterns § Site menu](../../UI_PATTERNS.md#site-menu).
 
+After the deploy: [follow-up for a stale stylesheet and long emails](followup/README.md).
+
 ## Before and after
 
 | Screen | Before | After |
