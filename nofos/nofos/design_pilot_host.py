@@ -25,6 +25,7 @@ from .metadata_provenance import check_trace, package_trace
 from .models import DesignPilotCandidate
 from .nofo import (
     add_headings_to_document,
+    add_page_breaks_to_headings,
     create_nofo,
     parse_uploaded_file_as_html_string,
     suggest_all_nofo_fields,
@@ -324,6 +325,7 @@ def import_candidate(user, upload):
                 group=owner.group,
             )
             add_headings_to_document(nofo)
+            add_page_breaks_to_headings(nofo)
             suggest_all_nofo_fields(
                 nofo,
                 content.soup,

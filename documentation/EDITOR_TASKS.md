@@ -1159,6 +1159,11 @@ This route is unavailable under normal settings. Do not upload real documents.
 5. On **Review synthetic candidate**, check the source name, conversion
    warnings and saved design-change count.
 
+New candidates inherit Builder's standard page breaks before **Eligibility**
+and **Program description** in Step 1 and **Application checklist** in Step 5
+when those headings are present. These defaults do not count as saved design
+changes. Retrying an existing candidate does not add new defaults to it.
+
 <a id="task-design-pilot-review"></a>
 
 ### TASK-DESIGN-PILOT-REVIEW: Change presentation and optionally view HTML
