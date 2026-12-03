@@ -12,8 +12,10 @@ from django.db import transaction
 from martor.utils import markdownify
 
 from .forms import NofoThemeOptionsForm
+from .introductory_page import INTRO_ANCHOR
 from .models import DesignHandoffReceipt, Nofo, Section, Subsection
 from .nofo import _build_document
+from .templatetags.utils import POINTS_COLUMN_CLASS
 
 MAX_BYTES = 256 * 1024
 HEX_DIGEST = re.compile(r"[0-9a-f]{64}")
@@ -57,6 +59,13 @@ SUBSECTION_FIELDS = {
     "callout_style",
     "html_class",
 }
+INTRO_FIELDS = {"introductory_content_mode", "introductory_page_family"}
+V2 = 2
+# Only the header annotations emitted by the existing Word table converter.
+TABLE_WIDTH_MARKER = re.compile(
+    rf"\{{: \.(?:w-(?:15|20|25|33|40|45)|{re.escape(POINTS_COLUMN_CLASS)}) \}}(?=\s*\|)"
+)
+TABLE_DIVIDER_CELL = re.compile(r":?-{3,}:?")
 # A deliberately small CSS grammar, not a general CSS sanitizer. No external
 # URLs, at-rules, escapes, unscoped selectors, or content-hiding declarations.
 CSS_RULE = re.compile(
@@ -113,12 +122,30 @@ def _text(data):
         _error("The handoff contains invalid Unicode text.")
 
 
-def _check_markdown(value, targets):
-    # V1 supports image-free Markdown, not verbatim HTML or renderer variables.
-    if "<" in value or ">" in value or "{" in value or "}" in value:
-        _error(
-            "The first handoff format supports Markdown without raw HTML or template variables."
-        )
+def _table_header_width_markers_removed(value):
+    lines = value.splitlines()
+    for index, divider in enumerate(lines[1:]):
+        header = lines[index].strip()
+        divider = divider.strip()
+        if not (
+            header.startswith("|")
+            and header.endswith("|")
+            and divider.startswith("|")
+            and divider.endswith("|")
+        ):
+            continue
+        cells = divider[1:-1].split("|")
+        if all(TABLE_DIVIDER_CELL.fullmatch(cell.strip()) for cell in cells):
+            lines[index] = TABLE_WIDTH_MARKER.sub("", lines[index])
+    return "\n".join(lines)
+
+
+def _check_markdown(value, targets, *, allow_table_widths=False):
+    inspected = (
+        _table_header_width_markers_removed(value) if allow_table_widths else value
+    )
+    if any(marker in inspected for marker in "<>{}"):
+        _error("Handoff content cannot contain raw HTML or template variables.")
     soup = BeautifulSoup(markdownify(value), "html.parser")
     if soup.find("img"):
         _error("The first handoff format does not support images.")
@@ -144,14 +171,16 @@ def validate(package, user):
         {"version", "source_revision", "nofo"},
     )
     revision = package["source_revision"]
-    if type(package["version"]) is not int or package["version"] != 1:
+    version = package["version"]
+    if type(version) is not int or version not in {1, V2}:
         _error("This handoff version is not supported.")
     if not isinstance(revision, str) or not HEX_DIGEST.fullmatch(revision):
         _error("The handoff needs a valid source revision.")
     document = package["nofo"]
+    intro_fields = INTRO_FIELDS if version == V2 else set()
     _shape(
         document,
-        NOFO_FIELDS | {"sections"},
+        NOFO_FIELDS | {"sections"} | intro_fields,
         {
             "title",
             "number",
@@ -160,10 +189,15 @@ def validate(package, user):
             "theme",
             "cover",
             "sections",
-        },
+        }
+        | intro_fields,
     )
     fields = {key: value for key, value in document.items() if key != "sections"}
     _text(fields)
+    mode = fields.get("introductory_content_mode", "generated")
+    family = fields.get("introductory_page_family", "")
+    if mode == "imported" and family != "get_started":
+        _error("An editable introduction requires the Before you get started format.")
     css = fields.get("inline_css", "")
     if css and (len(css) > 2000 or not CSS_RULE.fullmatch(css.strip())):
         _error(
@@ -196,6 +230,7 @@ def validate(package, user):
     if not isinstance(sections, list) or not 1 <= len(sections) <= 32:
         _error("Include between one and 32 sections.")
     names, ids, section_orders, bodies = set(), set(), set(), []
+    intro_count = 0
 
     def check_row(row, excluded, order_set):
         _text({key: value for key, value in row.items() if key not in excluded})
@@ -211,13 +246,33 @@ def validate(package, user):
         ids.add(row["html_id"])
 
     for section in sections:
-        _shape(section, SECTION_FIELDS, SECTION_FIELDS - {"html_class"})
+        _shape(
+            section,
+            SECTION_FIELDS | ({"role"} if version == V2 else set()),
+            SECTION_FIELDS - {"html_class"},
+        )
         check_row(section, {"order", "has_section_page", "subsections"}, section_orders)
         if type(section["has_section_page"]) is not bool or section["name"] in names:
             _error("Each section needs a unique name and a section page setting.")
         names.add(section["name"])
         if section.get("html_class", "") not in {"", "section--tables-full-width"}:
             _error("The handoff contains an unsupported section style.")
+        role = section.get("role", "")
+        if role == "introduction":
+            intro_count += 1
+            if (
+                section["name"] != "Before you get started"
+                or section["order"] != 0
+                or section["html_id"] != INTRO_ANCHOR
+                or section["has_section_page"]
+            ):
+                _error(
+                    "The editable introduction must precede Step 1 without a section page."
+                )
+        elif version == V2 and (role or section["html_id"] == INTRO_ANCHOR):
+            _error(
+                "The handoff contains an unsupported section role or introduction anchor."
+            )
         section_model = Section(
             nofo=nofo, **{k: v for k, v in section.items() if k != "subsections"}
         )
@@ -244,9 +299,16 @@ def validate(package, user):
             if sub_model.callout_box != sub["callout_box"]:
                 _error("The handoff contains conflicting callout settings.")
             bodies.append(sub["body"])
+    if intro_count != int(mode == "imported"):
+        _error(
+            "The handoff must include exactly one editable introduction when that mode is selected."
+        )
     targets = ids | {f"section--{item['html_id']}" for item in sections}
-    for body in [*bodies, fields.get("tagline", "")]:
-        _check_markdown(body, targets)
+    if mode == "imported":
+        targets.add(f"{INTRO_ANCHOR}--heading")
+    for body in bodies:
+        _check_markdown(body, targets, allow_table_widths=version == V2)
+    _check_markdown(fields.get("tagline", ""), targets)
     return nofo, sections
 
 

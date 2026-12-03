@@ -1,4 +1,6 @@
 import json
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from bs4 import BeautifulSoup
@@ -6,11 +8,12 @@ from constance.test import override_config
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
-from nofos.models import DesignHandoffReceipt, Nofo
+from nofos import design_pilot_host as host
+from nofos.models import DesignHandoffReceipt, DesignPilotCandidate, Nofo
 
 
 def package():
@@ -49,6 +52,35 @@ def package():
     }
 
 
+def v2_package():
+    data = package()
+    data["version"] = 2
+    data["nofo"].update(
+        introductory_content_mode="imported", introductory_page_family="get_started"
+    )
+    data["nofo"]["sections"].insert(
+        0,
+        {
+            "name": "Before you get started",
+            "order": 0,
+            "role": "introduction",
+            "html_id": "section--before-you-begin",
+            "has_section_page": False,
+            "subsections": [
+                {
+                    "name": "",
+                    "order": 1,
+                    "html_id": "intro-body",
+                    "tag": "",
+                    "body": "Read the registration instructions.",
+                    "callout_box": False,
+                },
+            ],
+        },
+    )
+    return data
+
+
 @override_config(HHS_NOFO_DESIGN_HANDOFF_ENABLED=True)
 class DesignHandoffTests(TestCase):
     def setUp(self):
@@ -78,6 +110,66 @@ class DesignHandoffTests(TestCase):
 
     def confirm(self, token):
         return self.client.post(self.url, {"action": "confirm", "preview_token": token})
+
+    def test_preserves_editable_introduction_and_native_table_width_markers(self):
+        data = v2_package()
+        body = (
+            "See [introduction](#section--before-you-begin).\n\n"
+            "| A {: .w-25 } | B |\n| --- | --- |\n| One | Two |"
+        )
+        data["nofo"]["sections"][1]["subsections"][0]["body"] = body
+        preview = self.preview(data)
+        self.assertEqual(preview.status_code, 200)
+        self.assertFalse(Nofo.objects.exists())
+        self.assertEqual(self.confirm(preview.context["token"]).status_code, 302)
+        nofo = Nofo.objects.get()
+        self.assertTrue(nofo.has_imported_introduction)
+        self.assertTrue(nofo.has_fy27_contents)
+        intro = nofo.sections.get(role="introduction")
+        self.assertEqual(intro.order, 0)
+        self.assertFalse(intro.has_section_page)
+        self.assertEqual(nofo.sections.get(order=1).subsections.get().body, body)
+        rendered = self.client.get(reverse("nofos:nofo_view", args=[nofo.pk]))
+        self.assertContains(rendered, "Read the registration instructions.")
+        self.assertContains(rendered, 'href="#section--before-you-begin"')
+        self.assertTrue(
+            BeautifulSoup(rendered.content, "html.parser").select_one("th.w-25")
+        )
+
+    def test_rejects_inconsistent_introduction_before_creating_a_draft(self):
+        for change in (
+            lambda document: document.update(introductory_page_family="legacy"),
+            lambda document: document.update(introductory_content_mode="generated"),
+            lambda document: document["sections"].pop(0),
+            lambda document: document["sections"][0].update(order=2),
+            lambda document: document["sections"][0].update(html_id="wrong-anchor"),
+            lambda document: document["sections"][0].update(has_section_page=True),
+        ):
+            data = v2_package()
+            change(data["nofo"])
+            self.assertEqual(self.preview(data).status_code, 400)
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_table_width_markers_do_not_enable_other_markup(self):
+        for body in (
+            "A stray width {: .w-25 }",
+            "| A {: .hidden } | B |\n| --- | --- |\n| One | Two |",
+            "| A | B |\n| --- | --- |\n| One {: .w-25 } | Two |",
+            "| A {: .w-25 } | B |\n| --- | --- |\n| {{ material }} | Two |",
+            "| A {: .w-25 } | B |\n| --- | --- |\n| ![image](file.png) | Two |",
+        ):
+            with self.subTest(body=body):
+                data = v2_package()
+                data["nofo"]["sections"][1]["subsections"][0]["body"] = body
+                self.assertEqual(self.preview(data).status_code, 400)
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_version_one_does_not_accept_version_two_width_markers(self):
+        data = package()
+        data["nofo"]["sections"][0]["subsections"][0][
+            "body"
+        ] = "| A {: .w-25 } | B |\n| --- | --- |\n| One | Two |"
+        self.assertEqual(self.preview(data).status_code, 400)
 
     def test_confirmation_puts_identity_first_and_collapses_design_details(self):
         upload = self.client.get(self.url)
@@ -210,3 +302,142 @@ class DesignHandoffTests(TestCase):
         self.assertEqual(self.confirm(self.preview().context["token"]).status_code, 400)
         self.assertFalse(Nofo.objects.exists())
         self.assertEqual(DesignHandoffReceipt.objects.count(), 1)
+
+
+@override_config(
+    HHS_NOFO_DESIGN_HANDOFF_ENABLED=True, HHS_NOFO_ASSISTANCE_LISTING_ENABLED=True
+)
+class DesignPilotDownloadTests(TestCase):
+    def setUp(self):
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(
+            override_settings(
+                DEBUG=False,
+                DESIGN_PILOT_ENABLED=True,
+                DESIGN_PILOT_ROOT=root,
+                DOCRAPTOR_API_KEY="",
+            )
+        )
+        self.enterContext(patch.object(host, "_render_inputs", return_value="test"))
+        self.owner = BloomUser.objects.create_user(
+            email="pilot-owner@example.test",
+            password=None,
+            group="bloom",
+            force_password_reset=False,
+        )
+        self.operator = BloomUser.objects.create_user(
+            email="pilot-operator@example.test",
+            password=None,
+            group="bloom",
+            force_password_reset=False,
+        )
+        self.operator.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        self.client.force_login(self.owner)
+        fixture = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        )
+        response = self.client.post(
+            reverse("design_pilot:index"),
+            {
+                "synthetic": "yes",
+                "source": SimpleUploadedFile(
+                    fixture.name, fixture.read_bytes(), content_type=host.WORD_TYPE
+                ),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.run = DesignPilotCandidate.objects.get()
+        self.revision, self.html = host.review_artifact(self.run)
+        self.export_url = reverse("design_pilot:design_file", args=[self.run.pk])
+
+    def test_owner_downloads_full_fy27_and_second_operator_imports_it(self):
+        first_main = self.run.nofo.sections.get(order=1)
+        changed = host.update_candidate(
+            self.owner,
+            self.run.pk,
+            {
+                "candidate_id": str(self.run.pk),
+                "expected_revision": self.revision,
+                "operation": "set_table_width",
+                "section_id": str(first_main.pk),
+                "value": True,
+                "reason": "Match the reviewed funding table design.",
+            },
+        )
+        current, html = host.review_artifact(changed)
+        self.assertNotEqual(current, self.revision)
+        stale = self.client.post(self.export_url, {"expected_revision": self.revision})
+        self.assertEqual(stale.status_code, 409)
+        response = self.client.post(self.export_url, {"expected_revision": current})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(
+            response["Content-Disposition"],
+            'attachment; filename="builder-design.json"',
+        )
+        body = response.json()
+        self.assertEqual(body["source_revision"], current)
+        self.assertEqual(body["version"], 2)
+        self.assertNotIn("group", body["nofo"])
+        destination = Client()
+        destination.force_login(self.operator)
+        import_url = reverse("nofos:nofo_design_handoff")
+        preview = destination.post(
+            import_url,
+            {
+                "action": "preview",
+                "handoff": SimpleUploadedFile("builder-design.json", response.content),
+            },
+        )
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(Nofo.objects.count(), 1)
+        confirm_data = {"action": "confirm", "preview_token": preview.context["token"]}
+        imported = destination.post(import_url, confirm_data)
+        self.assertEqual(imported.status_code, 302)
+        self.assertEqual(destination.post(import_url, confirm_data).url, imported.url)
+        self.assertEqual(Nofo.objects.count(), 2)
+        record = DesignHandoffReceipt.objects.get().nofo
+        self.assertEqual(record.assistance_listing_number, "93.123")
+        self.assertEqual(record.sections.count(), 9)
+        self.assertTrue(record.has_imported_introduction)
+        self.assertEqual(record.sections.get(order=1).html_class, host.WIDTH_CLASS)
+        received = BeautifulSoup(
+            destination.get(reverse("nofos:nofo_view", args=[record.pk])).content,
+            "html.parser",
+        )
+        source = BeautifulSoup(html, "html.parser")
+        for selector in ("section.before-you-begin--imported", "section.section table"):
+            self.assertEqual(
+                [e.get_text(" ", strip=True) for e in received.select(selector)],
+                [e.get_text(" ", strip=True) for e in source.select(selector)],
+            )
+        bookmark = received.find("a", string="See the sample milestone schedule.")
+        self.assertIsNotNone(received.find(id=bookmark["href"][1:]))
+
+    def test_export_requires_owner_csrf_and_current_review_revision(self):
+        self.assertEqual(self.client.get(self.export_url).status_code, 405)
+        self.assertEqual(
+            self.client.post(
+                self.export_url, {"expected_revision": "0" * 64}
+            ).status_code,
+            409,
+        )
+        self.client.force_login(self.operator)
+        self.assertEqual(
+            self.client.post(
+                self.export_url, {"expected_revision": self.revision}
+            ).status_code,
+            404,
+        )
+        self.client.force_login(self.owner)
+        self.client.handler.enforce_csrf_checks = True
+        self.assertEqual(
+            self.client.post(
+                self.export_url, {"expected_revision": self.revision}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(Nofo.objects.count(), 1)
+        self.assertFalse(DesignHandoffReceipt.objects.exists())

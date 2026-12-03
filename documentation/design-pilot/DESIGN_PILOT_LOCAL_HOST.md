@@ -19,6 +19,8 @@ adds narrow local HTTP tools without granting a broad human session.
 - Optional HTML review links bound to the current candidate, rendered HTML,
   application/template/static bytes, lockfile and boolean feature flags. Old links
   and stale forms fail closed. Changes outside this workflow invalidate the run.
+- An owner-only [design file download](DESIGN_HANDOFF.md) that preflights the
+  exact current revision. Downloading does not accept or transfer anything.
 - Disabled PDF controls. **DocRaptor stays disabled in all lower environments.**
   There is no substitute PDF renderer, browser-print workflow or tunnel.
 

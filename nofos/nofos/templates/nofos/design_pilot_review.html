@@ -26,7 +26,12 @@
 <p><a href="{% url 'design_pilot:document' run.pk %}?revision={{ revision }}" target="_blank" rel="noopener">View current HTML (opens a new tab)</a></p>
 <p>HTML review is optional. It does not verify PDF pagination. External links are inactive in this preview; stored source content is unchanged.</p>
 <button class="usa-button" disabled>PDF unavailable</button>
-<p>DocRaptor is disabled in lower environments. This slice does not accept, publish or transfer candidates.</p>
+<p>DocRaptor is disabled in lower environments. Downloading a file does not accept, transfer, or publish this candidate.</p>
+<form method="post" action="{% url 'design_pilot:design_file' run.pk %}">
+{% csrf_token %}<input type="hidden" name="expected_revision" value="{{ revision }}">
+<p>Builder checks the current revision and downloads an image-free JSON file if it can preserve the supported design.</p>
+<button class="usa-button usa-button--outline" type="submit">Check and download design file</button>
+</form>
 <h2 class="font-heading-lg text-bold margin-top-4">Findings and next steps</h2>
 <p>Checks are rerun for the current revision. A pass covers only the stated check, not the whole document. Missing information and substantive corrections must come from a human, not an invented value.</p>
 {% for finding in report.findings %}

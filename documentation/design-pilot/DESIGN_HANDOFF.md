@@ -1,8 +1,23 @@
 # Reviewed design JSON handoff
 
 First image-free slice of [#1149](https://github.com/HHS/simpler-grants-pdf-builder/issues/1149).
-It does not add production agent access, an exporter, or final PDF verification.
-Use an invented fixture in a local test instance first.
+It does not add production agent access, production transfer, or final PDF
+verification. Use an invented fixture in a local test instance first.
+
+## Download from the isolated pilot
+
+On the current candidate review page, the owner can choose **Check and download
+design file**. Builder rejects stale revisions and runs the same format
+validation the receiver uses. This creates a version 2 file from the saved
+candidate, not a second Word conversion. It does not grant acceptance or
+associate a human approval with the resulting file. The receiving Builder
+rechecks the file and the operator's destination access.
+
+Version 2 preserves the editable **Before you get started** section, including
+its fixed anchor and position, and the narrow table-header width markers
+emitted by Builder's Word converter. It does not support raw HTML, images,
+template variables, or arbitrary table attributes. Version 1 files are still
+accepted without these version 2 fields and markers.
 
 ## Enable, review, and roll back
 
