@@ -438,7 +438,7 @@ class BloomUserTeamPasswordResetView(BloomUserTeamAccessMixin, FormView):
         self.request.session["success_heading"] = "Password reset"
         messages.success(
             self.request,
-            "You reset {}’s password. They will have to create a new one the next time they next log in.".format(
+            "You reset {}’s password. They will have to create a new one the next time they sign in.".format(
                 self.team_user.full_name or self.team_user.email
             ),
         )

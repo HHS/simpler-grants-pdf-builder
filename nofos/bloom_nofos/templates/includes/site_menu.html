@@ -4,7 +4,7 @@
   opens the USWDS mobile navigation panel. See documentation/UI_PATTERNS.md
   § Site menu. Menu state comes from SITE_MENU (bloom_nofos.context_processors).
 
-  Optional: login_next — where Login returns the user after signing in.
+  Optional: login_next — where Sign in returns the user after signing in.
 {% endcomment %}
 <div class="usa-overlay"></div>
 <header class="usa-header usa-header--basic site-header">
@@ -79,7 +79,7 @@
           {% if user.is_authenticated %}
             <a href="{% url 'users:user_view' %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Account</span> <span class="site-header__email">{{ user.email }}</span></a>
           {% else %}
-            <a href="{% url 'users:login' %}{% if login_next %}?next={{ login_next|urlencode }}{% endif %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Login</span></a>
+            <a href="{% url 'users:login' %}{% if login_next %}?next={{ login_next|urlencode }}{% endif %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Sign in</span></a>
           {% endif %}
         </li>
       </ul>

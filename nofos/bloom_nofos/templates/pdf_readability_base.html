@@ -20,7 +20,7 @@
 {% block header %}
   <a class="usa-skipnav" href="#main-content">Skip to main content</a>
   {% include "includes/gov_banner.html" %}
-  {# Same site menu as the Builder header; Login returns to the checker. #}
+  {# Same site menu as the Builder header; Sign in returns to the checker. #}
   {% url 'pdf_readability' as checker_url %}
   {% include "includes/site_menu.html" with login_next=checker_url %}
 {% endblock %}

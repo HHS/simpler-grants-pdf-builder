@@ -15,7 +15,7 @@ class BloomUser(AbstractUser):
     email = models.EmailField(_("email address"), unique=True)
     force_password_reset = models.BooleanField(
         default=True,
-        help_text="Require this user to reset their password the next time they log in",
+        help_text="Require this user to reset their password the next time they sign in",
     )
     group = models.CharField(
         max_length=16,

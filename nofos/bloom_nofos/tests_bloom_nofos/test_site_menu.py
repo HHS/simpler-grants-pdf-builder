@@ -86,16 +86,54 @@ class SiteMenuTests(TestCase):
         self.assertLess(html.index("usa-skipnav"), html.index('class="usa-banner"'))
         self.assertContains(response, '<main id="main-content">')
 
-    def test_signed_out_menu_has_home_and_login_only(self):
+    def test_signed_out_menu_has_home_and_sign_in_only(self):
         response = self.get("users:login")
         self.assertContains(response, menu_link(reverse("index"), "Home"), html=True)
         self.assertContains(
             response,
-            menu_link(reverse("users:login"), "Login", current=True, page=True),
+            menu_link(reverse("users:login"), "Sign in", current=True, page=True),
             html=True,
         )
         for label in ("Compare", "Readability Checker", "Admin", "Account"):
             self.assertNotContains(response, f"<span>{label}</span>")
+
+    def test_authentication_copy_uses_sign_in_and_sign_out(self):
+        home = self.get("index")
+        self.assertContains(home, "Sign in to access NOFOs")
+
+        sign_in = self.get("users:login")
+        self.assertContains(
+            sign_in, "<title>\n  Sign in — NOFO Builder\n</title>", html=True
+        )
+        self.assertContains(
+            sign_in, '<h1 class="font-heading-xl margin-y-0">Sign in</h1>', html=True
+        )
+        self.assertContains(
+            sign_in,
+            '<button class="usa-button margin-top-3" type="submit">Sign in</button>',
+            html=True,
+        )
+        sign_in_with_next = self.client.get(f'{reverse("users:login")}?next=/')
+        self.assertContains(sign_in_with_next, "Please sign in to see this page.")
+
+        self.login()
+        account = self.get("users:user_view")
+        self.assertContains(
+            account,
+            '<button class="usa-button--unstyled" type="submit">Sign out</button>',
+            html=True,
+        )
+
+        self.user.is_superuser = True
+        self.user.save()
+        User.objects.create_user(
+            email="team-member@example.com",
+            password=PASSWORD,
+            group="bloom",
+            force_password_reset=False,
+        )
+        team = self.get("users:user_team")
+        self.assertContains(team, "Last sign-in")
 
     def test_signed_in_menu_items_in_order(self):
         self.login()
@@ -287,3 +325,11 @@ class SiteMenuTests(TestCase):
         rule = rule[: rule.index("}")]
         self.assertIn("align-items: center;", rule)
         self.assertIn("justify-content: center;", rule)
+
+    def test_header_separator_and_menu_pointer_are_persistent(self):
+        css = (Path(settings.BASE_DIR) / "bloom_nofos/static/shared.css").read_text()
+        self.assertRegex(
+            css, r"\.usa-header\s*{[^}]*border-bottom:\s*1px solid #dfe1e2;"
+        )
+        self.assertRegex(css, r"\.usa-menu-btn\s*{[^}]*cursor:\s*pointer;")
+        self.assertNotIn("header + main", css)

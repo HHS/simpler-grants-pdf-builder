@@ -1,0 +1,22 @@
+[
+  {
+    "name": "before-home",
+    "headerBorderBottom": "0px none rgb(27, 27, 27)",
+    "menuCursor": "default"
+  },
+  {
+    "name": "after-home",
+    "headerBorderBottom": "1px solid rgb(223, 225, 226)",
+    "menuCursor": "pointer"
+  },
+  {
+    "name": "before-sign-in",
+    "headerBorderBottom": "0px none rgb(27, 27, 27)",
+    "menuCursor": "default"
+  },
+  {
+    "name": "after-sign-in",
+    "headerBorderBottom": "1px solid rgb(223, 225, 226)",
+    "menuCursor": "pointer"
+  }
+]
