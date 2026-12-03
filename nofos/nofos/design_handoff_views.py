@@ -13,6 +13,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from . import design_handoff as service
+from . import design_handoff_local as local
+from .design_handoff_seal import verify_envelope
 from .models import DesignHandoffReceipt, Nofo
 
 SALT = "nofos.design-handoff.v1"
@@ -52,17 +54,39 @@ def _page(request, *, error="", proposal=None, token="", status=200):
     return render(
         request,
         "nofos/design_handoff.html",
-        {"error": error, "proposal": proposal, "metadata": metadata, "token": token},
+        {
+            "error": error,
+            "proposal": proposal,
+            "metadata": metadata,
+            "token": token,
+            "trusted_receiver": local.receiver_mode(),
+            "upload_hint": (
+                "Choose a sealed local design JSON from the trusted source (up to 256 KB)."
+                if local.receiver_mode()
+                else "Choose a Builder design JSON file with no images, up to 256 KB."
+            ),
+        },
         status=status,
     )
 
 
-def _binding(package, user):
-    return {
+def _binding(artifact, user, claims=None, trust_identity=None):
+    binding = {
         "user": str(user.pk),
         "group": user.group,
-        "digest": service.digest(package),
+        "digest": service.digest(artifact),
     }
+    if claims is not None:
+        binding.update(seal_id=claims["transfer_id"], trust=trust_identity)
+    return binding
+
+
+def _unpack(artifact, trust_configuration):
+    if trust_configuration is None:
+        return None, artifact, None
+    recipient, key, fingerprint = trust_configuration
+    claims, package = verify_envelope(artifact, recipient=recipient, key=key)
+    return claims, package, f"{recipient}:{fingerprint}"
 
 
 @login_required
@@ -77,12 +101,16 @@ def handoff(request):
         request.session.pop(SESSION_KEY, None)
         try:
             uploads = request.FILES.getlist("handoff")
-            package = service.read_upload(uploads[0] if len(uploads) == 1 else None)
+            artifact = service.read_upload(uploads[0] if len(uploads) == 1 else None)
+            trust = local.trust("receiver") if local.receiver_mode() else None
+            claims, package, identity = _unpack(artifact, trust)
             service.validate(package, request.user)
         except ValidationError as exc:
             return _page(request, error=exc.messages[0], status=400)
-        request.session[SESSION_KEY] = package
-        token = signing.dumps(_binding(package, request.user), salt=SALT)
+        request.session[SESSION_KEY] = artifact
+        token = signing.dumps(
+            _binding(artifact, request.user, claims, identity), salt=SALT
+        )
         return _page(request, proposal=package["nofo"], token=token)
     if action != "confirm":
         return _page(
@@ -97,25 +125,42 @@ def handoff(request):
             error="This preview is no longer valid. Upload the file again.",
             status=400,
         )
+    proposal = None
     try:
         with transaction.atomic():
             user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
             _authorize(user)
             if binding["user"] != str(user.pk) or binding["group"] != user.group:
                 raise PermissionDenied
-            package = request.session.get(SESSION_KEY)
-            if package is not None and _binding(package, user) == binding:
-                nofo = service.confirm(package, user)
-            elif package is not None:
+            trust = local.trust("receiver") if local.receiver_mode() else None
+            if ("seal_id" in binding) != bool(trust) or (
+                trust and binding.get("trust") != f"{trust[0]}:{trust[2]}"
+            ):
                 raise ValidationError(
-                    "A different preview is open. Review the intended file again."
+                    "The handoff trust settings changed. Upload the file again."
+                )
+            artifact = request.session.get(SESSION_KEY)
+            if artifact is not None:
+                claims, package, identity = _unpack(artifact, trust)
+                if _binding(artifact, user, claims, identity) != binding:
+                    raise ValidationError(
+                        "A different preview is open. Review the intended file again."
+                    )
+                proposal = package["nofo"]
+                nofo = service.confirm(
+                    package,
+                    user,
+                    seal_id=binding.get("seal_id"),
+                    artifact_digest=binding["digest"],
                 )
             else:
                 # A successful confirmation clears the document from the session;
                 # an exact retry can still retrieve its existing, authorized draft.
                 receipt = (
                     DesignHandoffReceipt.objects.filter(
-                        destination_group=user.group, digest=binding["digest"]
+                        destination_group=user.group,
+                        digest=binding["digest"],
+                        seal_id=binding.get("seal_id"),
                     )
                     .select_related("nofo")
                     .first()
@@ -133,12 +178,10 @@ def handoff(request):
     except ValidationError as exc:
         return _page(request, error=exc.messages[0], status=400)
     except OperationalError:
-        package = request.session.get(SESSION_KEY)
-        has_preview = package is not None and _binding(package, request.user) == binding
         return _page(
             request,
             error="Builder could not confirm the import. Try again.",
-            proposal=package["nofo"] if has_preview else None,
+            proposal=proposal,
             token=token,
             status=503,
         )

@@ -620,6 +620,12 @@ DJANGO_EASY_AUDIT_UNREGISTERED_CLASSES_EXTRA = [
     "nofos.WordComparison",
     "nofos.NofoReadabilityScore",
     "nofos.NofoReadabilityCheckpoint",
+    # The local pilot owns its own evidence ledger. Generic snapshots would
+    # duplicate source bytes, review notes, sealed content and credentials.
+    "nofos.DesignPilotCandidate",
+    "nofos.DesignPilotReviewDecision",
+    "nofos.DesignPilotAcceptance",
+    "nofos.DesignPilotSeal",
     "nofos.MetricsActor",
     "nofos.MetricsNofo",
     "nofos.MetricsActivity",

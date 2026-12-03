@@ -5,17 +5,18 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.db import OperationalError
-from django.http import HttpResponse, HttpResponseNotFound
+from django.http import Http404, HttpResponse, HttpResponseNotFound
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from . import design_handoff_local as local
 from . import design_pilot_host as host
 from . import design_pilot_review as candidate_review
 from . import design_pilot_tools as tools
 from .design_candidate import DesignRequestError
-from .design_pilot_export import export_design
+from .design_pilot_export import export_design, seal_design
 from .pdf_metadata import PDF_METADATA_FIELDS
 
 
@@ -43,6 +44,19 @@ class LocalPilotBoundary:
             "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         )
         return response
+
+
+class LocalReceiverBoundary:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.META.get("REMOTE_ADDR") not in {
+            "127.0.0.1",
+            "::1",
+        } or request.headers.get("Authorization"):
+            return HttpResponseNotFound()
+        return self.get_response(request)
 
 
 def pilot_view(view):
@@ -134,6 +148,12 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
                 finding["draft_reason"] = draft.get("reason", "")
                 draft_restored = True
     access_status = "none"
+    seal = getattr(run, "seal", None)
+    try:
+        local.trust("issuer")
+        can_seal = bool(report["acceptance"]) or seal is not None
+    except (Http404, ValidationError):
+        can_seal = False
     if run.tool_token_digest:
         if not run.tool_expires_at or run.tool_expires_at <= timezone.now():
             access_status = "expired"
@@ -149,6 +169,8 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             "revision": report["revision"],
             "report": report,
             "review_error": message,
+            "seal": seal,
+            "can_seal": can_seal,
             "acknowledgment_reason": (draft or {}).get("reason", ""),
             "draft_restored": draft_restored,
             "review_sections": run.nofo.sections.order_by(
@@ -303,6 +325,38 @@ def design_file(request, candidate_id):
         content_type="application/json",
         headers={
             "Content-Disposition": 'attachment; filename="builder-design.json"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@pilot_view
+@require_POST
+def sealed_file(request, candidate_id):
+    if (
+        len(request.body) > 4096
+        or set(request.POST) - {"csrfmiddlewaretoken", "expected_revision", "confirm"}
+        or len(request.POST.getlist("expected_revision")) != 1
+        or request.POST.getlist("confirm") != ["seal"]
+    ):
+        return error(request, "Explicitly seal the current design before downloading.")
+    try:
+        payload = seal_design(
+            request.user, candidate_id, request.POST["expected_revision"]
+        )
+    except (DesignRequestError, ValidationError) as exc:
+        message = exc.messages[0] if isinstance(exc, ValidationError) else str(exc)
+        return error(request, message, 409)
+    except OperationalError:
+        return error(
+            request, "Builder could not seal this design. Return to review.", 409
+        )
+    return HttpResponse(
+        payload,
+        content_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="accepted-builder-design.json"',
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },

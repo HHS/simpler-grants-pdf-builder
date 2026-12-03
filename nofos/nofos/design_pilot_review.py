@@ -320,6 +320,7 @@ def _record_finding(user, candidate_id, command, kind):
         raise DesignRequestError("Record what you checked in 1 to 500 characters.")
     with transaction.atomic():
         run = host.owned_candidate(user, candidate_id)
+        host.require_unsealed(run)
         current = report(run)
         if (
             command["expected_revision"] != current["revision"]
@@ -377,6 +378,7 @@ def accept(user, candidate_id, command):
         )
     with transaction.atomic():
         run = host.owned_candidate(user, candidate_id)
+        host.require_unsealed(run)
         current = report(run)
         if (
             command["expected_revision"] != current["revision"]

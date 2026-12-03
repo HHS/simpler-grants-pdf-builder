@@ -71,6 +71,11 @@ def owned_candidate(user, candidate_id):
         raise Http404 from None
 
 
+def require_unsealed(run):
+    if hasattr(run, "seal"):
+        raise DesignRequestError("This candidate is sealed and cannot be edited.")
+
+
 def candidate_capabilities(user, run):
     """Rebuild choices from current membership and Builder's existing form policy."""
     run = owned_candidate(user, run.pk)
@@ -391,6 +396,7 @@ def update_candidate(user, candidate_id, request):
         )
     with transaction.atomic():
         run = owned_candidate(user, candidate_id)
+        require_unsealed(run)
         review_revision, _ = review_artifact(run)
         if request.get("expected_revision") != review_revision:
             raise DesignRequestError(

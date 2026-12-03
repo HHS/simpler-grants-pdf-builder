@@ -19,10 +19,10 @@ emitted by Builder's Word converter. It does not support raw HTML, images,
 template variables, or arbitrary table attributes. Version 1 files are still
 accepted without these version 2 fields and markers.
 
-## Proposed contract: carry an accepted snapshot between two local instances
+## Synthetic pilot contract: carry an accepted snapshot between two local instances
 
-This is the implementation design for the integrated synthetic walkthrough, not
-a deployed feature or permission to connect to a real Builder environment.
+This is the contract for the integrated synthetic walkthrough, not a deployed
+feature or permission to connect to a real Builder environment.
 Keep the existing format-validation download separate; a file that merely says
 it was accepted never qualifies for the trusted path.
 
@@ -63,6 +63,30 @@ The signed artifact is evidence that this configured source sealed one accepted
 snapshot. It is not clearance, a production approval, or general-purpose operator
 identity federation. Product review should verify that the source freeze is clear
 before the irreversible local seal action.
+
+### Configure the two scratch profiles
+
+Create two separate, owner-only (mode 0700) scratch directories and run the
+existing isolated setup and migration steps for each. Set
+`DESIGN_PILOT_ROOT` to the appropriate directory on every command. Use
+`bloom_nofos.design_pilot_settings` for the source and
+`bloom_nofos.design_pilot_receiver_settings` for the receiver. Start them on
+distinct loopback ports.
+
+An operator provisions an Ed25519 key pair and a random 32-character lowercase
+hex receiver ID for this trial. The ID goes in the `handoff-recipient` text file
+in both directories. Put the raw 32-byte private key in the mode-0600
+`handoff-private-key` file in the source directory, and put only the raw
+32-byte public key in `handoff-trusted-public-key` in the receiver directory.
+Never share these scratch directories, use the same directory for both sides,
+or reuse any production keys. The receiving instance refuses to trust a
+directory containing a private key.
+
+On the receiver only, locally enable the handoff switch and grant the receiver
+operator permission as described below. That profile requires a sealed file
+even if the ordinary image-free importer is enabled. Applications running
+without the explicit receiver profile retain the existing behavior; they
+cannot substitute a plain handoff for a sealed local transfer.
 
 ## Enable, review, and roll back
 

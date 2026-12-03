@@ -17,6 +17,7 @@ urlpatterns = [
     path("<uuid:candidate_id>/accept", views.accept, name="accept"),
     path("<uuid:candidate_id>/html", views.document, name="document"),
     path("<uuid:candidate_id>/design-file", views.design_file, name="design_file"),
+    path("<uuid:candidate_id>/sealed-file", views.sealed_file, name="sealed_file"),
     path("<uuid:candidate_id>/access", views.issue_access, name="issue_access"),
     path(
         "<uuid:candidate_id>/access/revoke", views.revoke_access, name="revoke_access"

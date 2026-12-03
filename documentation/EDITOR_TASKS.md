@@ -1206,6 +1206,14 @@ does not approve or transfer the design. Use [Import a reviewed design
 file](#task-design-handoff--import-a-reviewed-design-file) in a separate local
 Builder instance to create a draft.
 
+For an accepted-only local trial, use **Seal and download accepted design**
+instead. It freezes the accepted source version and ends candidate-only agent
+access. Carry that file to the configured receiving Builder and confirm its
+contents and destination group there. The receiving Builder will not accept an
+ordinary check-and-download file in this mode. On the source, **Download sealed
+design again** returns the same file; on the receiver, confirming it again opens
+the same draft. Nothing is published.
+
 If the error says the candidate's content changed outside the pilot, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
 Returning to the candidate or uploading the same file will not repair it. The

@@ -1,13 +1,18 @@
 """Build a validated handoff from the current owned synthetic candidate."""
 
 import json
+import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from . import design_handoff as handoff
+from . import design_handoff_local as local
 from . import design_pilot_host as host
+from . import design_pilot_review as candidate_review
 from .design_candidate import DesignRequestError
+from .design_handoff_seal import make_envelope, verify_envelope
+from .models import DesignPilotSeal
 
 
 @transaction.atomic
@@ -63,3 +68,49 @@ def export_design(user, candidate_id, expected_revision):
             "The design file is too large to hand off (256 KB maximum)."
         )
     return payload
+
+
+@transaction.atomic
+def seal_design(user, candidate_id, expected_revision):
+    run = host.owned_candidate(user, candidate_id)
+    recipient, key, _ = local.trust("issuer")
+    previous = getattr(run, "seal", None)
+    if previous is not None:
+        if previous.acceptance.revision != expected_revision:
+            raise DesignRequestError("Return to review to download the sealed version.")
+        # A changed pilot trust configuration must not silently issue a new seal.
+        artifact = bytes(previous.artifact)
+        verify_envelope(json.loads(artifact), recipient=recipient, key=key.public_key())
+        return artifact
+
+    current = candidate_review.report(run)
+    if current["revision"] != expected_revision or current["acceptance"] is None:
+        raise DesignRequestError(
+            "Accept the current design and resolve its findings before sealing it."
+        )
+    package = json.loads(export_design(user, candidate_id, expected_revision))
+    transfer_id = uuid.uuid4()
+    artifact = json.dumps(
+        make_envelope(
+            package,
+            recipient=recipient,
+            transfer_id=transfer_id.hex,
+            candidate_id=run.pk.hex,
+            evidence=current["evidence_revision"],
+            key=key,
+        ),
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    if len(artifact) > handoff.MAX_BYTES:
+        raise ValidationError("The sealed design exceeds the 256 KB upload limit.")
+    DesignPilotSeal.objects.create(
+        id=transfer_id,
+        candidate=run,
+        acceptance=current["acceptance"],
+        artifact=artifact,
+    )
+    type(run).objects.filter(pk=run.pk).update(
+        tool_token_digest=None, tool_expires_at=None
+    )
+    return artifact
