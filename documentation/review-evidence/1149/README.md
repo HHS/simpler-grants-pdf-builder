@@ -1,5 +1,30 @@
 # JSON design handoff browser verification
 
+## FY27 export and import follow-up
+
+December 3, 2026. The full synthetic fixture at
+`nofos/nofos/fixtures/design_pilot/full_fy27.docx` was generated with
+`scripts/generate_design_pilot_full_fixture.py`. It contains an editable
+introduction, six steps, contacts, appendix, two tables, and a Word bookmark.
+
+- Same current synthetic candidate in Chrome: [before](fy27-export-before.jpg)
+  and [after](fy27-export-after.jpg) the owner-only download action. On the
+  [390 px review page](fy27-export-narrow.jpg), focusing the button and
+  pressing Enter downloaded the same JSON bytes as the authenticated server
+  request at that revision.
+- The combined development checkout included the standard page-break fix
+  from [#1460](https://github.com/HHS/simpler-grants-pdf-builder/pull/1460).
+  Scoped local design saved a theme and two full-width table settings.
+  The older preview and export were rejected. The current export preserved
+  all nine sections, the introduction's role and anchor, both tables, 22
+  contents links, the authored appendix link, Assistance Listing `93.123`, and
+  all three default page breaks in a second local SQLite Builder. The
+  receiving preview saved nothing and a retry opened the same editable draft.
+- This is a synthetic engineering run. It is not evidence of human
+  acceptance, real-data approval, deployed behavior, or PDF rendering.
+
+## Original receiving slice
+
 December 3, 2026 • [Issue #1149](https://github.com/HHS/simpler-grants-pdf-builder/issues/1149) • [PR #1459](https://github.com/HHS/simpler-grants-pdf-builder/pull/1459)
 
 ## Confirmation design follow-up
