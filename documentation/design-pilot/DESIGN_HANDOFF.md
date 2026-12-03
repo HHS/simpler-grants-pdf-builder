@@ -74,3 +74,6 @@ with supported links, no raw HTML or template variables, text-only covers, and
 one narrowly scoped table top-border CSS rule. Unsupported content or layout is
 rejected rather than guessed. Enabling the importer does not broaden the local
 agent's permissions or require giving it any Builder credential.
+
+See the [synthetic browser verification](../review-evidence/1149/README.md)
+for the upload, preview, confirmation, and retry checks.
