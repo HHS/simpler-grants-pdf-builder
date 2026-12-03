@@ -8,7 +8,7 @@ document, operator, and destination group were synthetic. This did not test a
 deployed environment, assistive technology, or PDF rendering.
 
 1. Sign in as a test operator with the handoff permission and a destination
-   group. The NOFO list [does not offer the upload](disabled-entry.jpg) with the
+   group. The NOFO import page [does not offer the upload](disabled-entry.jpg) with the
    feature off; [it appears](enabled-entry.jpg) when enabled, without a restart.
 2. Upload invalid JSON. The form [reports the error inline](invalid-file.jpg)
    and marks the input invalid.
