@@ -257,10 +257,11 @@ class PdfReadabilityPageTests(TestCase):
             "Keep the agency name, opportunity number, Assistance Listing number, and Grants.gov reference in the first five pages when possible",
         )
         self.assertNotContains(response, "make a clearance decision")
-        # Same account item as the Builder header, returning to the checker.
+        # Same site menu as the Builder header; Login returns to the checker.
         self.assertContains(
             response,
-            '<a href="/users/login/?next=/readability-checker/" class="usa-nav-link">Login</a>',
+            '<a href="/users/login/?next=/readability-checker/" class="usa-nav-link">'
+            "<span>Login</span></a>",
             html=True,
         )
         self.assertNotContains(response, "All NOFOs")

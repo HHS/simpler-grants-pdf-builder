@@ -1,6 +1,8 @@
 # Readability Checker
 
-The Readability Checker has one unlinked URL, `/readability-checker/`.
+The Readability Checker has one URL, `/readability-checker/`. It is not linked
+for signed-out visitors; the [site menu](../UI_PATTERNS.md#site-menu) links it
+only for signed-in users who can use it (#1453).
 Users can upload one PDF or Word (.docx) document, receive an immediate readability report, and use the
 browser's **Print / save as PDF** dialog to keep a copy. The checker does not
 create a NOFO or save report history. Anyone with the URL can reach the page.
@@ -243,7 +245,8 @@ Release gates before enabling the anonymous route (merge is not approval to enab
   labeled variants, ordinary line wrapping, unrelated text, and image-only PDFs.
 - Return `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` on all route
   responses, including errors and the disabled state; add equivalent page metadata.
-  Keep the route out of navigation and sitemaps. `robots.txt` and an unlinked URL
+  Keep the route out of signed-out navigation and out of sitemaps. The site menu
+  links it only for signed-in users (#1453). `robots.txt` and an unlinked URL
   are not access controls.
 - Verify ingress request/body limits, per-client rate limiting, burst protection,
   monitoring, and a tested infrastructure-level route block. The application
@@ -343,9 +346,9 @@ pressure before re-enabling. If the application cannot respond, use the existing
 infrastructure incident procedure to block the route. Disabling new requests does
 not cancel an already-running bounded analysis.
 
-No navigation link, report archive, external PDF-generation service, or
-batch-processing system is part of the Readability Checker. The header has the
-same **Login** link or signed-in email as the Builder header; see
+No signed-out navigation link, report archive, external PDF-generation service,
+or batch-processing system is part of the Readability Checker. The header uses the
+same site menu as the Builder header; see
 [signed-in access](AUTHENTICATED_PDF_READABILITY_PILOT.md#header).
 
 ## Temporary processing limits

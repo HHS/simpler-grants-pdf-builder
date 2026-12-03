@@ -1,0 +1,88 @@
+{% load static %}
+{% comment %}
+  Site header with a USWDS menu (#1453): a Menu button at every screen width
+  opens the USWDS mobile navigation panel. See documentation/UI_PATTERNS.md
+  § Site menu. Menu state comes from SITE_MENU (bloom_nofos.context_processors).
+
+  Optional: login_next — where Login returns the user after signing in.
+{% endcomment %}
+<div class="usa-overlay"></div>
+<header class="usa-header usa-header--basic site-header">
+  <div class="usa-nav-container">
+    <div class="usa-navbar">
+      <div class="usa-logo">
+        <em class="usa-logo__text">
+          {% if '/compare/' in request.path %}
+            <a href="{% url 'compare:compare_index' %}">NOFO Compare</a>
+          {% elif '/composer/writer' in request.path %}
+            <a href="{% url 'composer:writer_index' %}">NOFO Composer</a>
+          {% elif '/composer/' in request.path %}
+            <a href="{% url 'composer:composer_index' %}">NOFO Composer</a>
+          {% else %}
+            <a href="{% url 'index' %}">NOFO Builder</a>
+          {% endif %}
+        </em>
+      </div>
+      <button type="button" class="usa-menu-btn no-print">Menu</button>
+    </div>
+    {# no-print keeps the menu, including the signed-in email, off printed pages. #}
+    <nav aria-label="Primary navigation" class="usa-nav no-print">
+      <button type="button" class="usa-nav__close">
+        <img src="{% static 'img/usa-icons/close.svg' %}" role="img" alt="Close">
+      </button>
+      <ul class="usa-nav__primary usa-accordion">
+        <li class="usa-nav__primary-item">
+          <a href="{% url 'index' %}" class="usa-nav-link{% if SITE_MENU.section == 'home' %} usa-current{% endif %}"{% if SITE_MENU.current == 'home' %} aria-current="page"{% endif %}><span>Home</span></a>
+        </li>
+        {% if user.is_authenticated %}
+          <li class="usa-nav__primary-item">
+            <a href="{% url 'compare:compare_index' %}" class="usa-nav-link{% if SITE_MENU.section == 'compare' %} usa-current{% endif %}"{% if SITE_MENU.current == 'compare' %} aria-current="page"{% endif %}><span>Compare</span></a>
+          </li>
+          {# Signed-in users only: the anonymous checker stays out of navigation (PDF_READABILITY_PILOT.md release gates). #}
+          {% if SITE_MENU.checker_available %}
+            <li class="usa-nav__primary-item">
+              <a href="{% url 'pdf_readability' %}" class="usa-nav-link{% if SITE_MENU.section == 'checker' %} usa-current{% endif %}"{% if SITE_MENU.current == 'checker' %} aria-current="page"{% endif %}><span>Readability Checker</span></a>
+            </li>
+          {% endif %}
+        {% endif %}
+        {% if user.is_superuser %}
+          <li class="usa-nav__primary-item">
+            <button type="button" class="usa-accordion__button usa-nav__link" aria-expanded="false" aria-controls="site-menu-admin"><span>Admin</span></button>
+            <ul id="site-menu-admin" class="usa-nav__submenu" hidden>
+              {% if nofo and subsection %}
+                <li class="usa-nav__submenu-item">
+                  <a href="{% url 'admin:nofos_subsection_change' subsection.id %}">Subsection admin</a>
+                </li>
+              {% endif %}
+              {% if nofo and section %}
+                <li class="usa-nav__submenu-item">
+                  <a href="{% url 'admin:nofos_section_change' section.id %}">Section admin</a>
+                </li>
+              {% endif %}
+              {% if nofo %}
+                <li class="usa-nav__submenu-item">
+                  <a href="{{ nofo.get_admin_url }}">NOFO admin</a>
+                </li>
+              {% endif %}
+              {% if document.get_admin_url %}
+                <li class="usa-nav__submenu-item">
+                  <a href="{{ document.get_admin_url }}">Document admin</a>
+                </li>
+              {% endif %}
+              <li class="usa-nav__submenu-item">
+                <a href="{% url 'admin:index' %}">Django admin</a>
+              </li>
+            </ul>
+          </li>
+        {% endif %}
+        <li class="usa-nav__primary-item">
+          {% if user.is_authenticated %}
+            <a href="{% url 'users:user_view' %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Account</span><span class="site-header__email">{{ user.email }}</span></a>
+          {% else %}
+            <a href="{% url 'users:login' %}{% if login_next %}?next={{ login_next|urlencode }}{% endif %}" class="usa-nav-link{% if SITE_MENU.section == 'account' %} usa-current{% endif %}"{% if SITE_MENU.current == 'account' %} aria-current="page"{% endif %}><span>Login</span></a>
+          {% endif %}
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>

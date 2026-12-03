@@ -497,22 +497,120 @@ keeps 1.5rem at every width. The notice's wording is
 limited by the [upload privacy notice](readability/PDF_READABILITY_PILOT.md#upload-privacy-notice)
 rules. See [the before-and-after review](review-evidence/1329/README.md).
 
-## Readability Checker header account item
+<a id="site-menu"></a>
 
-The [checker header](../nofos/bloom_nofos/templates/pdf_readability_base.html)
-reuses the account item from the Builder header
-([`base.html`](../nofos/bloom_nofos/templates/base.html)): a `usa-nav` with one
-`usa-nav__primary-item`. Signed out, it shows **Login**, linking to
-`users:login` with `?next=/readability-checker/` so password sign-in returns to
-the checker. Signed in, it shows the user's email with visually hidden "Your
-account" text, linking to `users:user_view`. The unavailable page uses the same
-header, so a signed-out visitor can sign in from there.
+## Site menu
 
-Don't add **All NOFOs**, NOFO Compare or admin links; the checker isn't a Builder
-workspace. Keep `no-print` on the nav so the email isn't printed on saved
-reports. The page already sends `Cache-Control: no-store`, so one user's email
-can't be served to another from a cache. See
-[signed-in access](readability/AUTHENTICATED_PDF_READABILITY_PILOT.md#header).
+The Builder header ([`base.html`](../nofos/bloom_nofos/templates/base.html)) and
+the [Readability Checker header](../nofos/bloom_nofos/templates/pdf_readability_base.html)
+render the same include,
+[`includes/site_menu.html`](../nofos/bloom_nofos/templates/includes/site_menu.html)
+(#1453). It is the [USWDS header](https://designsystem.digital.gov/components/header/)
+(basic) with a **Menu** button at every screen width: the header shows only the
+site name and **Menu**, and every link lives in the USWDS menu panel. A few
+document pages keep their own toolbar headers; see
+[Pages with their own header](#site-menu-own-header).
+
+| Item | Shown to | Current (`usa-current`) on |
+| --- | --- | --- |
+| **Home** (`index`) | Everyone | All NOFOs and other `nofos:` pages |
+| **Compare** | Signed-in users | `compare:` pages |
+| **Readability Checker** | Signed-in users, while `checker_access()` allows them | The checker |
+| **Admin** | Superusers | — |
+| **Account** (with email) / **Login** | Signed in / signed out | `users:` pages |
+
+- **Readability Checker** is never shown to signed-out visitors, even with the
+  public switch on: the anonymous route stays out of navigation (see the
+  [release gates](readability/PDF_READABILITY_PILOT.md)). It is also hidden
+  whenever the link would open the unavailable page.
+- **Admin** is a USWDS accordion button inside the panel. It holds the admin
+  links for the object being viewed (Subsection, Section, NOFO or Document, as the
+  old header showed them) plus **Django admin**.
+- The current item gets `usa-current`: blue, bold and a left bar, so colour isn't
+  the only cue. `aria-current="page"` goes only on the link to the page being
+  viewed: a NOFO edit page highlights **Home** without `aria-current`. **Account**
+  links to the account page, so a signed-in visit to the login page highlights it
+  without `aria-current`. Menu state comes from `SITE_MENU` in
+  [`context_processors.py`](../nofos/bloom_nofos/context_processors.py).
+- Keep the USWDS focus ring (4px `#2491ff`); don't override `outline` in the
+  header. A "Skip to main content" link (`usa-skipnav`) comes before the gov
+  banner, targeting `<main id="main-content">`. It lives in the header blocks, not
+  `base_barebones.html`, so it never reaches NOFO documents.
+- Never print the menu or its backdrop: it holds the signed-in email, and the
+  open-menu backdrop would cover the page. Keep `no-print` on the menu; the
+  `@media print` rule in the **Site menu** CSS hides `.site-header .no-print` and
+  `.usa-overlay`, because Builder pages don't load the stylesheet
+  (`pdf_readability.css`) that otherwise defines `no-print`. The checker
+  sends `Cache-Control: no-store`, so one user's email can't be served to another
+  from a cache. Signed out, the checker's **Login** link adds
+  `?next=/readability-checker/`.
+
+USWDS has no menu-only desktop layout. The **Site menu** rules in
+[`styles.css`](../nofos/bloom_nofos/static/styles.css) switch off its ≥64em
+header layout and the 42.5em override in `shared.css` for `.site-header` only.
+They also reset the **Close** button's USWDS `-1rem` right margin, which would
+otherwise clip the right side of its focus outline at the screen edge.
+Draw icons in the panel as a CSS mask filled with `currentColor`, with a
+`forced-colors` fallback, not as a background image: the **Admin** +/− icon as a
+background image disappeared in dark high-contrast mode. The current item's left
+bar has the same fallback.
+The USWDS JavaScript is unchanged: it reads whether the panel is open from CSS
+(the close button's visibility), not the window width. It moves focus to
+**Close**, keeps focus in the panel, makes the page behind inert, and returns
+focus to **Menu** on Escape or **Close**.
+
+### With the Contents side navigation
+
+On NOFO edit pages, the floating Contents side navigation is a separate,
+non-modal panel of in-page links. Only one panel may be open: while the site menu
+is open, `body.usa-js-mobile-nav--active #side-nav-container` hides the Contents
+toggle, whose `z-top` would otherwise sit above the menu overlay.
+
+<a id="site-menu-own-header"></a>
+
+### Pages with their own header
+
+These templates extend `base_barebones.html` and replace the header block, so
+they don't get the site menu, the skip link or the `.site-header` styles:
+
+| Page | Template | Header |
+| --- | --- | --- |
+| NOFO **View HTML** (`nofos:nofo_view`) | [`nofo_view.html`](../nofos/nofos/templates/nofos/nofo_view.html) | **NOFO Builder**, **NOFO admin link** (superusers), **Edit this NOFO**, **Print** |
+| NOFO Word export (`nofos:nofo_export`) | [`nofo_export.html`](../nofos/nofos/templates/nofos/nofo_export.html) | **NOFO Builder**, **Edit this NOFO**, **Download**, **Download for Clearance** (when its switch is on) |
+| Composer Word export (`composer:composer_export`) | [`composer_export.html`](../nofos/composer/templates/composer/composer_export.html) | **NOFO Composer**, **Content Guide Preview**, **Download** |
+| NOFO PDF and design pilot document | [`nofo_pdf.html`](../nofos/nofos/templates/nofos/nofo_pdf.html), [`design_pilot_document.html`](../nofos/nofos/templates/nofos/design_pilot_document.html) | None (the header block is empty) |
+
+The view and export pages are document toolbars: the page is the document, and
+its actions (**Print**, **Download**) must stay visible, not sit behind **Menu**.
+#1453 left them unchanged on purpose. `base_barebones.html` also renders NOFO
+PDFs, so site navigation and the skip link must not be added there.
+
+- **New pages:** extend `base.html` to get the site menu. Replace the header
+  block only for a document toolbar like these, and say why in the PR.
+- **Known gap:** these toolbars still use the USWDS basic header layout that the
+  Builder header used before #1453, without a **Menu** button. Their links may
+  hide below 680px wide, including 200% zoom on a 1280px screen, as the old
+  Builder header's did. This hasn't been verified on these pages. Fix it in the
+  toolbar itself rather than by moving the actions into the site menu.
+
+### Verify
+
+1. Open and close **Menu** with the keyboard at 100%, 200% and 400% zoom: focus
+   moves to **Close**, stays in the panel, and Escape returns it to **Menu**.
+2. Check the current item and `aria-current` on All NOFOs, a NOFO edit page,
+   Compare, the checker and the account page.
+3. As a superuser, expand **Admin** on a subsection page and check its links.
+4. On a NOFO edit page, open **Menu** and confirm the Contents toggle is hidden.
+5. Press Tab once on any page: **Skip to main content** appears.
+6. Signed out, open **Menu** on the login page and on the checker with the public
+   switch on: only **Home** and **Login** appear.
+7. Print preview with the menu open: no **Menu** button, panel, email or dark
+   backdrop.
+8. In a forced-colors (high contrast) mode, dark and light: the current item's
+   bar and the **Admin** +/− icon stay visible, collapsed, expanded and on hover.
+
+[Review evidence for #1453](review-evidence/1453/README.md) has before-and-after
+screenshots, including signed in and signed out.
 
 ## Leftover template instruction warning after Word import
 

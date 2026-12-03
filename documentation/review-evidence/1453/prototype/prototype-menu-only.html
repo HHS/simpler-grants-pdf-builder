@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en" class="html--nofo_edit">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <title>Site menu prototype</title>
+  <link href="/static/uswds/uswds.css" rel="stylesheet">
+  <link href="/static/shared.css" rel="stylesheet">
+  <link href="/static/styles.css" rel="stylesheet">
+  <script src="/static/uswds/uswds-init.js"></script>
+  <style>
+    /* ---- Proposed site menu: Menu button + panel at EVERY width -----------
+       USWDS is mobile-first, so its base styles already describe the panel.
+       These rules switch off USWDS's desktop (>=64em) header layout and the
+       app's 42.5em "Keep the menu around for longer" override in shared.css.
+       USWDS's JS needs no change: it decides from CSS whether the close button
+       is visible, not from the window width. */
+    .site-header .usa-nav-container { display: flex; align-items: center; justify-content: space-between; }
+    .site-header.usa-header--basic .usa-navbar { width: 100%; display: flex; align-items: center; border-bottom: none; height: auto; }
+    .site-header .usa-logo { flex: 1 1 0%; margin-top: 1rem; margin-bottom: 1rem; }
+    .site-header .usa-menu-btn { display: block; }
+    .site-header .usa-nav__close { display: flex; }
+
+    .site-header.usa-header--basic .usa-nav {
+      position: fixed; top: 0; right: 0; bottom: 0; float: none; z-index: 500;
+      display: none; flex-direction: column; align-items: stretch; justify-content: flex-start;
+      width: 15rem; padding: 1rem; background: #fff; overflow-y: auto; border-right: 0;
+    }
+    .site-header.usa-header--basic .usa-nav.is-visible { display: flex; animation: slidein-left .3s ease-in-out; }
+    @media (prefers-reduced-motion) { .site-header.usa-header--basic .usa-nav.is-visible { animation: none; } }
+
+    .site-header .usa-nav .usa-nav__primary { display: block; width: 100%; margin-top: 1.5rem; }
+    .site-header .usa-nav .usa-nav__primary-item { border-top: 1px solid #dfe1e2; position: static; font-size: 1.06rem; line-height: 1.2; }
+    .site-header .usa-nav .usa-nav__primary > .usa-nav__primary-item > a {
+      display: block; height: auto; padding: .75rem 1rem; line-height: 1.2; color: #565c65; font-weight: 400;
+    }
+    .site-header .usa-nav .usa-nav__primary > .usa-nav__primary-item > a:hover { background: #f0f0f0; color: #005ea2; }
+
+    /* Active state (USWDS .usa-current): blue, bold and a left bar - not colour alone.
+       Replaces the aria-current underline from styles.css. */
+    .site-header .usa-nav .usa-nav__primary > .usa-nav__primary-item > a.usa-current { color: #005ea2; font-weight: 700; position: relative; text-decoration: none; }
+    .site-header .usa-nav .usa-nav__primary-item > .usa-current::after {
+      content: ""; display: block; position: absolute; background-color: #005ea2; border-radius: 99rem;
+      top: .25rem; bottom: .25rem; left: 0; right: auto; width: .25rem; height: auto;
+    }
+    .site-header .usa-nav .usa-nav__link:hover::after { display: none; }
+    @media (forced-colors: active) { .site-header .usa-nav .usa-nav__primary-item > .usa-current::after { background-color: ButtonText; } }
+
+    /* Admin: an accordion inside the panel, not a dark dropdown. */
+    .site-header .usa-nav .usa-nav__primary button.usa-accordion__button {
+      height: auto; padding: .75rem 3rem .75rem 1rem; font-size: inherit; font-weight: 400; line-height: 1.2; color: #565c65;
+      background-color: transparent; background-image: url("/static/img/usa-icons/add.svg");
+      background-repeat: no-repeat; background-position: right 1rem center; background-size: 1.25rem;
+    }
+    .site-header .usa-nav .usa-nav__primary button.usa-accordion__button[aria-expanded=true] {
+      background-color: #f0f0f0; color: #005ea2; background-image: url("/static/img/usa-icons/remove.svg");
+    }
+    .site-header .usa-nav .usa-nav__primary button.usa-accordion__button span { padding-right: 0; }
+    .site-header .usa-nav .usa-nav__primary button.usa-accordion__button span::after { display: none; }
+    .site-header .usa-nav .usa-nav__submenu { position: static; width: auto; background: none; padding: 0; margin: 0; z-index: auto; }
+    .site-header .usa-nav .usa-nav__submenu-item { border-top: 1px solid #dfe1e2; font-size: .93rem; }
+    .site-header .usa-nav .usa-nav__submenu .usa-nav__submenu-item a { display: block; padding: .5rem 1rem .5rem 2rem; color: #565c65; line-height: 1.3; }
+    .site-header .usa-nav .usa-nav__submenu .usa-nav__submenu-item a:hover { color: #005ea2; background: #f0f0f0; text-decoration: none; }
+    .site-header .usa-nav .usa-nav__submenu .usa-nav__submenu-item a:focus { outline-offset: 0; }
+
+    /* Signed-in email under "Account". */
+    .site-header .account-email { display: block; font-size: .8rem; margin-top: .35rem; color: #565c65; }
+
+    /* Only one panel at a time: hide the Contents toggle while the site menu is open. */
+    body.usa-js-mobile-nav--active #side-nav-container { display: none; }
+
+    /* Mock page body */
+    .mock-note { color:#565c65; font-size:.95rem; }
+  </style>
+</head>
+<body class="nofo_edit">
+<a class="usa-skipnav" href="#main-content">Skip to main content</a>
+<div id="mount"></div>
+<div class="usa-overlay"></div>
+<template id="sn"><!-- Side Navigation Component -->
+
+
+
+
+<div id="side-nav-container" class="side-nav-container position-fixed left-1 z-top height-auto width-auto">
+    <!-- Toggle Button -->
+    <button id="side-nav-toggle" class="side-nav-toggle position-fixed left-1 z-top width-5 maxw-5 padding-1 radius-md display-flex flex-align-center flex-justify-center text-primary border-primary bg-white hover:bg-gray-10 " aria-expanded="false"
+        aria-controls="side-nav-content" aria-label="Toggle table of contents navigation" type="button">
+
+        <div id="side-nav-pipes" class="side-nav-pipes display-flex flex-column flex-align-center gap-1" style="height: 6.25rem;">
+
+                <span class="side-nav-pipe" data-section-id="basic-information" title="Basic information">—</span>
+
+                <span class="side-nav-pipe" data-section-id="program-description" title="Program description">—</span>
+
+                <span class="side-nav-pipe" data-section-id="eligibility" title="Eligibility">—</span>
+
+                <span class="side-nav-pipe" data-section-id="application-contents" title="Application contents">—</span>
+
+                <span class="side-nav-pipe" data-section-id="review" title="Application review">—</span>
+
+        </div>
+    </button>
+
+    <!-- Side Navigation Content -->
+    <div id="side-nav-content" class="side-nav-content position-fixed top-50 z-top height-auto width-card maxh-viewport bg-white border-white border-1px shadow-2 overflow-y-auto overflow-x-hidden radius-lg" aria-hidden="true" tabindex="-1">
+        <div class="display-flex flex-align-center flex-justify border-bottom-1px border-base-lighter bg-base-lightest">
+            <span class="padding-left-2 text-bold text-ink">Contents</span>
+            <button id="side-nav-close" class="usa-button usa-modal__close margin-top-05"
+                aria-label="Close page contents navigation" type="button">
+                <svg class="usa-icon" aria-hidden="true" focusable="false" role="img">
+                    <use href="/static/img/usa-icons/close.svg"></use>
+                  </svg>
+            </button>
+        </div>
+
+        <!-- Navigation List -->
+        <nav aria-label="Table of contents navigation">
+            <ul id="side-nav-list" class="usa-sidenav">
+
+                    <li class="usa-sidenav__item">
+                        <a href="#basic-information" data-section-id="basic-information" tabindex="-1">
+                            Basic information
+                        </a>
+                    </li>
+
+                    <li class="usa-sidenav__item">
+                        <a href="#program-description" data-section-id="program-description" tabindex="-1">
+                            Program description
+                        </a>
+                    </li>
+
+                    <li class="usa-sidenav__item">
+                        <a href="#eligibility" data-section-id="eligibility" tabindex="-1">
+                            Eligibility
+                        </a>
+                    </li>
+
+                    <li class="usa-sidenav__item">
+                        <a href="#application-contents" data-section-id="application-contents" tabindex="-1">
+                            Application contents
+                        </a>
+                    </li>
+
+                    <li class="usa-sidenav__item">
+                        <a href="#review" data-section-id="review" tabindex="-1">
+                            Application review
+                        </a>
+                    </li>
+
+            </ul>
+        </nav>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const sideNavContainer = document.getElementById('side-nav-container');
+        const sideNavContent = document.getElementById('side-nav-content');
+        const sideNavToggle = document.getElementById('side-nav-toggle');
+        const sideNavClose = document.getElementById('side-nav-close');
+        const sideNavList = document.getElementById('side-nav-list');
+
+        // Store original positions of headings
+        const originalPositions = {};
+
+        // Function to initialize navigation positions and click handlers
+        function initializeNavigation() {
+            const headings = document.querySelectorAll('h2[id]');
+
+            // Store current scroll position
+            const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+
+            // STICKY Workaround: This is a workaround to get accurate positions when there are sticky elements. Scroll to top to get accurate positions
+            window.scrollTo(0, 0);
+
+            headings.forEach(function (heading) {
+                const id = heading.getAttribute('id');
+                if (!id) return;
+
+                const headingRect = heading.getBoundingClientRect();
+                const elementOffset = 95; // Additional offset to ensure content below heading is visible
+                originalPositions[id] = headingRect.top + window.pageYOffset - elementOffset;
+            });
+
+            // STICKY Workaround: Scroll back to original position of page load
+            window.scrollTo(0, currentScrollPosition);
+
+            // Add click handlers for smooth scrolling and active state
+            const navLinks = sideNavList.querySelectorAll('a');
+            navLinks.forEach(function (link) {
+                link.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const targetId = this.getAttribute('data-section-id');
+                    const storedPosition = originalPositions[targetId];
+
+                    if (storedPosition !== undefined) {
+                        // Use stored original position
+                        window.scrollTo({
+                            top: storedPosition,
+                            behavior: 'smooth'
+                        });
+
+                        // Update active state
+                        setActiveSection(targetId);
+
+                        // Close nav on mobile
+                        if (window.innerWidth <= 768) {
+                            closeNav();
+                        }
+                    }
+                });
+            });
+        }
+
+        function openNav() {
+            sideNavContainer.classList.add('is-open');
+            sideNavContent.setAttribute('aria-hidden', 'false');
+            sideNavToggle.setAttribute('aria-expanded', 'true');
+
+            // Make navigation elements tabbable
+            sideNavClose.setAttribute('tabindex', '0');
+            const navLinks = sideNavList.querySelectorAll('a');
+            navLinks.forEach(function(link) {
+                link.setAttribute('tabindex', '0');
+            });
+
+            // Set focus to the first navigation link for better accessibility
+            setTimeout(function() {
+                const firstLink = sideNavList.querySelector('a');
+                if (firstLink) {
+                    firstLink.focus();
+                }
+            }, 100);
+        }
+
+        function closeNav() {
+            sideNavContainer.classList.remove('is-open');
+            sideNavContent.setAttribute('aria-hidden', 'true');
+            sideNavToggle.setAttribute('aria-expanded', 'false');
+            sideNavToggle.focus(); // focus back on toggle
+
+            // Remove navigation elements from tab order
+            sideNavClose.setAttribute('tabindex', '-1');
+            const navLinks = sideNavList.querySelectorAll('a');
+            navLinks.forEach(function(link) {
+                link.setAttribute('tabindex', '-1');
+            });
+        }
+
+        // Event listeners
+        sideNavToggle.addEventListener('click', function () {
+            if (sideNavContainer.classList.contains('is-open')) {
+                closeNav();
+            } else {
+                openNav();
+            }
+        });
+
+        sideNavClose.addEventListener('click', closeNav);
+
+        // Close on escape key
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && sideNavContainer.classList.contains('is-open')) {
+                closeNav();
+            }
+        });
+
+        // Close navigation when focus leaves the navigation area
+        sideNavContainer.addEventListener('focusout', function (e) {
+            // Only close if the nav was open when focus left. iOS Safari doesn't focus
+            // buttons on tap, so tapping the (focused) toggle blurs it to <body> just
+            // before the click opens the nav — without this check we'd immediately close it.
+            if (!sideNavContainer.classList.contains('is-open')) return;
+
+            // Use setTimeout to allow focus to move to the next element
+            setTimeout(function () {
+                // Check if the new focused element is still within the navigation
+                const focusedElement = document.activeElement;
+                const isWithinNav = sideNavContainer.contains(focusedElement);
+                const isToggleButton = focusedElement === sideNavToggle;
+
+                // Close if focus is outside navigation and navigation is open
+                // Don't close if focus is on the toggle button (part of the navigation system)
+                if (!isWithinNav && !isToggleButton && sideNavContainer.classList.contains('is-open')) {
+                    closeNav();
+                }
+            }, 100);
+        });
+
+        // Update active state on scroll
+        function updateActiveState() {
+            const navLinks = sideNavList.querySelectorAll('a');
+            let currentSection = null;
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+
+            // Use the same positions as jump-to clicks. Live heading rectangles
+            // move with sticky captions and can incorrectly select the prior section.
+            navLinks.forEach(function (link) {
+                const id = link.getAttribute('data-section-id');
+                // Allow for fractional positions rounded by the browser when scrolling.
+                if (scrollTop >= originalPositions[id] - 1) {
+                    currentSection = id;
+                }
+            });
+
+            setActiveSection(currentSection);
+        }
+
+        function setActiveSection(currentSection) {
+            const navLinks = sideNavList.querySelectorAll('a');
+            const pipes = document.querySelectorAll('.side-nav-pipe');
+
+            // Update active state for sidebar links
+            navLinks.forEach(function (link) {
+                const sectionId = link.getAttribute('data-section-id');
+                if (sectionId === currentSection) {
+                    link.classList.add('usa-current');
+                } else {
+                    link.classList.remove('usa-current');
+                }
+            });
+
+            // Update active state for pipe characters
+            pipes.forEach(function (pipe) {
+                const sectionId = pipe.getAttribute('data-section-id');
+                if (sectionId === currentSection) {
+                    pipe.classList.add('current');
+                } else {
+                    pipe.classList.remove('current');
+                }
+            });
+        }
+
+        // Initialize
+        initializeNavigation();
+        updateActiveState();
+
+        // Set initial tabindex for close button (nav starts closed)
+        sideNavClose.setAttribute('tabindex', '-1');
+
+        // Update active state on scroll (throttled)
+        let scrollTimeout;
+        window.addEventListener('scroll', function () {
+            if (scrollTimeout) {
+                clearTimeout(scrollTimeout);
+            }
+            scrollTimeout = setTimeout(updateActiveState, 100);
+        });
+
+        // Re-initialize navigation if content changes
+        const observer = new MutationObserver(function (mutations) {
+            let shouldUpdate = false;
+            mutations.forEach(function (mutation) {
+                if (mutation.type === 'childList' && mutation.target.tagName === 'H2') {
+                    shouldUpdate = true;
+                }
+            });
+            if (shouldUpdate) {
+                initializeNavigation();
+                updateActiveState();
+            }
+        });
+
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true
+        });
+    });
+</script>
+
+
+</template>
+<main id="main-content">
+  <section class="usa-section padding-top-3">
+    <div class="grid-container" id="page"></div>
+  </section>
+</main>
+
+<script>
+  const p = new URLSearchParams(location.search);
+  const variant = p.get("variant") || "proposed"; // proposed | current
+  const user = p.get("user") || "editor";          // anon | editor | superuser
+  const page = p.get("page") || "list";            // list | edit
+  const signedIn = user !== "anon";
+  const su = user === "superuser";
+  const email = "editor@agency.gov";
+
+  const banner = `
+<section class="usa-banner" aria-label="Official website of the United States government">
+  <div class="usa-accordion"><header class="usa-banner__header"><div class="usa-banner__inner">
+    <div class="grid-col-auto"><img aria-hidden="true" class="usa-banner__header-flag" src="/static/img/us_flag_small.png" alt=""></div>
+    <div class="grid-col-fill tablet:grid-col-auto" aria-hidden="true">
+      <p class="usa-banner__header-text">An official website of the United States government</p>
+      <p class="usa-banner__header-action">Here’s how you know</p></div>
+    <button type="button" class="usa-accordion__button usa-banner__button" aria-expanded="false" aria-controls="gov-banner"><span class="usa-banner__button-text">Here’s how you know</span></button>
+  </div></header><div class="usa-banner__content usa-accordion__content" id="gov-banner" hidden></div></div>
+</section>`;
+
+  // Which menu item owns this page, and is it that item's own page?
+  const section = {list:"home", edit:"home", compare:"compare", checker:"checker", account:"account"}[page];
+  const exact = ["list","compare","checker","account"].includes(page);
+  const cur = (name) => name !== section ? "" : (exact ? ' usa-current" aria-current="page' : ' usa-current');
+
+  // ---------- CURRENT header (copied from base.html, rendered for a NOFO page) ----------
+  function currentHeader() {
+    let items = "";
+    if (signedIn) items += `<li class="usa-nav__primary-item"><a href="#">NOFO Compare</a></li>`;
+    if (su && page === "edit") items += `<li class="usa-nav__primary-item"><a href="#">NOFO admin link</a></li>`;
+    if (signedIn) items += `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link"${page==="list"?' aria-current="page"':""}>All NOFOs</a></li>`;
+    items += signedIn
+      ? `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link"><span class="usa-sr-only">Your account</span><span aria-hidden="true">${email}</span></a></li>`
+      : `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link">Login</a></li>`;
+    return `${banner}
+<header class="usa-header usa-header--basic">
+  <div class="usa-nav-container">
+    <div class="usa-navbar"><div class="usa-logo"><em class="usa-logo__text"><a href="#">NOFO Builder</a></em></div></div>
+    <nav aria-label="Primary navigation" class="usa-nav"><ul class="usa-nav__primary usa-accordion">${items}</ul></nav>
+  </div>
+</header>`;
+  }
+
+  // ---------- PROPOSED header: USWDS basic header + Menu button + Admin submenu ----------
+  function proposedHeader() {
+    let items = `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link${cur("home")}"><span>Home</span></a></li>`;
+    if (signedIn) {
+      items += `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link${cur("compare")}"><span>Compare</span></a></li>`;
+      items += `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link${cur("checker")}"><span>Readability Checker</span></a></li>`;
+    }
+    if (su) {
+      let admin = "";
+      if (page === "edit") {
+        admin += `<li class="usa-nav__submenu-item"><a href="#"><span>NOFO admin</span></a></li>
+                  <li class="usa-nav__submenu-item"><a href="#"><span>Section admin</span></a></li>
+                  <li class="usa-nav__submenu-item"><a href="#"><span>Subsection admin</span></a></li>`;
+      }
+      admin += `<li class="usa-nav__submenu-item"><a href="#"><span>Django admin</span></a></li>`;
+      items += `<li class="usa-nav__primary-item">
+        <button type="button" class="usa-accordion__button usa-nav__link" aria-expanded="false" aria-controls="admin-menu"><span>Admin</span></button>
+        <ul id="admin-menu" class="usa-nav__submenu" hidden>${admin}</ul></li>`;
+    }
+    items += signedIn
+      ? `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link${cur("account")}"><span>Account</span><span class="account-email">${email}</span></a></li>`
+      : `<li class="usa-nav__primary-item"><a href="#" class="usa-nav-link"><span>Login</span></a></li>`;
+    return `${banner}
+<header class="usa-header usa-header--basic site-header">
+  <div class="usa-nav-container">
+    <div class="usa-navbar">
+      <div class="usa-logo"><em class="usa-logo__text"><a href="#">NOFO Builder</a></em></div>
+      <button type="button" class="usa-menu-btn">Menu</button>
+    </div>
+    <nav aria-label="Primary navigation" class="usa-nav">
+      <button type="button" class="usa-nav__close"><img src="/static/img/usa-icons/close.svg" role="img" alt="Close"></button>
+      <ul class="usa-nav__primary usa-accordion">${items}</ul>
+    </nav>
+  </div>
+</header>`;
+  }
+
+  document.getElementById("mount").innerHTML = variant === "current" ? currentHeader() : proposedHeader();
+
+  const titles = {compare:"Compare documents", checker:"Readability Checker", account:"Your account"};
+  const body = titles[page] ? `<h1 class="margin-top-0">${titles[page]}</h1><p class="mock-note">…</p>` : page === "edit" ? `
+    <div class="back-link font-body-md"><a class="usa-button--icon--before usa-button--icon--usa-blue usa-button--arrow_back" href="#">All NOFOs</a></div>
+    <div class="nofo_edit--header" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1rem">
+      <div class="nofo_edit--header--h1"><h1 class="margin-0">Example NOFO: Community Health Grants</h1></div>
+      <div class="nofo_edit--header--view font-sans-xs">
+        <div class="menu-button-links">
+          <button type="button" class="menu-button-links__button usa-select" aria-expanded="false">NOFO actions</button>
+        </div>
+      </div>
+    </div>
+    <p class="mock-note" style="clear:both;padding-top:2rem">NOFO edit page content…</p>` : `
+    <h1 class="margin-top-0">All NOFOs</h1>
+    <p class="mock-note">NOFO list…</p>`;
+  document.getElementById("page").innerHTML = body + (page==="edit" ? `<div style="height:200vh">` + [["basic-information","Basic information"],["program-description","Program description"],["eligibility","Eligibility"],["application-contents","Application contents"],["review","Application review"]].map(([i,n])=>`<h2 id="${i}">${n}</h2><p class="mock-note">…</p>`).join("") + `</div>` : "");
+</script>
+<script>
+if (page === "edit") { const t=document.getElementById("sn"); const frag=t.content.cloneNode(true);
+  const scripts=[...frag.querySelectorAll("script")]; scripts.forEach(s=>s.remove()); document.body.appendChild(frag);
+  scripts.forEach(s=>{const n=document.createElement("script"); n.textContent=s.textContent; document.body.appendChild(n);}); }
+</script>
+<script src="/static/uswds/uswds.js"></script>
+</body>
+</html>

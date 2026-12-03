@@ -149,17 +149,36 @@ class SignedInCheckerTests(TestCase):
         self.assertContains(response, 'class="usa-nav no-print"')
         self.assertNotContains(response, f'href="{reverse("users:login")}')
 
-    def test_no_navigation_link_and_privacy_headers(self):
+    def test_site_menu_links_checker_for_signed_in_users_only(self):
+        # The site menu links the checker for signed-in users (#1453). The
+        # anonymous route stays out of navigation (PDF_READABILITY_PILOT.md).
+        menu_link = f'<a href="{self.url}" class="usa-nav-link">'
+        self.assertNotContains(self.client.get(reverse("index")), menu_link)
+        self.login()
+        self.assertContains(
+            self.client.get(reverse("nofos:nofo_index")), menu_link, count=1
+        )
+        with override_config(HHS_NOFO_AUTHENTICATED_PDF_METRICS_PILOT_ENABLED=False):
+            # Never link to the unavailable page.
+            self.assertNotContains(
+                self.client.get(reverse("nofos:nofo_index")), f'href="{self.url}"'
+            )
+
+    def test_checker_menu_item_is_current_and_privacy_headers(self):
         self.login()
         response = self.client.get(self.url)
-        self.assertContains(response, "Readability Checker", count=2)
+        # Page title, heading and the current site menu item.
+        self.assertContains(response, "Readability Checker", count=3)
+        self.assertContains(
+            response,
+            f'<a href="{self.url}" class="usa-nav-link usa-current" '
+            'aria-current="page"><span>Readability Checker</span></a>',
+            html=True,
+        )
         self.assertContains(response, "How we handle your document")
         self.assertContains(response, "do not include your identity")
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertIn("noindex", response["X-Robots-Tag"])
-        self.assertNotContains(
-            self.client.get(reverse("nofos:nofo_index")), f'href="{self.url}"'
-        )
 
     @override_config(HHS_NOFO_AUTHENTICATED_PDF_METRICS_PILOT_ENABLED=False)
     def test_disabled_get_not_counted_post_counted_without_analysis(self):
@@ -180,7 +199,8 @@ class SignedInCheckerTests(TestCase):
         with patch("bloom_nofos.views.analyze_uploaded_pdf", return_value=REPORT):
             response = self.client.post(self.url, {"pdf": self.upload()})
         self.assertContains(response, "Readability report")
-        self.assertContains(response, "Readability Checker", count=2)
+        # Page title, heading and the site menu item.
+        self.assertContains(response, "Readability Checker", count=3)
         self.assertNotContains(response, "PDF readability pilot")
         self.assertContains(
             response, "try uploading the original Word document instead"
