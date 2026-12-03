@@ -9,6 +9,12 @@ urlpatterns = [
     path("<uuid:candidate_id>/", views.review, name="review"),
     path("<uuid:candidate_id>/operation", views.operation, name="operation"),
     path("<uuid:candidate_id>/acknowledge", views.acknowledge, name="acknowledge"),
+    path(
+        "<uuid:candidate_id>/verify-finding",
+        views.verify_finding,
+        name="verify_finding",
+    ),
+    path("<uuid:candidate_id>/accept", views.accept, name="accept"),
     path("<uuid:candidate_id>/html", views.document, name="document"),
     path("<uuid:candidate_id>/design-file", views.design_file, name="design_file"),
     path("<uuid:candidate_id>/access", views.issue_access, name="issue_access"),

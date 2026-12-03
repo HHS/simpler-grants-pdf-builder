@@ -4,10 +4,10 @@
 {% if review_error %}
 <div class="usa-alert usa-alert--warning margin-y-2" role="alert">
   <div class="usa-alert__body">
-    <h2 class="usa-alert__heading text-bold">Warning not acknowledged</h2>
+    <h2 class="usa-alert__heading text-bold">Finding decision not saved</h2>
     <p class="usa-alert__text">{{ review_error }}</p>
-    {% if draft_restored %}<p class="usa-alert__text">Your explanation is still in the warning form. Review the current findings before submitting it again.</p>
-    {% elif acknowledgment_reason %}<p class="usa-alert__text">The warning changed or is no longer available to acknowledge. Your unsaved explanation is retained below; review the current findings before reusing it.</p>{% endif %}
+    {% if draft_restored %}<p class="usa-alert__text">Your explanation is still in the finding form. Review the current findings before submitting it again.</p>
+    {% elif acknowledgment_reason %}<p class="usa-alert__text">The finding changed or is no longer available. Your unsaved explanation is retained below; review the current findings before reusing it.</p>{% endif %}
   </div>
 </div>
 {% if acknowledgment_reason and not draft_restored %}
@@ -18,15 +18,30 @@
 <p>{{ run.source_name }}. Saved design changes: {{ run.sequence }}.</p>
 <p>Source SHA-256: <code style="overflow-wrap:anywhere">{{ run.source_sha256 }}</code></p>
 <p>Candidate: <code style="overflow-wrap:anywhere">{{ run.pk }}</code><br>Current revision: <code style="overflow-wrap:anywhere">{{ revision }}</code></p>
-<div class="usa-alert usa-alert--info margin-y-2" role="note"><div class="usa-alert__body">
+<div class="usa-alert {% if report.acceptance %}usa-alert--success{% else %}usa-alert--info{% endif %} margin-y-2" role="status"><div class="usa-alert__body">
 <h2 class="usa-alert__heading text-bold">{{ report.status }}</h2>
 <p class="usa-alert__text">Import processing is complete. This candidate is in private local staging, not a production NOFO. No model has run.</p>
-<p class="usa-alert__text">{{ report.blockers }} blocking finding{{ report.blockers|pluralize }} and {{ report.open_warnings }} unacknowledged warning{{ report.open_warnings|pluralize }}. Design acceptance is not available in this slice. Acknowledging a warning does not accept the design or clear a blocker.</p>
+{% if report.acceptance %}
+<p class="usa-alert__text">Accepted by {{ report.acceptance.actor.email }} on {{ report.acceptance.created }}. This records a local design decision only. Nothing was transferred or published.</p>
+{% else %}
+<p class="usa-alert__text">{{ report.blockers }} unresolved blocking finding{{ report.blockers|pluralize }} and {{ report.open_warnings }} unacknowledged warning{{ report.open_warnings|pluralize }}.</p>
+{% if not report.acceptance_available %}<p class="usa-alert__text">Design acceptance is not available until the current findings are resolved.</p>{% endif %}
+{% if report.prior_acceptance %}<p class="usa-alert__text">An earlier version was accepted. That decision does not apply to the current candidate and checks.</p>{% endif %}
+{% endif %}
 </div></div>
 <p><a href="{% url 'design_pilot:document' run.pk %}?revision={{ revision }}" target="_blank" rel="noopener">View current HTML (opens a new tab)</a></p>
 <p>HTML review is optional. It does not verify PDF pagination. External links are inactive in this preview; stored source content is unchanged.</p>
 <button class="usa-button" disabled>PDF unavailable</button>
 <p>DocRaptor is disabled in lower environments. Downloading a file does not accept, transfer, or publish this candidate.</p>
+{% if report.acceptance_available %}
+<form method="post" action="{% url 'design_pilot:accept' run.pk %}" class="margin-bottom-2">
+{% csrf_token %}
+<input type="hidden" name="expected_revision" value="{{ revision }}">
+<input type="hidden" name="evidence_revision" value="{{ report.evidence_revision }}">
+<p id="accept-design-scope">Accept this version as design complete. This does not create a production draft, transfer a file, or publish anything. Editing the design will require a new review.</p>
+<button class="usa-button" type="submit" name="confirm" value="accept" aria-describedby="accept-design-scope">Accept design as complete</button>
+</form>
+{% endif %}
 <form method="post" action="{% url 'design_pilot:design_file' run.pk %}">
 {% csrf_token %}<input type="hidden" name="expected_revision" value="{{ revision }}">
 <p>Builder checks the current revision and downloads an image-free JSON file if it can preserve the supported design.</p>
@@ -36,16 +51,16 @@
 <p>Checks are rerun for the current revision. A pass covers only the stated check, not the whole document. Missing information and substantive corrections must come from a human, not an invented value.</p>
 {% for finding in report.findings %}
 <div class="border-bottom border-base-light padding-y-2" id="finding-{{ finding.id }}">
-<h3 class="font-heading-md text-bold">{{ finding.target }}: {{ finding.status_label }} ({{ finding.severity_label }})</h3>
+<h3 class="font-heading-md text-bold">{{ finding.target }}: {% if finding.decision.kind == 'verified' %}Manually verified{% else %}{{ finding.status_label }} ({{ finding.severity_label }}){% endif %}</h3>
 <p>Rule: {{ finding.rule }}. Human decision required: {{ finding.human_required|yesno:"Yes,No" }}.</p>
 <p style="overflow-wrap:anywhere">{{ finding.evidence }}</p><p>{{ finding.action }}</p>
 {% if finding.section_id %}<a href="#section-{{ finding.section_id }}">Review affected section</a>{% endif %}
-{% if finding.decision %}<p>Acknowledged by {{ finding.decision.actor.email }} on {{ finding.decision.created }}: {{ finding.decision.reason }}</p>
-{% elif finding.severity == 'warning' %}
-<form class="usa-form" method="post" action="{% url 'design_pilot:acknowledge' run.pk %}">{% csrf_token %}
+{% if finding.decision %}<p>{{ finding.decision.get_kind_display }} by {{ finding.decision.actor.email }} on {{ finding.decision.created }}: {{ finding.decision.reason }}</p>
+{% elif finding.severity == 'warning' or finding.manual_check %}
+<form class="usa-form" method="post" action="{% if finding.manual_check %}{% url 'design_pilot:verify_finding' run.pk %}{% else %}{% url 'design_pilot:acknowledge' run.pk %}{% endif %}">{% csrf_token %}
 <input type="hidden" name="expected_revision" value="{{ revision }}"><input type="hidden" name="evidence_revision" value="{{ report.evidence_revision }}"><input type="hidden" name="finding_id" value="{{ finding.id }}"><input type="hidden" name="finding_digest" value="{{ finding.digest }}">
-<label class="usa-label" for="ack-{{ finding.id }}">Why can this warning be acknowledged?</label><textarea class="usa-textarea" id="ack-{{ finding.id }}" name="reason" maxlength="500" required>{{ finding.draft_reason }}</textarea>
-<button type="submit" class="usa-button margin-top-2">Acknowledge warning</button>
+<label class="usa-label" for="ack-{{ finding.id }}">{% if finding.manual_check %}What did you compare, and what did you verify?{% else %}Why can this warning be acknowledged?{% endif %}</label><textarea class="usa-textarea" id="ack-{{ finding.id }}" name="reason" maxlength="500" required>{{ finding.draft_reason }}</textarea>
+<button type="submit" class="usa-button usa-button--outline margin-top-2">{% if finding.manual_check %}Record completed comparison{% else %}Acknowledge warning{% endif %}</button>
 </form>{% endif %}
 </div>{% endfor %}
 <h2 class="font-heading-lg text-bold margin-top-4">Presentation change summary</h2>
@@ -53,6 +68,9 @@
 {% for change in report.changes %}<p>{{ change.operation }} ({{ change.target }}): {{ change.before }} → {{ change.after }}. Reason: {{ change.reason }}</p>{% empty %}<p>No presentation changes have been saved.</p>{% endfor %}
 <h2 class="font-heading-lg text-bold margin-top-4">Imported content for review</h2>
 <p>Saved content is shown as read-only text. To correct wording, metadata or structure, return to the Word source and import a fresh synthetic copy. Theme and table-width controls below remain available.</p>
+<details class="margin-y-2"><summary>Saved metadata</summary>
+<dl>{% for label, value in review_metadata %}<dt class="text-bold">{{ label }}</dt><dd>{{ value|default:"Not set" }}</dd>{% endfor %}</dl>
+</details>
 {% for section in review_sections %}<details class="margin-y-2"><summary>{{ section.name }}</summary><div id="section-{{ section.pk }}">
 {% for subsection in section.subsections.all %}<h3 class="font-heading-md text-bold">{{ subsection.name }}</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ subsection.body }}</pre>{% endfor %}</div></details>{% endfor %}
 <details class="margin-y-2"><summary>Retained Word conversion output (read-only)</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ run.conversion_html }}</pre></details>

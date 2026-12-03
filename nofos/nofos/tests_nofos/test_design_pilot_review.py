@@ -1,6 +1,7 @@
-"""Human-only review controls, not acceptance or a complete fidelity check."""
+"""Human-only review, technical finding decisions and local design acceptance."""
 
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -12,7 +13,12 @@ from django.urls import reverse
 
 from nofos import design_pilot_review as review
 from nofos.design_candidate import DesignRequestError
-from nofos.models import DesignPilotCandidate, DesignPilotReviewDecision
+from nofos.models import (
+    DesignPilotAcceptance,
+    DesignPilotCandidate,
+    DesignPilotReviewDecision,
+    Nofo,
+)
 from nofos.tests_nofos import test_design_pilot_host as fixtures
 
 
@@ -207,6 +213,149 @@ class CandidateReviewTests(TestCase):
             with self.assertRaises(DesignRequestError):
                 review.acknowledge(self.user, run.pk, self.acknowledgment(run, key))
         self.assertFalse(DesignPilotReviewDecision.objects.exists())
+
+    def acceptance(self, run):
+        report = review.report(run)
+        return {
+            "expected_revision": report["revision"],
+            "evidence_revision": report["evidence_revision"],
+            "confirm": "accept",
+        }
+
+    def acceptance_candidate(self):
+        source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/tables.docx"
+        ).read_bytes()
+        # The committed stress fixture has consecutive headings flagged by the
+        # existing pilot policy. Use a clean Word variant, not a mocked pass.
+        stream = BytesIO()
+        with ZipFile(BytesIO(source)) as original, ZipFile(stream, "w") as output:
+            for item in original.infolist():
+                data = original.read(item.filename)
+                if item.filename == "word/document.xml":
+                    heading = (
+                        b'<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>'
+                        b"<w:r><w:t>Application checklist</w:t></w:r></w:p>"
+                    )
+                    self.assertIn(heading, data)
+                    data = data.replace(
+                        heading,
+                        b"<w:p><w:r><w:t>Application checklist</w:t></w:r></w:p>",
+                    )
+                output.writestr(item, data)
+        self.source = stream.getvalue()
+        return self.candidate()
+
+    def verify_comparisons(self, run):
+        for key in ("source-import", "assets-links"):
+            payload = self.acknowledgment(run, key)
+            payload["reason"] = (
+                "Compared the known source contents with this local candidate."
+            )
+            url = reverse("design_pilot:verify_finding", args=[run.pk])
+            self.assertEqual(self.client.post(url, payload).status_code, 302)
+
+    def test_accepts_ready_synthetic_candidate_without_opening_html_or_pdf(self):
+        run = self.acceptance_candidate()
+        url = reverse("design_pilot:accept", args=[run.pk])
+        self.assertEqual(self.client.post(url, self.acceptance(run)).status_code, 409)
+        self.verify_comparisons(run)
+        current = review.report(run)
+        self.assertTrue(
+            current["acceptance_available"],
+            [
+                (f["id"], f["evidence"])
+                for f in current["findings"]
+                if f["severity"] == "blocking" and not f["decision"]
+            ],
+        )
+        response = self.client.get(reverse("design_pilot:review", args=[run.pk]))
+        self.assertContains(response, "Ready for acceptance")
+        self.assertContains(response, "Accept design as complete")
+        self.assertContains(response, "PDF unavailable")
+        payload = self.acceptance(run)
+        self.assertEqual(self.client.post(url, payload).status_code, 302)
+        receipt = DesignPilotAcceptance.objects.get()
+        self.assertEqual(receipt.actor, self.user)
+        self.assertEqual(receipt.revision, payload["expected_revision"])
+        self.assertEqual(receipt.evidence_revision, payload["evidence_revision"])
+        self.assertIsNotNone(receipt.created)
+        self.assertEqual(self.client.post(url, payload).status_code, 302)
+        self.assertEqual(DesignPilotAcceptance.objects.count(), 1)
+        response = self.client.get(reverse("design_pilot:review", args=[run.pk]))
+        self.assertContains(response, "Accepted by owner@example.com")
+        self.assertNotContains(response, "Accept design as complete")
+        self.assertEqual(Nofo.objects.count(), 1)
+
+    def test_edit_invalidates_acceptance_and_technical_evidence(self):
+        run = self.acceptance_candidate()
+        self.verify_comparisons(run)
+        payload = self.acceptance(run)
+        review.accept(self.user, run.pk, payload)
+        updated = fixtures.host.update_candidate(self.user, run.pk, self.command(run))
+        current = review.report(updated)
+        self.assertIsNone(current["acceptance"])
+        self.assertTrue(current["prior_acceptance"])
+        self.assertFalse(current["acceptance_available"])
+        self.assertEqual(DesignPilotAcceptance.objects.count(), 1)
+        url = reverse("design_pilot:accept", args=[run.pk])
+        response = self.client.post(url, payload)
+        self.assertContains(
+            response, "candidate or its checks changed", status_code=409
+        )
+
+    def test_only_the_two_manual_comparisons_can_be_recorded(self):
+        run = self.warning()
+        payload = self.acknowledgment(run, "import-warning-0")
+        with self.assertRaises(DesignRequestError):
+            review.verify_finding(self.user, run.pk, payload)
+        self.verify_comparisons(run)
+        self.assertEqual(review.report(run)["open_warnings"], 1)
+        self.assertFalse(review.report(run)["acceptance_available"])
+        with self.assertRaises(DesignRequestError):
+            review.accept(self.user, run.pk, self.acceptance(run))
+        with patch.object(review, "find_broken_links", side_effect=ValueError):
+            bad = self.acknowledgment(run, "links")
+            with self.assertRaises(DesignRequestError):
+                review.verify_finding(self.user, run.pk, bad)
+            self.assertGreater(review.report(run)["blockers"], 0)
+
+    def test_changed_findings_hide_prior_acceptance_even_with_same_render_revision(
+        self,
+    ):
+        run = self.acceptance_candidate()
+        self.verify_comparisons(run)
+        payload = self.acceptance(run)
+        review.accept(self.user, run.pk, payload)
+        DesignPilotCandidate.objects.filter(pk=run.pk).update(
+            warnings=["A new source warning needs human review."]
+        )
+        run.refresh_from_db()
+        current = review.report(run)
+        self.assertEqual(current["revision"], payload["expected_revision"])
+        self.assertNotEqual(current["evidence_revision"], payload["evidence_revision"])
+        self.assertIsNone(current["acceptance"])
+        self.assertTrue(current["prior_acceptance"])
+        with self.assertRaises(DesignRequestError):
+            review.accept(self.user, run.pk, payload)
+
+    def test_acceptance_owner_csrf_post_and_profile_gates(self):
+        run = self.acceptance_candidate()
+        self.verify_comparisons(run)
+        payload = self.acceptance(run)
+        url = reverse("design_pilot:accept", args=[run.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.user)
+        self.assertEqual(csrf.post(url, payload).status_code, 403)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, payload).status_code, 404)
+        self.client.force_login(self.user)
+        with override_settings(DESIGN_PILOT_ENABLED=False):
+            self.assertEqual(self.client.post(url, payload).status_code, 404)
+        with self.assertRaises(DesignRequestError):
+            review.accept(self.user, run.pk, {**payload, "actor": self.other.pk})
+        self.assertFalse(DesignPilotAcceptance.objects.exists())
 
     def test_stale_design_or_render_inputs_invalidate_warning_form(self):
         run = self.warning()

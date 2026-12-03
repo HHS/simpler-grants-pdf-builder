@@ -127,8 +127,27 @@ covers only and rejects cover mutations/custom CSS. Do not infer asset or
 external-link fidelity from the filtered preview. HTML review does not verify PDF
 pagination, and opening it is not an acceptance prerequisite.
 
-No acceptance, promotion, discard, production transfer or model runtime is
-implemented. An ordinary human login is **not** a candidate-scoped credential;
+### Record a local design acceptance
+
+The owner records the completed source-to-import and assets/links comparisons
+on the review page. Compare the original Word file with the saved content and
+metadata; explain allowed differences. Compare internal targets, local assets
+and stored external addresses without fetching external resources. The form
+records the reviewer's evidence; it does not turn the automated checks into
+passes or permit overriding their failures. Resolve failed checks and review
+nonblocking warnings before accepting. See [Editor Tasks](../EDITOR_TASKS.md#task-design-pilot-review).
+
+The acceptance receipt records the authenticated owner, time, exact render
+revision and findings for that local candidate. Editing the design or changing
+its checks makes the receipt historical; it does not apply to the new version.
+Retries of a valid decision reuse the same receipt. Acceptance never creates
+or transfers a destination NOFO and is not a production approval or a PDF QA result.
+
+See the [December 3 synthetic acceptance evidence](../review-evidence/1148/README.md)
+for the tested browser states and scope.
+
+No promotion, discard, production transfer or model runtime is implemented.
+An ordinary human login is **not** a candidate-scoped credential;
 the optional HTTP interface uses separate expiring/revocable keys. Remaining
 runtime and human-authority boundaries must be implemented and
 independently reviewed before claiming #1147 complete or running agent/real-data
@@ -137,6 +156,6 @@ full resource/time budgets are follow-up work; stopping the server does not eras
 the scratch database, source bytes or local audit records.
 
 The revision fingerprint is a freshness check, not an archived immutable HTML
-artifact. Historical renderer reconstruction, readiness/fidelity findings and the
-trusted human acceptance interface remain follow-ups under #1148/#1149/#1150.
-This PR must not close those issues or be represented as operating approval.
+artifact. Historical renderer reconstruction, broader fidelity support, trusted
+transfer and discard remain follow-ups under #1148/#1149/#1150. This slice
+does not close those issues or constitute operating approval.
