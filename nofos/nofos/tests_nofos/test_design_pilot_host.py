@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -20,6 +21,7 @@ from nofos import design_pilot_host as host
 from nofos.design_candidate import DesignRequestError
 from nofos.models import DesignPilotCandidate, Nofo
 from nofos.tests_nofos.test_editable_introduction import fy27_docx
+from nofos.tests_nofos.test_leading_word_title import paragraph, title_docx
 from nofos.word_readability import word_html
 
 
@@ -125,6 +127,72 @@ class ConnectedDesignPilotTests(TestCase):
         self.assertEqual(
             self.client.get(reverse("design_pilot:review", args=[run.pk])).status_code,
             200,
+        )
+
+    def test_automatic_page_breaks_match_ordinary_word_import(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        source = title_docx(
+            paragraph("Opportunity name: Synthetic page break comparison")
+            + paragraph("Opportunity number: SYNTHETIC-PAGE-BREAKS")
+            + paragraph("OpDiv: CDC")
+            + paragraph("Step 1: Review the Opportunity", "Heading1")
+            + paragraph("Eligibility", "Heading2")
+            + paragraph("Public libraries may apply.")
+            + paragraph("Program description", "Heading2")
+            + paragraph("The invented program supports public workshops.")
+            + paragraph("Application checklist", "Heading2")
+            + paragraph("This heading is in Step 1, not Step 5.")
+            + paragraph("Step 5: Submit Your Application", "Heading1")
+            + paragraph("Application checklist", "Heading2")
+            + paragraph("Upload the sample narrative.")
+            + paragraph("Submission timing", "Heading2")
+            + paragraph("Keep the sample submission receipt.")
+        ).read()
+
+        def upload():
+            return SimpleUploadedFile(
+                "page-breaks.docx", source, content_type=host.WORD_TYPE
+            )
+
+        standard = self.client.post(
+            reverse("nofos:nofo_import"), {"nofo-import": upload()}
+        )
+        self.assertEqual(standard.status_code, 302)
+        ordinary = Nofo.objects.get()
+        candidate = self.client.post(
+            reverse("design_pilot:index"), {"synthetic": "yes", "source": upload()}
+        )
+        self.assertEqual(candidate.status_code, 302)
+        run = DesignPilotCandidate.objects.get()
+
+        def automatic_breaks(nofo):
+            return [
+                (section.name, subsection.name)
+                for section in nofo.sections.order_by("order")
+                for subsection in section.subsections.order_by("order")
+                if "page-break-before" in subsection.html_class.split()
+            ]
+
+        expected = [
+            ("Step 1: Review the Opportunity", "Eligibility"),
+            ("Step 1: Review the Opportunity", "Program description"),
+            ("Step 5: Submit Your Application", "Application checklist"),
+        ]
+        self.assertEqual(automatic_breaks(ordinary), expected)
+        self.assertEqual(automatic_breaks(run.nofo), expected)
+        self.assertEqual(run.sequence, 0)
+        revision, _ = host.review_artifact(run)
+        html = self.client.get(
+            reverse("design_pilot:document", args=[run.pk]), {"revision": revision}
+        )
+        self.assertEqual(html.status_code, 200)
+        headings = BeautifulSoup(html.content, "html.parser").select(
+            "section.section [id].page-break-before"
+        )
+        self.assertEqual(
+            [heading.get_text(strip=True) for heading in headings],
+            [name for _, name in expected],
         )
 
     def test_duplicate_upload_rejects_invalid_candidate_without_replacing_it(self):

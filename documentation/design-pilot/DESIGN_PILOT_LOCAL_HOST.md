@@ -9,6 +9,9 @@ adds narrow local HTTP tools without granting a broad human session.
 ## What it provides
 
 - A manual Word upload, limited to 1 MB, with an invented-information confirmation.
+- Builder's standard automatic page breaks on new imports, applied before
+  the candidate snapshot. They are not agent edits or applied retroactively
+  to existing candidates.
 - Original source bytes and SHA-256, a frozen imported-content snapshot, current
   presentation state and per-change reasons in an isolated SQLite database.
 - Same-owner and current-group checks, duplicate-source retry protection, and
