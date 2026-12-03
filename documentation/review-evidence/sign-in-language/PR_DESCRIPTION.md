@@ -39,7 +39,8 @@ Details and the reproducible capture script are in
 ## Checklist
 
 - [x] Documentation/evidence is in `documentation/review-evidence/sign-in-language/`.
-- [x] Reviewed `documentation/EDITOR_TASKS.md`; no editor workflow changes apply.
+- [x] Updated `TASK-READABILITY-UPLOAD` and the shared Site menu UI pattern to
+  use the renamed **Sign in** header action; rechecked after review changes.
 - [x] Import rules are not affected.
 - [x] Word export is not affected.
 - [x] Theme behavior is not affected.

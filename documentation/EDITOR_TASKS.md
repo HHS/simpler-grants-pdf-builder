@@ -1044,7 +1044,7 @@ succeed even if metrics could not be saved. See [readability metrics](readabilit
 `/readability-checker/`. The old `/nofos/readability-checker/` link redirects
 there. Whether you can upload depends on two operator switches: one opens the
 checker to everyone, and the other opens it to signed-in Builder users. If the
-page says the checker is unavailable, select **Login** in the header and sign in,
+page says the checker is unavailable, select **Sign in** in the header and sign in,
 then try again. If it's still unavailable, contact the checker operator.
 
 **Steps**
