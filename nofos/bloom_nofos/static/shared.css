@@ -300,8 +300,13 @@ ul ul ul ul ul ul:not([type]):not(.usa-list--unstyled) {
     }
   }
 
-  header + main {
-    border-top: 1px solid #dfe1e2;
+  /* Keep the header distinct when there is no site alert between it and the page. */
+  .usa-header {
+    border-bottom: 1px solid #dfe1e2;
+  }
+
+  .usa-menu-btn {
+    cursor: pointer;
   }
 
   /* Keep the menu around for longer */

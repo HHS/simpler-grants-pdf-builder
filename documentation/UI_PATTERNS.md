@@ -517,7 +517,7 @@ document pages keep their own toolbar headers; see
 | **Compare** | Signed-in users | `compare:` pages |
 | **Readability Checker** | Signed-in users, while `checker_access()` allows them | The checker |
 | **Admin** | Superusers | — |
-| **Account** (with email) / **Login** | Signed in / signed out | `users:` pages |
+| **Account** (with email) / **Sign in** | Signed in / signed out | `users:` pages |
 
 - **Readability Checker** is never shown to signed-out visitors, even with the
   public switch on: the anonymous route stays out of navigation (see the
@@ -549,7 +549,7 @@ document pages keep their own toolbar headers; see
   `.usa-overlay`, because Builder pages don't load the stylesheet
   (`pdf_readability.css`) that otherwise defines `no-print`. The checker
   sends `Cache-Control: no-store`, so one user's email can't be served to another
-  from a cache. Signed out, the checker's **Login** link adds
+  from a cache. Signed out, the checker's **Sign in** link adds
   `?next=/readability-checker/`.
 
 USWDS has no menu-only desktop layout. The **Site menu** rules in
@@ -612,7 +612,7 @@ PDFs, so site navigation and the skip link must not be added there.
 4. On a NOFO edit page, open **Menu** and confirm the Contents toggle is hidden.
 5. Press Tab once on any page: **Skip to main content** appears.
 6. Signed out, open **Menu** on the login page and on the checker with the public
-   switch on: only **Home** and **Login** appear.
+   switch on: only **Home** and **Sign in** appear.
 7. Print preview with the menu open: no **Menu** button, panel, email or dark
    backdrop.
 8. In a forced-colors (high contrast) mode, dark and light: the current item's
