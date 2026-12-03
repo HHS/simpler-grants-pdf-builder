@@ -528,14 +528,19 @@ document pages keep their own toolbar headers; see
   old header showed them) plus **Django admin**.
 - The current item gets `usa-current`: blue, bold and a left bar, so colour isn't
   the only cue. `aria-current="page"` goes only on the link to the page being
-  viewed: a NOFO edit page highlights **Home** without `aria-current`. Menu state
-  comes from `SITE_MENU` in
+  viewed: a NOFO edit page highlights **Home** without `aria-current`. **Account**
+  links to the account page, so a signed-in visit to the login page highlights it
+  without `aria-current`. Menu state comes from `SITE_MENU` in
   [`context_processors.py`](../nofos/bloom_nofos/context_processors.py).
 - Keep the USWDS focus ring (4px `#2491ff`); don't override `outline` in the
   header. A "Skip to main content" link (`usa-skipnav`) comes before the gov
   banner, targeting `<main id="main-content">`. It lives in the header blocks, not
   `base_barebones.html`, so it never reaches NOFO documents.
-- Keep `no-print` on the menu so the signed-in email isn't printed. The checker
+- Never print the menu or its backdrop: it holds the signed-in email, and the
+  open-menu backdrop would cover the page. Keep `no-print` on the menu; the
+  `@media print` rule in the **Site menu** CSS hides `.site-header .no-print` and
+  `.usa-overlay`, because Builder pages don't load the stylesheet
+  (`pdf_readability.css`) that otherwise defines `no-print`. The checker
   sends `Cache-Control: no-store`, so one user's email can't be served to another
   from a cache. Signed out, the checker's **Login** link adds
   `?next=/readability-checker/`.
@@ -599,7 +604,9 @@ PDFs, so site navigation and the skip link must not be added there.
 5. Press Tab once on any page: **Skip to main content** appears.
 6. Signed out, open **Menu** on the login page and on the checker with the public
    switch on: only **Home** and **Login** appear.
-7. In a forced-colors (high contrast) mode, dark and light: the current item's
+7. Print preview with the menu open: no **Menu** button, panel, email or dark
+   backdrop.
+8. In a forced-colors (high contrast) mode, dark and light: the current item's
    bar and the **Admin** +/− icon stay visible, collapsed, expanded and on hover.
 
 [Review evidence for #1453](review-evidence/1453/README.md) has before-and-after

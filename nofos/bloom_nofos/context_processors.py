@@ -45,12 +45,15 @@ SITE_MENU_SECTIONS = {
 }
 
 # The URL name that is each menu item's own page: aria-current="page" goes
-# only on the link to the page being viewed.
+# only on the link to the page being viewed. The account item links to the
+# account page when signed in and to the login page when signed out, so its own
+# page depends on who is viewing (the login page also renders signed in).
 SITE_MENU_PAGES = {
     "home": {"nofo_index", "index"},
     "compare": {"compare_index"},
     "checker": {"pdf_readability"},
-    "account": {"user_view", "login"},
+    "account": {"user_view"},
+    "account_signed_out": {"login"},
 }
 
 
@@ -73,11 +76,16 @@ def get_site_menu(request):
     namespace = getattr(match, "namespace", "") or ""
     url_name = getattr(match, "url_name", "") or ""
     section = SITE_MENU_SECTIONS.get(namespace or url_name)
-    current = section if url_name in SITE_MENU_PAGES.get(section, ()) else None
+    user = getattr(request, "user", None)
+    signed_in = bool(getattr(user, "is_authenticated", False))
+    pages_key = (
+        "account_signed_out" if section == "account" and not signed_in else section
+    )
+    current = section if url_name in SITE_MENU_PAGES.get(pages_key, ()) else None
     # Error pages for a rejected host render before AuthenticationMiddleware
     # sets request.user; leave the checker link off there.
     checker_available = False
-    if getattr(request, "user", None) is not None:
+    if user is not None:
         checker_available, _ = checker_access(request)
     return {
         "section": section,

@@ -520,6 +520,15 @@ details > summary > span:hover {
   }
 }
 
+/* Never print the menu (it holds the signed-in email) or its backdrop. Builder
+   pages don't load pdf_readability.css, where .no-print is otherwise defined. */
+@media print {
+  .site-header .no-print,
+  .usa-overlay {
+    display: none !important;
+  }
+}
+
 .site-header .usa-nav .usa-nav__primary {
   display: block;
   width: 100%;

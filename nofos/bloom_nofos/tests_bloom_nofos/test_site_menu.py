@@ -237,3 +237,25 @@ class SiteMenuTests(TestCase):
         self.assertNotRegex(
             css, r"usa-accordion__button[^{]*{[^}]*background-image:\s*url"
         )
+
+    def test_account_not_current_on_login_page_when_signed_in(self):
+        # The login page still renders for a signed-in user. Account links to
+        # the account page, so it is not the page being viewed.
+        self.login()
+        response = self.get("users:login")
+        self.assertEqual(site_header(response).count('aria-current="page"'), 0)
+        self.assertContains(
+            response,
+            f'<a href="{reverse("users:user_view")}" class="usa-nav-link usa-current">'
+            "<span>Account</span>"
+            '<span class="site-header__email">menu@example.com</span></a>',
+            html=True,
+        )
+
+    def test_menu_and_backdrop_hidden_when_printing(self):
+        css = (Path(settings.BASE_DIR) / "bloom_nofos/static/styles.css").read_text()
+        self.assertRegex(
+            css,
+            r"@media print\s*{\s*\.site-header \.no-print,\s*\.usa-overlay\s*{"
+            r"\s*display:\s*none !important;",
+        )
