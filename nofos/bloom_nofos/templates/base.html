@@ -2,7 +2,8 @@
 {% load static %}
 
 {% block base_css %}
-  <link href="{% static 'styles.css' %}" rel="stylesheet">
+  {# ?v= makes each release load its own styles.css: the URL is otherwise the same and can be cached. #}
+  <link href="{% static 'styles.css' %}?v={{ VERSION|urlencode }}" rel="stylesheet">
 {% endblock %}
 
 {% block uswds_js %}

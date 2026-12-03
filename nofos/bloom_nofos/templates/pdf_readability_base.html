@@ -5,11 +5,11 @@
 {% block external_fonts %}{% endblock %}
 
 {% block base_css %}
-  <link href="{% static 'styles.css' %}" rel="stylesheet">
+  <link href="{% static 'styles.css' %}?v={{ VERSION|urlencode }}" rel="stylesheet">
 {% endblock %}
 
 {% block css %}
-  <link href="{% static 'pdf_readability.css' %}" rel="stylesheet">
+  <link href="{% static 'pdf_readability.css' %}?v={{ VERSION|urlencode }}" rel="stylesheet">
 {% endblock %}
 
 {% block uswds_js %}

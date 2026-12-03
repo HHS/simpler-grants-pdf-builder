@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from bloom_nofos.version import get_version
 from constance.test import override_config
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -259,3 +260,30 @@ class SiteMenuTests(TestCase):
             r"@media print\s*{\s*\.site-header \.no-print,\s*\.usa-overlay\s*{"
             r"\s*display:\s*none !important;",
         )
+
+    def test_account_label_and_email_are_separate_words(self):
+        # Without a space, the link reads "Accountmenu@example.com" when the
+        # stylesheet hasn't loaded and to screen readers.
+        self.login()
+        self.assertIn(
+            '<span>Account</span> <span class="site-header__email">',
+            site_header(self.get("nofos:nofo_index")),
+        )
+
+    def test_stylesheet_url_changes_with_each_release(self):
+        # styles.css keeps the same URL across releases, so a cached copy from
+        # the previous release could style the new header (#1453 follow-up).
+        self.login()
+        for name in ("nofos:nofo_index", "pdf_readability"):
+            with self.subTest(page=name):
+                self.assertContains(
+                    self.get(name), f"/static/styles.css?v={get_version()}"
+                )
+
+    def test_close_icon_is_centred(self):
+        # display: flex drops USWDS's text-align centring of the X.
+        css = (Path(settings.BASE_DIR) / "bloom_nofos/static/styles.css").read_text()
+        rule = css[css.index(".site-header .usa-nav__close {") :]
+        rule = rule[: rule.index("}")]
+        self.assertIn("align-items: center;", rule)
+        self.assertIn("justify-content: center;", rule)

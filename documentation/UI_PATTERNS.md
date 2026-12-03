@@ -536,6 +536,13 @@ document pages keep their own toolbar headers; see
   header. A "Skip to main content" link (`usa-skipnav`) comes before the gov
   banner, targeting `<main id="main-content">`. It lives in the header blocks, not
   `base_barebones.html`, so it never reaches NOFO documents.
+- Keep a space between **Account** and the email span, so screen readers (and a
+  page without its stylesheet) don't read them as one word. Long addresses wrap
+  inside the panel.
+- Link `styles.css` with `?v={{ VERSION }}`. Its URL is otherwise the same in
+  every release, and a cached copy from the previous release left the new menu
+  unstyled on a phone after the #1453 deploy
+  ([follow-up evidence](review-evidence/1453/followup/README.md)).
 - Never print the menu or its backdrop: it holds the signed-in email, and the
   open-menu backdrop would cover the page. Keep `no-print` on the menu; the
   `@media print` rule in the **Site menu** CSS hides `.site-header .no-print` and
@@ -549,7 +556,9 @@ USWDS has no menu-only desktop layout. The **Site menu** rules in
 [`styles.css`](../nofos/bloom_nofos/static/styles.css) switch off its ≥64em
 header layout and the 42.5em override in `shared.css` for `.site-header` only.
 They also reset the **Close** button's USWDS `-1rem` right margin, which would
-otherwise clip the right side of its focus outline at the screen edge.
+otherwise clip the right side of its focus outline at the screen edge, and
+centre its X: **Close** is a flex container here, so the USWDS `text-align:
+center` no longer applies.
 Draw icons in the panel as a CSS mask filled with `currentColor`, with a
 `forced-colors` fallback, not as a background image: the **Admin** +/− icon as a
 background image disappeared in dark high-contrast mode. The current item's left
