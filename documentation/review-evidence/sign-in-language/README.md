@@ -1,4 +1,4 @@
-# Sign-in language and header cues — PR pending
+# Sign-in language and header cues — PR #1458
 
 Captured on December 3, 2026 from the `codex/sign-in-language` working branch,
 using the local Django development server at `127.0.0.1:8012` and a fresh SQLite
