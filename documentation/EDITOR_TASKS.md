@@ -1114,7 +1114,7 @@ handoff permission. Use synthetic files unless real-document operation has
 been separately approved.
 
 1. Open **Import NOFO**, then choose **Import a Builder design file**.
-2. Choose a version 1 Builder design JSON file with no images, then select
+2. Choose an image-free Builder design JSON file, then select
    **Continue**. Builder checks the file without creating a draft.
 3. On **Confirm design import**, check the title, opportunity number, and
    destination group. The destination is your current group, not a value from
@@ -1189,6 +1189,13 @@ changes. Retrying an existing candidate does not add new defaults to it.
    review its latest state and enter the intended change again. An old HTML
    link must also be reopened from the current candidate.
 
+To hand off the current synthetic design, select **Check and download design
+file** on the review page. Builder checks the file before downloading. If someone
+has changed the candidate, reopen its current review page first. Downloading
+does not approve or transfer the design. Use [Import a reviewed design
+file](#task-design-handoff--import-a-reviewed-design-file) in a separate local
+Builder instance to create a draft.
+
 If the error says the candidate's content changed outside the pilot, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
 Returning to the candidate or uploading the same file will not repair it. The
@@ -1196,7 +1203,7 @@ developer must remove the affected candidate and its associated NOFO before you
 upload the original file again; this removes that candidate's saved changes.
 
 **PDF unavailable** is expected. Cover changes, acceptance, publication,
-production transfer and discard are not implemented in this slice. The human
+production transfer and discard are not implemented. The human
 login is not an agent credential. Do not use ordinary editor tasks to bypass the
 local profile's restrictions. Stopping the server does not erase the scratch
 database or the source documents it contains.

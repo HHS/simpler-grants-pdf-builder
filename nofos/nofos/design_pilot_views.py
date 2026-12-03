@@ -15,6 +15,7 @@ from . import design_pilot_host as host
 from . import design_pilot_review as candidate_review
 from . import design_pilot_tools as tools
 from .design_candidate import DesignRequestError
+from .design_pilot_export import export_design
 
 
 class LocalPilotBoundary:
@@ -234,6 +235,31 @@ def document(request, candidate_id):
     response["Cache-Control"] = "no-store"
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@pilot_view
+@require_POST
+def design_file(request, candidate_id):
+    revisions = request.POST.getlist("expected_revision")
+    if len(revisions) != 1:
+        return error(request, "Return to the current candidate before downloading.")
+    try:
+        payload = export_design(request.user, candidate_id, revisions[0])
+    except DesignRequestError as exc:
+        return error(request, str(exc), 409)
+    except ValidationError as exc:
+        return error(request, " ".join(exc.messages))
+    except OperationalError:
+        return error(request, "Builder could not download the design. Try again.", 409)
+    return HttpResponse(
+        payload,
+        content_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="builder-design.json"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @pilot_view

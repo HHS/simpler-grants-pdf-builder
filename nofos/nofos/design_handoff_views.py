@@ -44,6 +44,8 @@ def _page(request, *, error="", proposal=None, token="", status=200):
             "theme",
             "cover",
             "inline_css",
+            "introductory_content_mode",
+            "introductory_page_family",
             "sections",
         }
     ]
