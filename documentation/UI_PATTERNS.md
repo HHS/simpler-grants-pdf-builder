@@ -507,8 +507,9 @@ render the same include,
 [`includes/site_menu.html`](../nofos/bloom_nofos/templates/includes/site_menu.html)
 (#1453). It is the [USWDS header](https://designsystem.digital.gov/components/header/)
 (basic) with a **Menu** button at every screen width: the header shows only the
-site name and **Menu**, and every link lives in the USWDS menu panel. The NOFO
-preview and export pages keep their own toolbar headers.
+site name and **Menu**, and every link lives in the USWDS menu panel. A few
+document pages keep their own toolbar headers; see
+[Pages with their own header](#site-menu-own-header).
 
 | Item | Shown to | Current (`usa-current`) on |
 | --- | --- | --- |
@@ -553,6 +554,33 @@ On NOFO edit pages, the floating Contents side navigation is a separate,
 non-modal panel of in-page links. Only one panel may be open: while the site menu
 is open, `body.usa-js-mobile-nav--active #side-nav-container` hides the Contents
 toggle, whose `z-top` would otherwise sit above the menu overlay.
+
+<a id="site-menu-own-header"></a>
+
+### Pages with their own header
+
+These templates extend `base_barebones.html` and replace the header block, so
+they don't get the site menu, the skip link or the `.site-header` styles:
+
+| Page | Template | Header |
+| --- | --- | --- |
+| NOFO **View HTML** (`nofos:nofo_view`) | [`nofo_view.html`](../nofos/nofos/templates/nofos/nofo_view.html) | **NOFO Builder**, **NOFO admin link** (superusers), **Edit this NOFO**, **Print** |
+| NOFO Word export (`nofos:nofo_export`) | [`nofo_export.html`](../nofos/nofos/templates/nofos/nofo_export.html) | **NOFO Builder**, **Edit this NOFO**, **Download**, **Download for Clearance** (when its switch is on) |
+| Composer Word export (`composer:composer_export`) | [`composer_export.html`](../nofos/composer/templates/composer/composer_export.html) | **NOFO Composer**, **Content Guide Preview**, **Download** |
+| NOFO PDF and design pilot document | [`nofo_pdf.html`](../nofos/nofos/templates/nofos/nofo_pdf.html), [`design_pilot_document.html`](../nofos/nofos/templates/nofos/design_pilot_document.html) | None (the header block is empty) |
+
+The view and export pages are document toolbars: the page is the document, and
+its actions (**Print**, **Download**) must stay visible, not sit behind **Menu**.
+#1453 left them unchanged on purpose. `base_barebones.html` also renders NOFO
+PDFs, so site navigation and the skip link must not be added there.
+
+- **New pages:** extend `base.html` to get the site menu. Replace the header
+  block only for a document toolbar like these, and say why in the PR.
+- **Known gap:** these toolbars still use the USWDS basic header layout that the
+  Builder header used before #1453, without a **Menu** button. Their links may
+  hide below 680px wide, including 200% zoom on a 1280px screen, as the old
+  Builder header's did. This hasn't been verified on these pages. Fix it in the
+  toolbar itself rather than by moving the actions into the site menu.
 
 ### Verify
 

@@ -112,5 +112,6 @@ scratch folder `$SP`:
   skips) and on this branch; see the PR test plan for branch counts. All 81
   JavaScript unit tests pass.
 - **Not checked:** a deployed environment, real screen readers (NVDA, VoiceOver),
-  browsers other than Chromium, and the NOFO preview and export pages, which keep
-  their own toolbar headers. No PDF or full accessibility-compliance claim is made.
+  browsers other than Chromium, and the pages that keep their own toolbar headers
+  ([UI patterns § Pages with their own header](../../UI_PATTERNS.md#site-menu-own-header)).
+  No PDF or full accessibility-compliance claim is made.
