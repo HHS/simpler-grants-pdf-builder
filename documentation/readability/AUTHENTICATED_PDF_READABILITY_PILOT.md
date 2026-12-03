@@ -1,7 +1,9 @@
 # Signed-in Readability Checker access
 
-Signed-in Builder users use the same Readability Checker as everyone else, at the
-unlinked `/readability-checker/` URL. There is no separate signed-in route and no
+Signed-in Builder users use the same Readability Checker as everyone else, at
+`/readability-checker/`. The [site menu](../UI_PATTERNS.md#site-menu) links it for
+signed-in users while the checker is available to them (#1453); signed-out
+visitors get no link. There is no separate signed-in route and no
 per-user pilot permission. Two Constance switches decide who can upload, and the
 usage label records whether the person was signed in.
 
@@ -39,14 +41,16 @@ recreates an empty group; former memberships are not restored.
 
 ## Header
 
-The checker header matches the Builder header's account item:
+The checker uses the Builder [site menu](../UI_PATTERNS.md#site-menu) (#1453):
 
-- Signed out: a **Login** link to `/users/login/?next=/readability-checker/`.
-  After password sign-in, the user returns to the checker.
-- Signed in: the user's email, linking to their account page.
+- Signed out: **Home** and a **Login** link to
+  `/users/login/?next=/readability-checker/`. After password sign-in, the user
+  returns to the checker. There is no **Readability Checker** item.
+- Signed in: the full menu, with **Readability Checker** marked as the current
+  page and **Account** showing the user's email.
 
-The header nav is hidden when printing, so the email doesn't appear on printed or
-saved reports. It doesn't show **All NOFOs** or admin links.
+The menu is hidden when printing, so the email doesn't appear on printed or saved
+reports.
 
 ## Word comparison save
 

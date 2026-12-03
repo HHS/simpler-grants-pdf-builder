@@ -29,6 +29,56 @@ def template_context(request):
         # Lazy, so only templates that render the banner (base.html) read the
         # Constance settings.
         "CHANGELOG_BANNER": SimpleLazyObject(get_changelog_banner),
+        # Lazy, so only templates that render the site menu read the checker
+        # switches.
+        "SITE_MENU": SimpleLazyObject(lambda: get_site_menu(request)),
+    }
+
+
+# Menu item (by key) that owns each URL namespace or root URL name.
+SITE_MENU_SECTIONS = {
+    "nofos": "home",
+    "compare": "compare",
+    "users": "account",
+    "index": "home",
+    "pdf_readability": "checker",
+}
+
+# The URL name that is each menu item's own page: aria-current="page" goes
+# only on the link to the page being viewed.
+SITE_MENU_PAGES = {
+    "home": {"nofo_index", "index"},
+    "compare": {"compare_index"},
+    "checker": {"pdf_readability"},
+    "account": {"user_view", "login"},
+}
+
+
+def get_site_menu(request):
+    """
+    Returns the site menu state for includes/site_menu.html (#1453).
+
+    - section: the menu item that owns the current page ("home", "compare",
+      "checker", "account" or None). It gets the USWDS usa-current class.
+    - current: the same key, but only when the page is that item's own page
+      (aria-current="page").
+    - checker_available: whether the Readability Checker link would open the
+      checker rather than its unavailable page for this viewer.
+    """
+    # Imported here so the context processor doesn't import the views module
+    # (and everything it pulls in) at settings load.
+    from .views import checker_access
+
+    match = getattr(request, "resolver_match", None)
+    namespace = getattr(match, "namespace", "") or ""
+    url_name = getattr(match, "url_name", "") or ""
+    section = SITE_MENU_SECTIONS.get(namespace or url_name)
+    current = section if url_name in SITE_MENU_PAGES.get(section, ()) else None
+    checker_available, _ = checker_access(request)
+    return {
+        "section": section,
+        "current": current,
+        "checker_available": checker_available,
     }
 
 

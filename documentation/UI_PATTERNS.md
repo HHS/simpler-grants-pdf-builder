@@ -497,22 +497,72 @@ keeps 1.5rem at every width. The notice's wording is
 limited by the [upload privacy notice](readability/PDF_READABILITY_PILOT.md#upload-privacy-notice)
 rules. See [the before-and-after review](review-evidence/1329/README.md).
 
-## Readability Checker header account item
+<a id="site-menu"></a>
 
-The [checker header](../nofos/bloom_nofos/templates/pdf_readability_base.html)
-reuses the account item from the Builder header
-([`base.html`](../nofos/bloom_nofos/templates/base.html)): a `usa-nav` with one
-`usa-nav__primary-item`. Signed out, it shows **Login**, linking to
-`users:login` with `?next=/readability-checker/` so password sign-in returns to
-the checker. Signed in, it shows the user's email with visually hidden "Your
-account" text, linking to `users:user_view`. The unavailable page uses the same
-header, so a signed-out visitor can sign in from there.
+## Site menu
 
-Don't add **All NOFOs**, NOFO Compare or admin links; the checker isn't a Builder
-workspace. Keep `no-print` on the nav so the email isn't printed on saved
-reports. The page already sends `Cache-Control: no-store`, so one user's email
-can't be served to another from a cache. See
-[signed-in access](readability/AUTHENTICATED_PDF_READABILITY_PILOT.md#header).
+The Builder header ([`base.html`](../nofos/bloom_nofos/templates/base.html)) and
+the [Readability Checker header](../nofos/bloom_nofos/templates/pdf_readability_base.html)
+render the same include,
+[`includes/site_menu.html`](../nofos/bloom_nofos/templates/includes/site_menu.html)
+(#1453). It is the [USWDS header](https://designsystem.digital.gov/components/header/)
+(basic) with a **Menu** button at every screen width: the header shows only the
+site name and **Menu**, and every link lives in the USWDS menu panel. The NOFO
+preview and export pages keep their own toolbar headers.
+
+| Item | Shown to | Current (`usa-current`) on |
+| --- | --- | --- |
+| **Home** (`index`) | Everyone | All NOFOs and other `nofos:` pages |
+| **Compare** | Signed-in users | `compare:` pages |
+| **Readability Checker** | Signed-in users, while `checker_access()` allows them | The checker |
+| **Admin** | Superusers | — |
+| **Account** (with email) / **Login** | Signed in / signed out | `users:` pages |
+
+- **Readability Checker** is never shown to signed-out visitors, even with the
+  public switch on: the anonymous route stays out of navigation (see the
+  [release gates](readability/PDF_READABILITY_PILOT.md)). It is also hidden
+  whenever the link would open the unavailable page.
+- **Admin** is a USWDS accordion button inside the panel. It holds the admin
+  links for the object being viewed (Subsection, Section, NOFO or Document, as the
+  old header showed them) plus **Django admin**.
+- The current item gets `usa-current`: blue, bold and a left bar, so colour isn't
+  the only cue. `aria-current="page"` goes only on the link to the page being
+  viewed: a NOFO edit page highlights **Home** without `aria-current`. Menu state
+  comes from `SITE_MENU` in
+  [`context_processors.py`](../nofos/bloom_nofos/context_processors.py).
+- Keep the USWDS focus ring (4px `#2491ff`); don't override `outline` in the
+  header. A "Skip to main content" link (`usa-skipnav`) comes before the gov
+  banner, targeting `<main id="main-content">`. It lives in the header blocks, not
+  `base_barebones.html`, so it never reaches NOFO documents.
+- Keep `no-print` on the menu so the signed-in email isn't printed. The checker
+  sends `Cache-Control: no-store`, so one user's email can't be served to another
+  from a cache. Signed out, the checker's **Login** link adds
+  `?next=/readability-checker/`.
+
+USWDS has no menu-only desktop layout. The **Site menu** rules in
+[`styles.css`](../nofos/bloom_nofos/static/styles.css) switch off its ≥64em
+header layout and the 42.5em override in `shared.css` for `.site-header` only.
+The USWDS JavaScript is unchanged: it reads whether the panel is open from CSS
+(the close button's visibility), not the window width. It moves focus to
+**Close**, keeps focus in the panel, makes the page behind inert, and returns
+focus to **Menu** on Escape or **Close**.
+
+### With the Contents side navigation
+
+On NOFO edit pages, the floating Contents side navigation is a separate,
+non-modal panel of in-page links. Only one panel may be open: while the site menu
+is open, `body.usa-js-mobile-nav--active #side-nav-container` hides the Contents
+toggle, whose `z-top` would otherwise sit above the menu overlay.
+
+### Verify
+
+1. Open and close **Menu** with the keyboard at 100%, 200% and 400% zoom: focus
+   moves to **Close**, stays in the panel, and Escape returns it to **Menu**.
+2. Check the current item and `aria-current` on All NOFOs, a NOFO edit page,
+   Compare, the checker and the account page.
+3. As a superuser, expand **Admin** on a subsection page and check its links.
+4. On a NOFO edit page, open **Menu** and confirm the Contents toggle is hidden.
+5. Press Tab once on any page: **Skip to main content** appears.
 
 ## Leftover template instruction warning after Word import
 

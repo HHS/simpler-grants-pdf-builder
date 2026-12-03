@@ -450,6 +450,206 @@ details > summary > span:hover {
   text-decoration: underline;
 }
 
+/*
+  Site menu (#1453): a USWDS Menu button at every screen width.
+  See documentation/UI_PATTERNS.md § Site menu.
+
+  USWDS is mobile-first, so its base styles already describe the menu panel.
+  These rules switch off the USWDS desktop (>=64em) header layout and the
+  42.5em "Keep the menu around for longer" override in shared.css for the
+  site header only. The USWDS JavaScript needs no change: it reads whether the
+  panel is open from CSS (the close button's visibility), not the window width.
+*/
+.site-header .usa-nav-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.site-header.usa-header--basic .usa-navbar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  border-bottom: none;
+}
+
+.site-header .usa-logo {
+  flex: 1 1 0%;
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}
+
+.site-header .usa-menu-btn {
+  display: block;
+}
+
+.site-header .usa-nav__close {
+  display: flex;
+}
+
+.site-header.usa-header--basic .usa-nav {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 500;
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  float: none;
+  width: 15rem;
+  padding: 1rem;
+  overflow-y: auto;
+  border-right: 0;
+  background-color: white;
+}
+
+.site-header.usa-header--basic .usa-nav.is-visible {
+  display: flex;
+  animation: slidein-left 0.3s ease-in-out;
+}
+
+@media (prefers-reduced-motion) {
+  .site-header.usa-header--basic .usa-nav.is-visible {
+    animation: none;
+  }
+}
+
+.site-header .usa-nav .usa-nav__primary {
+  display: block;
+  width: 100%;
+  margin-top: 1.5rem;
+}
+
+.site-header .usa-nav .usa-nav__primary-item {
+  position: static;
+  border-top: 1px solid #dfe1e2;
+  font-size: 1.06rem;
+  line-height: 1.2;
+}
+
+.site-header .usa-nav .usa-nav__primary > .usa-nav__primary-item > a {
+  display: block;
+  height: auto;
+  padding: 0.75rem 1rem;
+  color: #565c65;
+  font-weight: 400;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.site-header .usa-nav .usa-nav__primary > .usa-nav__primary-item > a:hover {
+  background-color: #f0f0f0;
+  color: #005ea2;
+}
+
+/* Current section: blue, bold and a left bar, so colour is not the only cue. */
+.site-header .usa-nav .usa-nav__primary > .usa-nav__primary-item > a.usa-current {
+  position: relative;
+  color: #005ea2;
+  font-weight: 700;
+}
+
+.site-header .usa-nav .usa-nav__primary-item > .usa-current::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 0.25rem;
+  right: auto;
+  bottom: 0.25rem;
+  left: 0;
+  width: 0.25rem;
+  height: auto;
+  border-radius: 99rem;
+  background-color: #005ea2;
+}
+
+.site-header .usa-nav .usa-nav__link:hover::after {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .site-header .usa-nav .usa-nav__primary-item > .usa-current::after {
+    background-color: ButtonText;
+  }
+}
+
+/* Admin: an expandable section inside the panel, not a dark dropdown. */
+.site-header .usa-nav .usa-nav__primary button.usa-accordion__button {
+  height: auto;
+  padding: 0.75rem 3rem 0.75rem 1rem;
+  color: #565c65;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: 1.2;
+  background-color: transparent;
+  background-image: url("/static/img/usa-icons/add.svg");
+  background-position: right 1rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25rem;
+}
+
+.site-header .usa-nav .usa-nav__primary button.usa-accordion__button[aria-expanded="true"] {
+  color: #005ea2;
+  background-color: #f0f0f0;
+  background-image: url("/static/img/usa-icons/remove.svg");
+}
+
+.site-header .usa-nav .usa-nav__primary button.usa-accordion__button span {
+  padding-right: 0;
+}
+
+.site-header .usa-nav .usa-nav__primary button.usa-accordion__button span::after {
+  display: none;
+}
+
+.site-header .usa-nav .usa-nav__submenu {
+  position: static;
+  z-index: auto;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.site-header .usa-nav .usa-nav__submenu-item {
+  border-top: 1px solid #dfe1e2;
+  font-size: 0.93rem;
+}
+
+.site-header .usa-nav .usa-nav__submenu .usa-nav__submenu-item a {
+  display: block;
+  padding: 0.5rem 1rem 0.5rem 2rem;
+  color: #565c65;
+  line-height: 1.3;
+}
+
+.site-header .usa-nav .usa-nav__submenu .usa-nav__submenu-item a:hover {
+  background-color: #f0f0f0;
+  color: #005ea2;
+  text-decoration: none;
+}
+
+.site-header .usa-nav .usa-nav__submenu .usa-nav__submenu-item a:focus {
+  outline-offset: 0;
+}
+
+.site-header__email {
+  display: block;
+  margin-top: 0.35rem;
+  color: #565c65;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+/* Only one panel at a time: hide the NOFO edit page Contents toggle while the
+   site menu is open. Its z-top would otherwise sit above the menu overlay. */
+body.usa-js-mobile-nav--active #side-nav-container {
+  display: none;
+}
+
 .back-link {
   position: relative;
   z-index: 25;

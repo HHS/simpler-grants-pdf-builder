@@ -128,7 +128,10 @@ def checker_access(request):
 @require_http_methods(["GET", "POST"])
 @csrf_exempt
 def pdf_readability(request):
-    """Deliberately unlinked entry point for one ephemeral readability report.
+    """Entry point for one ephemeral readability report.
+
+    Signed-out visitors get no link to it; the site menu links it for signed-in
+    users while the checker is available to them (#1453).
 
     The public switch opens it to everyone. The signed-in switch keeps it open
     to signed-in users while the public switch is off.
