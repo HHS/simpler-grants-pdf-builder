@@ -1,6 +1,7 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from constance.test import override_config
 from django.contrib.auth.models import Permission
 from django.db import connection
@@ -62,6 +63,41 @@ class ReadabilityOverviewTests(TestCase):
 
     def url(self):
         return reverse("nofos:builder_metrics_readability_scores")
+
+    def test_print_action_is_between_the_history_and_report_controls(self):
+        for url, history, next_selector, button_id in (
+            (
+                reverse("nofos:builder_metrics"),
+                "How historical metrics are preserved",
+                "#metrics-filter",
+                "metrics-print",
+            ),
+            (
+                self.url(),
+                "How saved readability metrics are preserved",
+                ".scores-scroll",
+                None,
+            ),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                soup = BeautifulSoup(response.content, "html.parser")
+                (button,) = soup.select("button.metrics-report-print")
+                self.assertEqual(button.get_text(strip=True), "Print this page")
+                self.assertEqual(button["type"], "button")
+                self.assertEqual(button["onclick"], "window.print()")
+                self.assertEqual(button.get("id"), button_id)
+                self.assertIn("usa-button--outline", button["class"])
+                self.assertEqual(
+                    button.find_previous_sibling("details").summary.get_text(
+                        strip=True
+                    ),
+                    history,
+                )
+                self.assertEqual(
+                    button.find_next_sibling(), soup.select_one(next_selector)
+                )
 
     def test_latest_two_not_latest_complete_and_unsaved_not_included(self):
         self.checkpoint(value=120, offset=0)
