@@ -15,7 +15,7 @@ disclosure, issue-list and shared-guidance components.
 
 ## Typography when an editor loads Bootstrap
 
-The [root README's USWDS implementation note](../README.md#a-note-on-our-implementation-of-the-us-web-design-system-uswds)
+The [local development guide](LOCAL_DEVELOPMENT.md#maintain-the-us-web-design-system-assets)
 explains the bundled static assets and how to update them. This section covers
 using those existing utilities consistently; it does not introduce a Sass or
 frontend build requirement.

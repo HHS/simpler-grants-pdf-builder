@@ -44,7 +44,7 @@ Composer is intentionally positioned as a **starting point for authoring**, not 
 
 ## Using Composer
 
-Follow the startup steps to get the app running [in the main README.md](https://github.com/HHS/simpler-grants-pdf-builder/blob/main/README.md#build-and-run-locally-with-poetry).
+Follow the [local development guide](../../documentation/LOCAL_DEVELOPMENT.md#run-with-poetry) to start the app.
 
 Once it is running, you can visit the System Admin dashboard at:
 
