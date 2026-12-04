@@ -22,19 +22,22 @@ account for every import transformation or establish complete source fidelity.
 | --- | --- |
 | Converted tables | Ordered row/cell text, cell tag (`th`/`td`), row/column spans, scope, headers and cell IDs; this is not full header-association validation |
 | Converted ordered lists | Ordered item text/value, list start/type and reversed attribute |
-| Converted links | Exact authored `href` values, occurrence count and sequence |
+| Converted links | Exact destinations in order, or a renamed internal bookmark with the same unique heading target and the same authored link text |
 | Converted images | Exact `src` values, occurrence count and sequence |
 | Direct local HTML resources | Resolve direct `/static/` stylesheet/image references with existing static finders; hash bounded file bytes without fetching URLs |
 
 Generated tables/navigation may add output elements. The comparison looks for
 the entire converted sequence in order, allowing extras between matches, and
-checks duplicate occurrence counts. A pass means that exact converted sequence
-was observed in the output, not that its semantic origin was independently
-mapped. Repeated matching content elsewhere could satisfy this observation.
+checks duplicate occurrence counts. For a Word heading bookmark, the source
+anchor must be attached to a uniquely named heading; the rendered authored
+link must have the same text and resolve to the same unique heading. Generated
+navigation, missing and ambiguous destinations cannot verify a rename. Empty
+bookmarks are targets, not outbound links. Other supported matches are scoped
+observations and may repeat elsewhere in the document.
 This is why these passes cannot clear the overall fidelity blockers.
 Text/attribute values are not whitespace-normalized, lowercased or fuzzily matched.
 Table captions, complete heading/prose coverage, unordered lists, paragraph
-boundaries, link text, image alt text, CSS list markers and visual layout are not
+boundaries, non-heading link text, image alt text, CSS list markers and visual layout are not
 verified by these inventories.
 
 ## How to interpret the report

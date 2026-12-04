@@ -49,6 +49,8 @@ os.environ["AWS_EC2_METADATA_DISABLED"] = "true"
 from .settings import *  # noqa: E402,F403 # isort: skip
 
 DESIGN_PILOT_ENABLED = True
+DESIGN_PILOT_HANDOFF_ROLE = "issuer"
+DESIGN_PILOT_LOCAL_ASSETS_ONLY = True
 DESIGN_PILOT_ROOT = _root
 DEBUG = False
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]

@@ -1,7 +1,13 @@
 {% extends 'nofos/design_pilot_base.html' %}
 {% block pilot_content %}
 <h1 class="font-heading-xl text-bold">Try a synthetic Word import</h1>
-<p>This local pilot keeps candidates in a separate database. Use invented information only. No PDF rendering, acceptance or transfer is available.</p>
+<p>This local pilot keeps candidates in a separate database. Use invented information only. No PDF is rendered and nothing is transferred automatically.</p>
+{% if discarded %}
+<div class="usa-alert usa-alert--success margin-y-2" role="status"><div class="usa-alert__body">
+  <h2 class="usa-alert__heading text-bold">Candidate discarded</h2>
+  <p class="usa-alert__text">The candidate and its saved draft were removed from this local pilot. Your original Word file was not deleted.</p>
+</div></div>
+{% endif %}
 <form method="post" enctype="multipart/form-data" class="usa-form">
 {% csrf_token %}
 {% include 'includes/file_input.html' with id='source' name='source' label='Synthetic NOFO Word document' hint='Choose a .docx file, no larger than 1 MB.' accept='.docx' error=upload_error %}

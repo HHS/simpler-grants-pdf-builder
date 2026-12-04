@@ -28,6 +28,11 @@ def template_context(request):
         "DESIGN_HANDOFF_ENABLED": SimpleLazyObject(
             lambda: config.HHS_NOFO_DESIGN_HANDOFF_ENABLED
         ),
+        "DESIGN_PILOT_LOCAL_ASSETS_ONLY": getattr(
+            settings, "DESIGN_PILOT_LOCAL_ASSETS_ONLY", False
+        ),
+        "DESIGN_PILOT_PDF_DISABLED": getattr(settings, "DESIGN_PILOT_HANDOFF_ROLE", "")
+        in {"issuer", "receiver"},
         "VERSION": get_version(),
         # Lazy, so only templates that render the banner (base.html) read the
         # Constance settings.

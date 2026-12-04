@@ -10,6 +10,7 @@
       </div>
     {% endif %}
     <p>Check the NOFO and destination group before creating an editable draft. This does not publish anything.</p>
+    {% if trusted_receiver %}<p>Builder verified that the trusted local source sealed this accepted design for this instance.</p>{% endif %}
     <dl>
       <dt>Title</dt><dd>{{ proposal.title }}</dd>
       <dt>Opportunity number</dt><dd>{{ proposal.number }}</dd>
@@ -56,7 +57,7 @@
     <form method="post" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
       <input type="hidden" name="action" value="preview">
-      {% include "includes/file_input.html" with id="handoff" label="Choose a Builder design file" hint="Choose a Builder design JSON file with no images, up to 256 KB." accept=".json,application/json" error=error only %}
+      {% include "includes/file_input.html" with id="handoff" label="Choose a Builder design file" hint=upload_hint accept=".json,application/json" error=error only %}
       <button class="usa-button margin-top-3" type="submit">Continue</button>
     </form>
   {% endif %}

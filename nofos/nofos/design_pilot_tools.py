@@ -30,6 +30,7 @@ def issue_access(user, candidate_id):
     """Trusted human operation. Return plaintext once; persist its digest only."""
     with transaction.atomic():
         run = host.owned_candidate(user, candidate_id)
+        host.require_unsealed(run)
         host.snapshot(run)
         token = secrets.token_urlsafe(32)
         expires = timezone.now() + LIFETIME

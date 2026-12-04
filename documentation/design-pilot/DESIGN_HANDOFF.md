@@ -19,6 +19,75 @@ emitted by Builder's Word converter. It does not support raw HTML, images,
 template variables, or arbitrary table attributes. Version 1 files are still
 accepted without these version 2 fields and markers.
 
+## Synthetic pilot contract: carry an accepted snapshot between two local instances
+
+This is the contract for the integrated synthetic walkthrough, not a deployed
+feature or permission to connect to a real Builder environment.
+Keep the existing format-validation download separate; a file that merely says
+it was accepted never qualifies for the trusted path.
+
+- **Source authority.** The signed-in candidate owner first accepts the current
+  render and finding versions. A separate explicit seal-and-download action
+  recomputes those versions, checks current ownership and the persisted acceptance,
+  and runs existing format preflight. In the same SQLite transaction, store a
+  single immutable transfer snapshot and freeze the candidate. Candidate-tool
+  credentials never reach this action or the signing key.
+- **Destination authority.** Carry the JSON by hand. The designated receiving
+  instance holds only a pinned local source public key, and accepts only signed
+  packages addressed to its own configured identifier. The signature binds the
+  exact validated payload, source candidate/revision, acceptance evidence and
+  transfer ID. Verify at both preview and confirmation, along with the receiving
+  operator's current group and permission. The file does not grant group access.
+- **Freshness and retries.** Before sealing, edits or changed evidence make an old
+  acceptance unusable. After sealing, there is no edit, reopen or discard through
+  either human or agent routes; a retry only returns the stored bytes. This is
+  what makes offline verification possible without pretending that a signature
+  can query current source state. A local issuer key/configuration reset takes
+  outstanding packages out of trust; do not offer a per-file offline revocation
+  promise. Receiver confirmation uses a unique transfer identity in its own
+  database and read-back validation; an exact retry returns its one existing
+  authorized draft, not a duplicate or an overwrite.
+- **Discard and recovery.** Only unaccepted, unsealed synthetic candidates can
+  be discarded, with explicit confirmation and a stale-revision check. Cancel
+  writes nothing. Confirm removes only the candidate and its owned draft from
+  the source database. Verify transaction races with acceptance/sealing. Do not
+  implement rollback by deleting a destination draft.
+- **Scope.** Continue to use the existing image-free editable payload, with
+  Builder-owned static assets supplied by the receiving installation. Compare
+  supported assets, fields and native HTML on both isolated instances, including
+  internal links. Unsupported assets fail preflight. No shared database, API
+  credentials, live service call, filesystem paths in packages, PDF or
+  production runtime are required.
+
+The signed artifact is evidence that this configured source sealed one accepted
+snapshot. It is not clearance, a production approval, or general-purpose operator
+identity federation. Product review should verify that the source freeze is clear
+before the irreversible local seal action.
+
+### Configure the two scratch profiles
+
+Create two separate, owner-only (mode 0700) scratch directories and run the
+existing isolated setup and migration steps for each. Set
+`DESIGN_PILOT_ROOT` to the appropriate directory on every command. Use
+`bloom_nofos.design_pilot_settings` for the source and
+`bloom_nofos.design_pilot_receiver_settings` for the receiver. Start them on
+distinct loopback ports.
+
+An operator provisions an Ed25519 key pair and a random 32-character lowercase
+hex receiver ID for this trial. The ID goes in the `handoff-recipient` text file
+in both directories. Put the raw 32-byte private key in the mode-0600
+`handoff-private-key` file in the source directory, and put only the raw
+32-byte public key in `handoff-trusted-public-key` in the receiver directory.
+Never share these scratch directories, use the same directory for both sides,
+or reuse any production keys. The receiving instance refuses to trust a
+directory containing a private key.
+
+On the receiver only, locally enable the handoff switch and grant the receiver
+operator permission as described below. That profile requires a sealed file
+even if the ordinary image-free importer is enabled. Applications running
+without the explicit receiver profile retain the existing behavior; they
+cannot substitute a plain handoff for a sealed local transfer.
+
 ## Enable, review, and roll back
 
 Enable **HHS_NOFO_DESIGN_HANDOFF_ENABLED** in Constance and grant selected
@@ -94,3 +163,6 @@ agent's permissions or require giving it any Builder credential.
 
 See the [synthetic browser verification](../review-evidence/1149/README.md)
 for the upload, preview, confirmation, and retry checks.
+
+See the [integrated two-instance walkthrough](../review-evidence/1151/README.md)
+for sealed transfer, receiver verification, and editable draft evidence.

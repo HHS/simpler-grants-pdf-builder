@@ -313,16 +313,31 @@ def validate(package, user):
 
 
 @transaction.atomic
-def confirm(package, user):
+def confirm(package, user, *, seal_id=None, artifact_digest=None):
     nofo, sections = validate(package, user)
+    fingerprint = artifact_digest if seal_id else digest(package)
+    lookup = (
+        {"seal_id": seal_id}
+        if seal_id
+        else {
+            "destination_group": user.group,
+            "digest": fingerprint,
+        }
+    )
     receipt, created = DesignHandoffReceipt.objects.get_or_create(
-        destination_group=user.group,
-        digest=digest(package),
-        defaults={"source_revision": package["source_revision"], "confirmed_by": user},
+        **lookup,
+        defaults={
+            "destination_group": user.group,
+            "digest": fingerprint,
+            "source_revision": package["source_revision"],
+            "confirmed_by": user,
+        },
     )
     if not created:
         if (
-            not receipt.nofo
+            receipt.digest != fingerprint
+            or receipt.destination_group != user.group
+            or not receipt.nofo
             or receipt.nofo.archived
             or receipt.nofo.group != user.group
         ):

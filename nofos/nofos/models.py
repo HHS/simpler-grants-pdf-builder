@@ -620,6 +620,7 @@ class DesignHandoffReceipt(models.Model):
     destination_group = models.CharField(max_length=16)
     digest = models.CharField(max_length=64)
     source_revision = models.CharField(max_length=64)
+    seal_id = models.UUIDField(null=True, unique=True, editable=False)
     confirmed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL
     )
@@ -2083,6 +2084,31 @@ class DesignPilotAcceptance(models.Model):
                 name="design_pilot_acceptance_once",
             )
         ]
+
+
+class DesignPilotSeal(models.Model):
+    """One immutable sealed artifact for the accepted synthetic candidate."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    candidate = models.OneToOneField(
+        DesignPilotCandidate, on_delete=models.PROTECT, related_name="seal"
+    )
+    acceptance = models.OneToOneField(DesignPilotAcceptance, on_delete=models.PROTECT)
+    artifact = models.BinaryField(editable=False)
+
+
+class DesignPilotDiscard(models.Model):
+    """Local retry marker without the discarded content or source filename."""
+
+    candidate_id = models.UUIDField(primary_key=True, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    owner_group = models.CharField(max_length=32)
+    revision = models.CharField(max_length=64)
+    source_fingerprint = models.CharField(max_length=64)
+    discarded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["owner", "source_fingerprint"])]
 
 
 class WordComparison(models.Model):

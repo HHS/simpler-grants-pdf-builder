@@ -19,9 +19,11 @@
 <p>Source SHA-256: <code style="overflow-wrap:anywhere">{{ run.source_sha256 }}</code></p>
 <p>Candidate: <code style="overflow-wrap:anywhere">{{ run.pk }}</code><br>Current revision: <code style="overflow-wrap:anywhere">{{ revision }}</code></p>
 <div class="usa-alert {% if report.acceptance %}usa-alert--success{% else %}usa-alert--info{% endif %} margin-y-2" role="status"><div class="usa-alert__body">
-<h2 class="usa-alert__heading text-bold">{{ report.status }}</h2>
+<h2 class="usa-alert__heading text-bold">{% if seal %}Sealed for local handoff{% else %}{{ report.status }}{% endif %}</h2>
 <p class="usa-alert__text">Import processing is complete. This candidate is in private local staging, not a production NOFO. No model has run.</p>
-{% if report.acceptance %}
+{% if seal %}
+<p class="usa-alert__text">The exact accepted snapshot is frozen. To make further changes, import a revised synthetic Word source as a new candidate.</p>
+{% elif report.acceptance %}
 <p class="usa-alert__text">Accepted by {{ report.acceptance.actor.email }} on {{ report.acceptance.created }} This records a local design decision only. Nothing was transferred or published.</p>
 {% else %}
 <p class="usa-alert__text">{{ report.blockers }} unresolved blocking finding{{ report.blockers|pluralize }} and {{ report.open_warnings }} unacknowledged warning{{ report.open_warnings|pluralize }}.</p>
@@ -33,13 +35,21 @@
 <p>HTML review is optional. It does not verify PDF pagination. External links are inactive in this preview; stored source content is unchanged.</p>
 <button class="usa-button" disabled>PDF unavailable</button>
 <p>DocRaptor is disabled in lower environments. Downloading a file does not accept, transfer, or publish this candidate.</p>
-{% if report.acceptance_available %}
+{% if report.acceptance_available and not seal %}
 <form method="post" action="{% url 'design_pilot:accept' run.pk %}" class="margin-bottom-2">
 {% csrf_token %}
 <input type="hidden" name="expected_revision" value="{{ revision }}">
 <input type="hidden" name="evidence_revision" value="{{ report.evidence_revision }}">
 <p id="accept-design-scope">Accept this version as design complete. This does not create a production draft, transfer a file, or publish anything. Editing the design will require a new review.</p>
 <button class="usa-button" type="submit" name="confirm" value="accept" aria-describedby="accept-design-scope">Accept design as complete</button>
+</form>
+{% endif %}
+{% if can_seal %}
+<form method="post" action="{% url 'design_pilot:sealed_file' run.pk %}" class="margin-bottom-2">
+{% csrf_token %}
+<input type="hidden" name="expected_revision" value="{% if seal %}{{ seal.acceptance.revision }}{% else %}{{ revision }}{% endif %}">
+<p id="seal-design-scope">{% if seal %}Download the same frozen design file for the configured local receiving Builder.{% else %}Sealing freezes this accepted version and ends agent access. It does not send the file or create a destination draft.{% endif %}</p>
+<button class="usa-button" type="submit" name="confirm" value="seal" aria-describedby="seal-design-scope">{% if seal %}Download sealed design again{% else %}Seal and download accepted design{% endif %}</button>
 </form>
 {% endif %}
 <form method="post" action="{% url 'design_pilot:design_file' run.pk %}">
@@ -56,7 +66,7 @@
 <p style="overflow-wrap:anywhere">{{ finding.evidence }}</p><p>{{ finding.action }}</p>
 {% if finding.section_id %}<a href="#section-{{ finding.section_id }}">Review affected section</a>{% endif %}
 {% if finding.decision %}<p>{{ finding.decision.get_kind_display }} by {{ finding.decision.actor.email }} on {{ finding.decision.created }}: {{ finding.decision.reason }}</p>
-{% elif finding.severity == 'warning' or finding.manual_check %}
+{% elif not seal and finding.severity == 'warning' or not seal and finding.manual_check %}
 <form class="usa-form" method="post" action="{% if finding.manual_check %}{% url 'design_pilot:verify_finding' run.pk %}{% else %}{% url 'design_pilot:acknowledge' run.pk %}{% endif %}">{% csrf_token %}
 <input type="hidden" name="expected_revision" value="{{ revision }}"><input type="hidden" name="evidence_revision" value="{{ report.evidence_revision }}"><input type="hidden" name="finding_id" value="{{ finding.id }}"><input type="hidden" name="finding_digest" value="{{ finding.digest }}">
 <label class="usa-label" for="ack-{{ finding.id }}">{% if finding.manual_check %}What did you compare, and what did you verify?{% else %}Why can this warning be acknowledged?{% endif %}</label><textarea class="usa-textarea" id="ack-{{ finding.id }}" name="reason" maxlength="500" required>{{ finding.draft_reason }}</textarea>
@@ -74,6 +84,7 @@
 {% for section in review_sections %}<details class="margin-y-2"><summary>{{ section.name }}</summary><div id="section-{{ section.pk }}">
 {% for subsection in section.subsections.all %}<h3 class="font-heading-md text-bold">{{ subsection.name }}</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ subsection.body }}</pre>{% endfor %}</div></details>{% endfor %}
 <details class="margin-y-2"><summary>Retained Word conversion output (read-only)</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ run.conversion_html }}</pre></details>
+{% if not seal %}
 <h2 class="font-heading-lg text-bold margin-top-4">Theme</h2>
 <form class="usa-form" method="post" action="{% url 'design_pilot:operation' run.pk %}">
 {% csrf_token %}<input type="hidden" name="candidate_id" value="{{ run.pk }}"><input type="hidden" name="expected_revision" value="{{ revision }}"><input type="hidden" name="operation" value="set_theme">
@@ -112,4 +123,8 @@
 <label class="usa-label" for="width-{{ section.pk }}">{{ section.name }}: table width</label><select class="usa-select" id="width-{{ section.pk }}" name="value"><option value="false" {% if 'section--tables-full-width' not in section.html_class %}selected{% endif %}>Standard</option><option value="true" {% if 'section--tables-full-width' in section.html_class %}selected{% endif %}>Full width</option></select>
 <label class="usa-label" for="reason-{{ section.pk }}">Reason for this change</label><input class="usa-input" id="reason-{{ section.pk }}" name="reason" maxlength="500" required><button class="usa-button margin-top-2">Save table width</button>
 </form>{% endfor %}
+{% endif %}
+{% if not seal and not report.acceptance and not report.prior_acceptance %}
+<p><a class="usa-link" href="{% url 'design_pilot:discard' run.pk %}">Discard unaccepted candidate</a></p>
+{% endif %}
 {% endblock %}
