@@ -281,4 +281,4 @@ If a fix needs to bypass the normal PR flow (e.g. a critical production bug), pr
 
 - [HHS/simpler-grants-gov](https://github.com/HHS/simpler-grants-gov) — monorepo where deploy workflows live
 - [DEVELOPMENT.md (simpler-grants-gov)](https://github.com/HHS/simpler-grants-gov/blob/main/DEVELOPMENT.md) — broader development lifecycle documentation
-- [Local development setup](README.md) — how to run the NOFO Builder locally
+- [Local development setup](documentation/LOCAL_DEVELOPMENT.md) — how to run the NOFO Builder locally
