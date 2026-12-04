@@ -25,11 +25,27 @@ To run the pre-commit checks across the repository, run `poetry run pre-commit r
 
 ## Build and run with Docker
 
-From the repository root, run:
+This setup is for a quick local test. The `--rm` flag removes the container and its SQLite database when it stops, including any users and NOFOs created during the session. Use the [Poetry setup](#run-with-poetry) to keep your local data between sessions.
+
+From the repository root, build the image:
 
 ```sh
 docker build -t nofo-builder:local .
-docker run --rm --name nofo-builder -p 8000:8000 --env-file nofos/bloom_nofos/.env nofo-builder:local
+```
+
+Create a separate environment file for Docker. Docker preserves quotes in values passed through `--env-file`, so leave `DATABASE_URL` and `API_TOKEN` empty after the equals sign. These values select SQLite and disable API access.
+
+```sh
+nofo_docker_env=$(mktemp)
+cat > "$nofo_docker_env" <<'EOF'
+DEBUG=1
+DATABASE_URL=
+API_TOKEN=
+EOF
+
+docker run --rm --name nofo-builder -p 127.0.0.1:8000:8000 \
+  --env-file "$nofo_docker_env" nofo-builder:local
+rm -f "$nofo_docker_env"
 ```
 
 In a second terminal, run `docker exec nofo-builder db-migrate` to initialize the container database. Then open [NOFO Builder on localhost](http://localhost:8000/). For hosted environments, see the [deployment guide](../DEPLOYMENT.md#deployment).
