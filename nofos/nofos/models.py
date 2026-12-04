@@ -2039,7 +2039,7 @@ class DesignPilotCandidate(models.Model):
 
 
 class DesignPilotReviewDecision(models.Model):
-    """An attributable warning acknowledgment, never design acceptance."""
+    """An attributable finding decision, never design acceptance."""
 
     candidate = models.ForeignKey(
         DesignPilotCandidate, on_delete=models.CASCADE, related_name="review_decisions"
@@ -2049,6 +2049,11 @@ class DesignPilotReviewDecision(models.Model):
     finding_digest = models.CharField(max_length=64)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     reason = models.CharField(max_length=500)
+    kind = models.CharField(
+        max_length=12,
+        choices=[("acknowledged", "Acknowledged"), ("verified", "Verified")],
+        default="acknowledged",
+    )
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2056,6 +2061,26 @@ class DesignPilotReviewDecision(models.Model):
             models.UniqueConstraint(
                 fields=["candidate", "revision", "finding_id", "finding_digest"],
                 name="design_review_decision_once",
+            )
+        ]
+
+
+class DesignPilotAcceptance(models.Model):
+    """Acceptance of one local revision and its evidence, not transfer authority."""
+
+    candidate = models.ForeignKey(
+        DesignPilotCandidate, on_delete=models.CASCADE, related_name="acceptances"
+    )
+    revision = models.CharField(max_length=64)
+    evidence_revision = models.CharField(max_length=64)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["candidate", "revision", "evidence_revision"],
+                name="design_pilot_acceptance_once",
             )
         ]
 

@@ -1,4 +1,4 @@
-"""Revision-bound synthetic review evidence; no acceptance or content editing."""
+"""Revision-bound review and human decisions for the isolated synthetic pilot."""
 
 import hashlib
 import json
@@ -9,7 +9,7 @@ from . import design_pilot_host as host
 from .design_candidate import DesignRequestError
 from .design_fidelity import inspect as inspect_fidelity
 from .metadata_provenance import check_trace
-from .models import DesignPilotReviewDecision
+from .models import DesignPilotAcceptance, DesignPilotReviewDecision
 from .nofo import (
     find_broken_links,
     find_endnote_issues,
@@ -17,6 +17,19 @@ from .nofo import (
     find_same_or_higher_heading_levels_consecutive,
 )
 from .pdf_metadata import PDF_METADATA_FIELDS, is_missing_pdf_metadata_value
+
+MANUAL_CHECKS = {
+    "source-import": (
+        "Compare the original Word file with the saved content and metadata. "
+        "Record what you checked and explain any differences using the import rules. "
+        "If anything is missing or unexplained, correct the source instead."
+    ),
+    "assets-links": (
+        "Compare source links and assets with the saved candidate. Check internal "
+        "destinations and local assets, and compare external addresses without "
+        "opening them. If there are no source links or assets, state how you checked."
+    ),
+}
 
 
 def _finding(
@@ -67,8 +80,9 @@ def report(run):
             "not_assessed",
             "blocking",
             "Source and import",
-            "Original Word bytes and conversion output are retained. Differences have not been reconciled against import rules.",
-            "Source-to-import verification is still needed before acceptance. Acknowledgment cannot replace that check.",
+            "Builder retains the original Word bytes and conversion output but does not automatically reconcile every difference.",
+            MANUAL_CHECKS["source-import"],
+            evidence_digest=hashlib.sha256(run.conversion_html.encode()).hexdigest(),
         ),
         _finding(
             "assets-links",
@@ -77,7 +91,7 @@ def report(run):
             "blocking",
             "Assets and links",
             "The HTML preview filters external navigation and resources. Internal-link diagnostics do not prove complete link or asset fidelity.",
-            "Complete technical asset/link verification before acceptance. Do not enable network access to clear this finding.",
+            MANUAL_CHECKS["assets-links"],
         ),
         _finding(
             "pdf",
@@ -229,6 +243,7 @@ def report(run):
     }
     for item in findings:
         item["decision"] = decisions.get((item["id"], item["digest"]))
+        item["manual_check"] = MANUAL_CHECKS.get(item["id"])
         item["status_label"] = {
             "pass": "Passed",
             "fail": "Needs correction",
@@ -245,21 +260,49 @@ def report(run):
     evidence_revision = hashlib.sha256(
         json.dumps([(f["id"], f["digest"]) for f in findings], sort_keys=True).encode()
     ).hexdigest()
+    blockers = sum(
+        f["severity"] == "blocking"
+        and not (
+            f["manual_check"] and f["decision"] and f["decision"].kind == "verified"
+        )
+        for f in findings
+    )
+    warnings = sum(f["severity"] == "warning" and not f["decision"] for f in findings)
+    ready = not blockers and not warnings
+    acceptance = (
+        run.acceptances.filter(revision=revision, evidence_revision=evidence_revision)
+        .select_related("actor")
+        .first()
+        if ready
+        else None
+    )
     return dict(
         revision=revision,
         evidence_revision=evidence_revision,
         findings=findings,
-        blockers=sum(f["severity"] == "blocking" for f in findings),
-        open_warnings=sum(
-            f["severity"] == "warning" and not f["decision"] for f in findings
+        blockers=blockers,
+        open_warnings=warnings,
+        status=(
+            "Design accepted"
+            if acceptance
+            else "Ready for acceptance" if ready else "Ready for review"
         ),
-        status="Ready for review",
-        acceptance_available=False,
+        acceptance=acceptance,
+        prior_acceptance=not acceptance and run.acceptances.exists(),
+        acceptance_available=ready and not acceptance,
         changes=host.snapshot(run).read()["changes"],
     )
 
 
 def acknowledge(user, candidate_id, command):
+    return _record_finding(user, candidate_id, command, "acknowledged")
+
+
+def verify_finding(user, candidate_id, command):
+    return _record_finding(user, candidate_id, command, "verified")
+
+
+def _record_finding(user, candidate_id, command, kind):
     fields = {
         "expected_revision",
         "evidence_revision",
@@ -272,11 +315,9 @@ def acknowledge(user, candidate_id, command):
         or set(command) != fields
         or any(not isinstance(v, str) for v in command.values())
     ):
-        raise DesignRequestError(
-            "Use the current review form to acknowledge a warning."
-        )
+        raise DesignRequestError("Use the current finding form.")
     if not command["reason"].strip() or len(command["reason"]) > 500:
-        raise DesignRequestError("Explain the acknowledgment in 1 to 500 characters.")
+        raise DesignRequestError("Record what you checked in 1 to 500 characters.")
     with transaction.atomic():
         run = host.owned_candidate(user, candidate_id)
         current = report(run)
@@ -285,7 +326,7 @@ def acknowledge(user, candidate_id, command):
             or command["evidence_revision"] != current["evidence_revision"]
         ):
             raise DesignRequestError(
-                "This candidate or its checks changed. Return to review before acknowledging again."
+                "This candidate or its checks changed. Return to review before saving again."
             )
         finding = next(
             (
@@ -296,7 +337,17 @@ def acknowledge(user, candidate_id, command):
             ),
             None,
         )
-        if finding is None or finding["severity"] != "warning":
+        if kind == "verified" and (
+            finding is None
+            or not finding["manual_check"]
+            or finding["status"] != "not_assessed"
+        ):
+            raise DesignRequestError(
+                "Only the source and asset/link comparisons can be recorded here. Failed checks require correction and rechecking."
+            )
+        if kind == "acknowledged" and (
+            finding is None or finding["severity"] != "warning"
+        ):
             raise DesignRequestError(
                 "Only nonblocking warnings can be acknowledged. Blocking findings require correction and rechecking."
             )
@@ -308,7 +359,43 @@ def acknowledge(user, candidate_id, command):
             defaults={
                 "actor": host.current_owner(user),
                 "reason": command["reason"].strip(),
+                "kind": kind,
             },
         )
         # Retries never rewrite the original human's reason/time.
         return decision
+
+
+def accept(user, candidate_id, command):
+    if (
+        not isinstance(command, dict)
+        or set(command) != {"expected_revision", "evidence_revision", "confirm"}
+        or command["confirm"] != "accept"
+    ):
+        raise DesignRequestError(
+            "Use the current form to explicitly accept this design."
+        )
+    with transaction.atomic():
+        run = host.owned_candidate(user, candidate_id)
+        current = report(run)
+        if (
+            command["expected_revision"] != current["revision"]
+            or command["evidence_revision"] != current["evidence_revision"]
+        ):
+            raise DesignRequestError(
+                "This candidate or its checks changed. Review the current version before accepting it."
+            )
+        if current["blockers"] or current["open_warnings"]:
+            raise DesignRequestError(
+                "Resolve blocking findings and acknowledge open warnings before accepting this design."
+            )
+        # This profile only supports SQLite. Computing readiness and writing the
+        # immutable receipt in the same transaction prevents committing from a
+        # stale database snapshot if a concurrent edit wins the write lock.
+        receipt, _ = DesignPilotAcceptance.objects.get_or_create(
+            candidate=run,
+            revision=current["revision"],
+            evidence_revision=current["evidence_revision"],
+            defaults={"actor": host.current_owner(user)},
+        )
+        return receipt

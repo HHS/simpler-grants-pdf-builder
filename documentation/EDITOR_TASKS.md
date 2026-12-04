@@ -1189,6 +1189,17 @@ changes. Retrying an existing candidate does not add new defaults to it.
    review its latest state and enter the intended change again. An old HTML
    link must also be reopened from the current candidate.
 
+To finish the synthetic design, compare the original Word file with **Imported
+content for review** and **Saved metadata**. Record the two completed comparisons
+under **Findings and next steps**. These are records of checks you performed,
+not acknowledgments of missing evidence. Correct failed checks in the source
+and reimport; acknowledge only nonblocking warnings after reviewing them.
+When the page says **Ready for acceptance**, select **Accept design as complete**.
+The page shows who accepted the current version and when. If a design edit
+or changed checks invalidate it, review the current version, record the two
+comparisons again, and accept again.
+Opening HTML or generating a PDF is not required.
+
 To hand off the current synthetic design, select **Check and download design
 file** on the review page. Builder checks the file before downloading. If someone
 has changed the candidate, reopen its current review page first. Downloading
@@ -1202,8 +1213,9 @@ Returning to the candidate or uploading the same file will not repair it. The
 developer must remove the affected candidate and its associated NOFO before you
 upload the original file again; this removes that candidate's saved changes.
 
-**PDF unavailable** is expected. Cover changes, acceptance, publication,
-production transfer and discard are not implemented. The human
+**PDF unavailable** is expected. Acceptance is local and does not transfer or
+publish anything. Cover changes, production transfer and discard are not
+implemented. The human
 login is not an agent credential. Do not use ordinary editor tasks to bypass the
 local profile's restrictions. Stopping the server does not erase the scratch
 database or the source documents it contains.

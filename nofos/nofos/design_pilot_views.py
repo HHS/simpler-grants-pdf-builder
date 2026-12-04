@@ -16,6 +16,7 @@ from . import design_pilot_review as candidate_review
 from . import design_pilot_tools as tools
 from .design_candidate import DesignRequestError
 from .design_pilot_export import export_design
+from .pdf_metadata import PDF_METADATA_FIELDS
 
 
 class LocalPilotBoundary:
@@ -127,7 +128,7 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             if (
                 finding["id"] == draft.get("finding_id")
                 and finding["digest"] == draft.get("finding_digest")
-                and finding["severity"] == "warning"
+                and (finding["severity"] == "warning" or finding["manual_check"])
                 and not finding["decision"]
             ):
                 finding["draft_reason"] = draft.get("reason", "")
@@ -153,6 +154,20 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             "review_sections": run.nofo.sections.order_by(
                 "order", "pk"
             ).prefetch_related("subsections"),
+            "review_metadata": [
+                (label, getattr(run.nofo, field))
+                for field, label in (
+                    ("title", "Opportunity title"),
+                    ("number", "Opportunity number"),
+                    ("opdiv", "Operating division"),
+                    ("agency", "Agency"),
+                    ("subagency", "Subagency"),
+                    ("application_deadline", "Application deadline"),
+                    ("tagline", "Tagline"),
+                    ("assistance_listing_number", "Assistance Listing"),
+                    *PDF_METADATA_FIELDS,
+                )
+            ],
             "choices": host.candidate_capabilities(request.user, run)["choices"],
             "sections": run.nofo.sections.order_by("order", "pk"),
             "tool_access_status": access_status,
@@ -168,14 +183,24 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
 @pilot_view
 @require_POST
 def acknowledge(request, candidate_id):
+    return _finding_decision(request, candidate_id, candidate_review.acknowledge)
+
+
+@pilot_view
+@require_POST
+def verify_finding(request, candidate_id):
+    return _finding_decision(request, candidate_id, candidate_review.verify_finding)
+
+
+def _finding_decision(request, candidate_id, record):
     if len(request.body) > 4096 or any(
         len(values) != 1 for _, values in request.POST.lists()
     ):
-        return error(request, "Use one current warning review form.")
+        return error(request, "Use one current finding form.")
     command = request.POST.dict()
     command.pop("csrfmiddlewaretoken", None)
     try:
-        candidate_review.acknowledge(request.user, candidate_id, command)
+        record(request.user, candidate_id, command)
     except DesignRequestError as exc:
         return _review_response(
             request, candidate_id, message=str(exc), draft=command, status=409
@@ -186,6 +211,28 @@ def acknowledge(request, candidate_id):
             "The local database is busy. Return to review before trying again.",
             409,
             acknowledgment_reason=command.get("reason", ""),
+        )
+    return redirect("design_pilot:review", candidate_id=candidate_id)
+
+
+@pilot_view
+@require_POST
+def accept(request, candidate_id):
+    if len(request.body) > 4096 or any(
+        len(values) != 1 for _, values in request.POST.lists()
+    ):
+        return error(request, "Use one current acceptance form.")
+    command = request.POST.dict()
+    command.pop("csrfmiddlewaretoken", None)
+    try:
+        candidate_review.accept(request.user, candidate_id, command)
+    except DesignRequestError as exc:
+        return error(request, str(exc), 409)
+    except OperationalError:
+        return error(
+            request,
+            "The local database is busy. Return to review before trying again.",
+            409,
         )
     return redirect("design_pilot:review", candidate_id=candidate_id)
 
