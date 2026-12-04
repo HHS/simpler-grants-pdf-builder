@@ -8,6 +8,8 @@
 
 Operating Divisions across the U.S. Department of Health and Human Services (HHS) use NOFO Builder to turn approved Word documents into tagged PDFs ready for publication. The PDFs use a consistent layout based on the U.S. Web Design System to help applicants find and read the information they need.
 
+NOFO Builder is part of SimplerNOFOs, an initiative of the [HHS Office of Grants](https://www.hhs.gov/about/agencies/asfr/grants/index.html). The Builder supports [Grants.gov modernization through Simpler.Grants.gov](https://simpler.grants.gov/) by making it easier for HHS Operating Divisions to prepare grant announcements and for applicants to find eligibility rules, deadlines, and application instructions. This work supports the Office of Grants’ goals of reducing the burden of applying for grants and expanding competition.
+
 ## What is a NOFO?
 
 A notice of funding opportunity (NOFO) announces available grant funding. It tells potential applicants who can apply, what the funding supports, and how and when to apply.
