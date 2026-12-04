@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.69.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.68.0...nofos-v3.69.0) (2026-12-04)
+
+
+### Features
+
+* add human-confirmed NOFO design JSON handoff ([#1459](https://github.com/HHS/simpler-grants-pdf-builder/issues/1459)) ([d8367ec](https://github.com/HHS/simpler-grants-pdf-builder/commit/d8367ec182896d495c2ec0c4f4ecaccf79b5dcca))
+* complete the synthetic local design handoff and discard workflow ([#1463](https://github.com/HHS/simpler-grants-pdf-builder/issues/1463)) ([0e35e0b](https://github.com/HHS/simpler-grants-pdf-builder/commit/0e35e0bf3ad97bc4ce804baeb058d5accf7ee3ed))
+* hand off the current synthetic FY27 design ([#1461](https://github.com/HHS/simpler-grants-pdf-builder/issues/1461)) ([ba35431](https://github.com/HHS/simpler-grants-pdf-builder/commit/ba35431b08a55ad2cf0b6b8f4736d29040b60bcb))
+* record explicit local NOFO design acceptance ([#1462](https://github.com/HHS/simpler-grants-pdf-builder/issues/1462)) ([eb248ea](https://github.com/HHS/simpler-grants-pdf-builder/commit/eb248eacdced1143d6c98e1465c7095655f1ce20))
+
+
+### Bug Fixes
+
+* align print buttons across Builder metrics reports ([#1467](https://github.com/HHS/simpler-grants-pdf-builder/issues/1467)) ([af382da](https://github.com/HHS/simpler-grants-pdf-builder/commit/af382da35f55f0fbf2689018fe2eaa09155ceff4))
+* apply standard page breaks in the local design pilot ([#1460](https://github.com/HHS/simpler-grants-pdf-builder/issues/1460)) ([c8c1936](https://github.com/HHS/simpler-grants-pdf-builder/commit/c8c19367be27bba53834dabf0b08e88f1c95b6f6))
+* centre the site menu Close button, separate the Account label and stop stale stylesheets ([#1456](https://github.com/HHS/simpler-grants-pdf-builder/issues/1456)) ([6e03234](https://github.com/HHS/simpler-grants-pdf-builder/commit/6e03234cb2f0b9ced7cc0e3c5e0833d66af9e5c2))
+* scope metrics backfills to the reporting window ([9367e52](https://github.com/HHS/simpler-grants-pdf-builder/commit/9367e52b5ce12c14976a36c57e0b781fc6039af6))
+* standardize sign-in copy and header cues ([#1458](https://github.com/HHS/simpler-grants-pdf-builder/issues/1458)) ([830ae2e](https://github.com/HHS/simpler-grants-pdf-builder/commit/830ae2ee906ee1ca5c890d2f2e91e350ac0ece4d))
+
+
+### Documentation
+
+* explain NOFO Builder’s role in Grants.gov modernization ([#1466](https://github.com/HHS/simpler-grants-pdf-builder/issues/1466)) ([2593e81](https://github.com/HHS/simpler-grants-pdf-builder/commit/2593e81ec20b31f8b6262c3a147fd2e182c8e5a2))
+* refresh the NOFO Builder README ([#1465](https://github.com/HHS/simpler-grants-pdf-builder/issues/1465)) ([46fc73c](https://github.com/HHS/simpler-grants-pdf-builder/commit/46fc73c6d36eb8bd318aa415d188ec0240eb967a))
+
 ## [3.68.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.67.0...nofos-v3.68.0) (2026-12-03)
 
 
