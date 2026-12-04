@@ -52,14 +52,31 @@ class Command(BaseCommand):
                 pk__in=DocumentAuditEvent.objects.using(alias).values("event_id")
             ).count()
             if missing:
-                raise CommandError(
-                    f"Document audit index incomplete: {missing} events missing. Keep indexed reads disabled."
+                window = (
+                    f" since {options['since'].date().isoformat()}"
+                    if options["since"]
+                    else ""
                 )
+                raise CommandError(
+                    f"Document audit index incomplete{window}: {missing} events missing. Keep indexed reads disabled."
+                )
+            if options["since"]:
+                self.stdout.write(
+                    "Document audit index scoped check complete since "
+                    f"{options['since'].date().isoformat()}: 0 events missing. "
+                    "This does not verify full-history readiness; run --check "
+                    "without --since before enabling indexed history reads."
+                )
+                return
             self.stdout.write("Document audit index complete: 0 events missing.")
             return
         result = backfill_history_index(
             using=options["database"], chunk_size=size, since=options["since"]
         )
+        window = (
+            f" since {options['since'].date().isoformat()}" if options["since"] else ""
+        )
         self.stdout.write(
-            f"Document audit index: {result['indexed']} resolved, {result['unresolved']} unresolved ownership."
+            f"Document audit index{window}: {result['indexed']} resolved, "
+            f"{result['unresolved']} unresolved ownership."
         )

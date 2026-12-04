@@ -46,7 +46,11 @@ class Command(BaseCommand):
         parser.add_argument(
             "--since",
             type=parse_since,
-            help="Only read audit events at or after this UTC date (YYYY-MM-DD).",
+            help=(
+                "Only update NOFOs whose true earliest import is at or after this "
+                "UTC date (YYYY-MM-DD). The full audit history is still read to "
+                "determine that earliest import."
+            ),
         )
 
     def handle(self, *args, **options):
@@ -61,9 +65,6 @@ class Command(BaseCommand):
             .order_by("datetime", "id")
             .values_list("object_id", "changed_fields", "datetime")
         )
-        if options["since"]:
-            events = events.filter(datetime__gte=options["since"])
-
         imported, downloaded = {}, {}
         counts = {
             "import events": 0,
@@ -101,6 +102,8 @@ class Command(BaseCommand):
             ).only("id", "created_at", "imported_at", "first_download_at"):
                 facts = MetricsNofo.objects.filter(pk=fact.pk)
                 when = imported.get(fact.pk)
+                if options["since"] and (when is None or when < options["since"]):
+                    continue
                 if when and (fact.imported_at is None or when < fact.imported_at):
                     updates["imported_at"] += 1
                     if not dry_run:

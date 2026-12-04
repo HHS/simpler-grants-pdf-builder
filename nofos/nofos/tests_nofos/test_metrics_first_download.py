@@ -219,13 +219,16 @@ class FirstDownloadTests(TestCase):
         self.assertIsNone(fact.imported_at)
         self.assertIsNone(fact.first_download_at)
 
-    def test_backfill_since_ignores_events_before_the_metrics_window(self):
+    def test_backfill_since_uses_the_true_earliest_import_for_the_cohort(self):
         with freeze_time("2026-08-10 12:00:00"):
             old = self.make_nofo("CDC-OLD")
             self.event(old, {"action": "nofo_import"})
         with freeze_time("2026-08-12 12:00:00"):
             self.print_event(old, "live", "attachment")
+        with freeze_time("2026-09-11 12:00:00"):
+            self.event(old, {"action": "nofo_import"})
         with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(old, "live", "attachment")
             self.print_event(self.nofo, "live", "attachment")
         self.clear_facts()
 

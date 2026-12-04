@@ -93,6 +93,10 @@ objects disappear. Bulk event inserts bypass signals and require backfill.
    It does not inspect or repair payloads. Do not delete original events or
    ignore unresolved records to make it pass. Old workers or bulk writers can
    invalidate completeness; stop/coordinate them before the final check.
+   `--since YYYY-MM-DD` is available for a metrics-only maintenance run and
+   checks only events on or after that date. Its success output explicitly says
+   that it does **not** establish full-history readiness; never use a scoped
+   check to justify enabling `DOCUMENT_HISTORY_INDEX_ENABLED`.
 6. Only after a successful check, open **Django admin → Constance → Config**
    in that environment, check `DOCUMENT_HISTORY_INDEX_ENABLED`, and save.
    Subsequent requests use indexed reads without a worker restart or another

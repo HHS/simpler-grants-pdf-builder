@@ -321,7 +321,8 @@ class DocumentAuditIndexTests(TestCase):
             stdout=output,
         )
 
-        self.assertIn("0 events missing", output.getvalue())
+        self.assertIn("scoped check complete since 2026-09-01", output.getvalue())
+        self.assertIn("does not verify full-history readiness", output.getvalue())
         self.assertFalse(DocumentAuditEvent.objects.filter(event=old).exists())
         self.assertTrue(DocumentAuditEvent.objects.filter(event=current).exists())
         with self.assertRaisesMessage(CommandError, "1 events missing"):
