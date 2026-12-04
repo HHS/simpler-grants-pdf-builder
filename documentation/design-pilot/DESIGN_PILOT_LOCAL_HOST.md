@@ -138,10 +138,12 @@ passes or permit overriding their failures. Resolve failed checks and review
 nonblocking warnings before accepting. See [Editor Tasks](../EDITOR_TASKS.md#task-design-pilot-review).
 
 The acceptance receipt records the authenticated owner, time, exact render
-revision and findings for that local candidate. Editing the design or changing
-its checks makes the receipt historical; it does not apply to the new version.
-Retries of a valid decision reuse the same receipt. Acceptance never creates
-or transfers a destination NOFO and is not a production approval or a PDF QA result.
+revision and a fingerprint of the current findings for that local candidate.
+The completed-comparison notes are stored as linked review decisions for that
+revision. Editing the design or changing its checks makes the receipt and its
+comparison records historical; they do not apply to the new version. Retries of
+a valid decision reuse the same receipt. Acceptance never creates or transfers
+a destination NOFO and is not a production approval or a PDF QA result.
 
 See the [December 3 synthetic acceptance evidence](../review-evidence/1148/README.md)
 for the tested browser states and scope.
