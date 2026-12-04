@@ -199,11 +199,16 @@ class HistoryIndexer:
         return True
 
 
-def backfill_history_index(apps=live_apps, using="default", chunk_size=100):
+def backfill_history_index(apps=live_apps, using="default", chunk_size=100, since=None):
     """Idempotent, bounded-memory backfill, with section ownership resolved first."""
     indexer = HistoryIndexer(apps, using)
     Event = apps.get_model("easyaudit", "CRUDEvent")
-    events = Event.objects.using(using).select_related("content_type").order_by("pk")
+    all_events = (
+        Event.objects.using(using).select_related("content_type").order_by("pk")
+    )
+    events = all_events
+    if since:
+        events = events.filter(datetime__gte=since)
     # A surviving section can resolve an old deleted child even when its own
     # audit snapshots are absent (for example after a bulk historical import).
     for key in SECTIONS:
@@ -218,7 +223,7 @@ def backfill_history_index(apps=live_apps, using="default", chunk_size=100):
     section_types = [indexer.types[key] for key in SECTIONS if key in indexer.types]
     # Recover deleted section ownership from its own historical snapshots before
     # processing subsection events, including events with no surviving section.
-    for event in events.filter(content_type_id__in=section_types).iterator(
+    for event in all_events.filter(content_type_id__in=section_types).iterator(
         chunk_size=chunk_size
     ):
         root = indexer.root_for(event.content_type, event.object_id, _fields(event))

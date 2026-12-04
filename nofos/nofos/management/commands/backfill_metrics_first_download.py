@@ -7,16 +7,26 @@ the audit log only when an operator runs it.
 """
 
 import json
+from argparse import ArgumentTypeError
+from datetime import datetime
 from uuid import UUID
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 from easyaudit.models import CRUDEvent
 
 from nofos import metrics_active_time as active
 from nofos.metrics_signals import is_download, is_live_print, keep_earliest
 from nofos.models import MetricsNofo, Nofo
+
+
+def parse_since(value):
+    try:
+        return timezone.make_aware(datetime.strptime(value, "%Y-%m-%d"))
+    except ValueError as error:
+        raise ArgumentTypeError("--since must be YYYY-MM-DD") from error
 
 
 class Command(BaseCommand):
@@ -33,6 +43,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Report what would change without writing anything.",
         )
+        parser.add_argument(
+            "--since",
+            type=parse_since,
+            help="Only read audit events at or after this UTC date (YYYY-MM-DD).",
+        )
 
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
@@ -46,6 +61,8 @@ class Command(BaseCommand):
             .order_by("datetime", "id")
             .values_list("object_id", "changed_fields", "datetime")
         )
+        if options["since"]:
+            events = events.filter(datetime__gte=options["since"])
 
         imported, downloaded = {}, {}
         counts = {
