@@ -31,3 +31,8 @@ coverage.xml
 
 # virtualenvs
 .venv
+
+# Supply environment settings at runtime.
+**/.env
+**/.env.*
+!nofos/bloom_nofos/.env.example
