@@ -6,7 +6,9 @@ recalculates the rest under the same rules as live capture, so it is safe to run
 again. Output is aggregate only: no names, NOFO titles or per-person times.
 """
 
+from argparse import ArgumentTypeError
 from collections import defaultdict
+from datetime import datetime
 from statistics import median
 
 from django.core.management.base import BaseCommand, CommandError
@@ -29,13 +31,20 @@ BANDS = (
 )
 
 
-def unindexed_audit_events():
+def parse_since(value):
+    try:
+        return timezone.make_aware(datetime.strptime(value, "%Y-%m-%d"))
+    except ValueError as error:
+        raise ArgumentTypeError("--since must be YYYY-MM-DD") from error
+
+
+def unindexed_audit_events(since):
     """Audit events the History index hasn't mapped to a document yet."""
     relevant = Q()
     for app_label, model in sorted(ROOTS | SECTIONS | SUBSECTIONS):
         relevant |= Q(content_type__app_label=app_label, content_type__model=model)
     return (
-        CRUDEvent.objects.filter(relevant)
+        CRUDEvent.objects.filter(relevant, datetime__gte=since)
         .exclude(pk__in=DocumentAuditEvent.objects.values("event_id"))
         .count()
     )
@@ -55,6 +64,12 @@ class Command(BaseCommand):
             help="Report what would change without writing anything.",
         )
         parser.add_argument(
+            "--since",
+            type=parse_since,
+            default=timezone.make_aware(METRICS_SINCE),
+            help="First UTC date to include (YYYY-MM-DD; default: metrics start date).",
+        )
+        parser.add_argument(
             "--allow-incomplete-index",
             action="store_true",
             help=(
@@ -64,7 +79,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        missing = unindexed_audit_events()
+        since = options["since"]
+        missing = unindexed_audit_events(since)
         if missing and not options["allow_incomplete_index"]:
             raise CommandError(
                 f"History index is missing {missing} audit events. Run "
@@ -72,7 +88,6 @@ class Command(BaseCommand):
                 "--allow-incomplete-index to continue anyway."
             )
 
-        since = timezone.make_aware(METRICS_SINCE)
         facts = MetricsNofo.objects.filter(
             imported_at__gte=since, first_download_at__isnull=False
         ).values_list("id", flat=True)

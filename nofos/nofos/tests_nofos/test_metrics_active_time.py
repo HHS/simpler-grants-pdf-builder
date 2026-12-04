@@ -398,6 +398,26 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
             self.backfill("--allow-incomplete-index"),
         )
 
+    def test_backfill_ignores_unindexed_events_before_the_metrics_window(self):
+        self.edit(self.designer, self.sub, at(1, 9, 10))
+        self.download(self.designer, self.nofo, at(1, 9, 20))
+        old = CRUDEvent.objects.create(
+            event_type=CRUDEvent.UPDATE,
+            object_id=str(self.nofo.pk),
+            content_type=ContentType.objects.get_for_model(Nofo),
+            object_repr=str(self.nofo),
+            object_json_repr=serializers.serialize("json", [self.nofo]),
+            changed_fields='{"title": ["old", "new"]}',
+        )
+        CRUDEvent.objects.filter(pk=old.pk).update(
+            datetime=timezone.make_aware(datetime(2026, 8, 31, 12))
+        )
+        DocumentAuditEvent.objects.filter(event=old).delete()
+
+        self.assertIn("unchanged: 1", self.backfill("--dry-run"))
+        with self.assertRaises(CommandError):
+            self.backfill("--since", "2026-08-01")
+
 
 class ActiveTimeDashboardTests(ActiveTimeTestCase):
     def setUp(self):

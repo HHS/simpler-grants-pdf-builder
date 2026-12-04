@@ -1,6 +1,6 @@
 import importlib
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -298,6 +298,35 @@ class DocumentAuditIndexTests(TestCase):
         call_command("backfill_document_audit_index", check=True, stdout=output)
         self.assertIn("0 events missing", output.getvalue())
         self.assertTrue(DocumentAuditEvent.objects.filter(event=event).exists())
+
+    def test_since_limits_backfill_and_completeness_check_to_the_requested_window(self):
+        old = self.event(Nofo, self.nofo.pk, changed={"title": ["old", "new"]})
+        old.datetime = timezone.make_aware(datetime(2026, 8, 31))
+        old.save(update_fields=["datetime"])
+        current = self.event(Nofo, self.nofo.pk, changed={"title": ["old", "new"]})
+        DocumentAuditEvent.objects.all().delete()
+
+        call_command(
+            "backfill_document_audit_index",
+            "--since",
+            "2026-09-01",
+            stdout=StringIO(),
+        )
+        output = StringIO()
+        call_command(
+            "backfill_document_audit_index",
+            "--since",
+            "2026-09-01",
+            check=True,
+            stdout=output,
+        )
+
+        self.assertIn("scoped check complete since 2026-09-01", output.getvalue())
+        self.assertIn("does not verify full-history readiness", output.getvalue())
+        self.assertFalse(DocumentAuditEvent.objects.filter(event=old).exists())
+        self.assertTrue(DocumentAuditEvent.objects.filter(event=current).exists())
+        with self.assertRaisesMessage(CommandError, "1 events missing"):
+            call_command("backfill_document_audit_index", check=True)
 
     def test_real_audit_callbacks_after_cascade_keep_deleted_child_history(self):
         child_id = self.subsection.pk
