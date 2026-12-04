@@ -56,22 +56,15 @@
   @media print {
     .metrics-other-pages { display: none !important; }
     .metrics-print-scope { display: block; }
-    .metrics-filter, #metrics-filter-status, .metrics-toolbar .usa-button, header.usa-header, footer.usa-footer { display: none !important; }
+    .metrics-filter, #metrics-filter-status, .metrics-report-print, header.usa-header, footer.usa-footer { display: none !important; }
   }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="metrics-page">
-  <div class="metrics-toolbar margin-bottom-3">
-    <div class="nofo_index--header">
-      <h1 class="font-heading-xl margin-y-0">Usage &amp; quality metrics</h1>
-      <div class="nofo_index--header--view font-sans-md">
-        <button id="metrics-print" type="button" class="usa-button margin-0" onclick="window.print()">
-          Print / Save as PDF
-        </button>
-      </div>
-    </div>
+  <div class="margin-bottom-3">
+    <h1 class="font-heading-xl margin-y-0">Usage &amp; quality metrics</h1>
     <div class="margin-top-1">
       <span class="font-sans-2xs text-normal text-base-dark">Since {{ metrics_data.months.0 }} &middot; no fixed end date, new months appear on their own</span>
     </div>
@@ -106,6 +99,7 @@
       This history is separate from application logs and database backups.</p>
   </details>
 
+  {% include "nofos/includes/metrics_print_button.html" with button_id="metrics-print" only %}
   {% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group hint="Selecting an OpDiv updates all metrics on this page." only %}
   <p class="metrics-print-scope font-sans-sm text-bold margin-bottom-3">OpDiv group: <span id="metrics-applied-group">{{ metrics_data.groupLabel }}</span></p>
   <h2 class="font-heading-md margin-top-0 margin-bottom-2">This month at a glance</h2>

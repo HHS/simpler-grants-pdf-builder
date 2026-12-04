@@ -891,6 +891,19 @@ For example, resolve nofos:builder_metrics into metrics_href and use
 back_text="Back to usage &amp; quality metrics". Check the arrow, link focus,
 title spacing and wrapping on desktop and narrow layouts.
 
+## Print actions on metrics reports
+
+On **Usage & quality metrics** and **Saved readability metrics**, place
+**Print this page** after the introduction and history disclosure and before
+the reporting controls or data. Reuse the [shared outlined button](../nofos/nofos/templates/nofos/includes/metrics_print_button.html)
+so printing is a secondary action, not part of the page heading.
+
+The button opens the browser's print dialog, which can also save a PDF. Hide
+it in print. On a filterable report, disable the button until the selected
+scope has finished loading and print the applied scope alongside the results.
+Do not add a dedicated print button to the standalone Readability Checker
+or to other pages that do not already offer this action.
+
 ## Automatic calculation in a disclosure panel
 
 Use this when opening a collapsed panel (USWDS accordion on a native

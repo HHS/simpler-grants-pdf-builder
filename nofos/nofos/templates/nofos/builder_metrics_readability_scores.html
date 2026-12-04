@@ -7,7 +7,7 @@
   .scores-table th, .scores-table td { vertical-align: top; }
   @media print {
     .scores-scroll { overflow: visible; }
-    .scores-pagination, .scores-print, .back-link, header.usa-header, footer.usa-footer { display: none !important; }
+    .scores-pagination, .metrics-report-print, .back-link, header.usa-header, footer.usa-footer { display: none !important; }
     .scores-table { font-size: 9pt; }
   }
 </style>
@@ -33,7 +33,7 @@
   <p>There is no automatic age-based cutoff for saved checkpoints.
     This history is separate from application logs and database backups.</p>
 </details>
-<button class="usa-button usa-button--outline scores-print margin-top-2" type="button" onclick="window.print()">Print this page</button>
+{% include "nofos/includes/metrics_print_button.html" only %}
 <div class="scores-scroll" tabindex="0" role="region" aria-label="Saved readability metrics table">
   <table class="usa-table scores-table">
     <caption>Latest saved readability metrics by NOFO</caption>
