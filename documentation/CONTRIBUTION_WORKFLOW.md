@@ -147,7 +147,7 @@ merge. The differences:
 **People**
 
 - One-time setup: `poetry run pre-commit install` and a `.env` file. See the
-  [README](../README.md#getting-started).
+  [local development guide](LOCAL_DEVELOPMENT.md#run-with-poetry).
 - There are no required reviewers, so you can merge your own PR once CI is
   green. Ask for a review anyway when a change is risky or affects users.
 - For an urgent production fix, use the hotfix title convention
