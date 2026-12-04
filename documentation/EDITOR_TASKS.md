@@ -1196,7 +1196,8 @@ not acknowledgments of missing evidence. Correct failed checks in the source
 and reimport; acknowledge only nonblocking warnings after reviewing them.
 When the page says **Ready for acceptance**, select **Accept design as complete**.
 The page shows who accepted the current version and when. If a design edit
-or changed checks invalidate it, review the current version and accept again.
+or changed checks invalidate it, review the current version, record the two
+comparisons again, and accept again.
 Opening HTML or generating a PDF is not required.
 
 To hand off the current synthetic design, select **Check and download design

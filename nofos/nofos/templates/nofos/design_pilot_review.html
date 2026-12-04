@@ -22,7 +22,7 @@
 <h2 class="usa-alert__heading text-bold">{{ report.status }}</h2>
 <p class="usa-alert__text">Import processing is complete. This candidate is in private local staging, not a production NOFO. No model has run.</p>
 {% if report.acceptance %}
-<p class="usa-alert__text">Accepted by {{ report.acceptance.actor.email }} on {{ report.acceptance.created }}. This records a local design decision only. Nothing was transferred or published.</p>
+<p class="usa-alert__text">Accepted by {{ report.acceptance.actor.email }} on {{ report.acceptance.created }} This records a local design decision only. Nothing was transferred or published.</p>
 {% else %}
 <p class="usa-alert__text">{{ report.blockers }} unresolved blocking finding{{ report.blockers|pluralize }} and {{ report.open_warnings }} unacknowledged warning{{ report.open_warnings|pluralize }}.</p>
 {% if not report.acceptance_available %}<p class="usa-alert__text">Design acceptance is not available until the current findings are resolved.</p>{% endif %}

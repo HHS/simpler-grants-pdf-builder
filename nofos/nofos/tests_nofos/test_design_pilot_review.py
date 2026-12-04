@@ -284,6 +284,7 @@ class CandidateReviewTests(TestCase):
         self.assertEqual(DesignPilotAcceptance.objects.count(), 1)
         response = self.client.get(reverse("design_pilot:review", args=[run.pk]))
         self.assertContains(response, "Accepted by owner@example.com")
+        self.assertNotContains(response, "p.m.. This records")
         self.assertNotContains(response, "Accept design as complete")
         self.assertEqual(Nofo.objects.count(), 1)
 
