@@ -1995,7 +1995,11 @@ def suggest_all_nofo_fields(
 
     # Preserve the saved cover on re-import.
     if first_time_import:
-        nofo.cover = suggest_nofo_cover(nofo.theme)  # guess the NOFO cover
+        nofo.cover = (
+            "nofo--cover-page--text"
+            if word_import and nofo.group == "cms"
+            else suggest_nofo_cover(nofo.theme)
+        )  # guess the NOFO cover
     if word_import and (nofo.group == "samhsa" or is_samhsa_opdiv(nofo.opdiv)):
         nofo.before_you_begin = "era"
     elif first_time_import:

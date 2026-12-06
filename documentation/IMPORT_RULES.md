@@ -811,14 +811,14 @@ These are heuristic *suggestions* pre-filled into NOFO metadata fields (opportun
 
 ### IMPORT-043 — Cover style suggestion
 - **Type:** extraction
-- **Trigger:** Theme prefix is `acf-`/`acl-`/`cdc-`/`fda-`/`hrsa-`/`nih-`/`oash-`/`onc-`/`samhsa-`.
-- **Action:** On a new import, suggest a text-only cover for those themes, or the "medium" cover for other themes. Re-imports preserve the stored cover style, including when the existing opportunity number is blank or a placeholder. HRSA theme forms offer "Text only" and "Standard image", plus the record's current legacy "Full coverage with image" cover, if any; loading the form does not update the record.
+- **Trigger:** A new import has a theme prefix of `acf-`/`acl-`/`cdc-`/`fda-`/`hrsa-`/`nih-`/`oash-`/`onc-`/`samhsa-`, or it is a new Word import assigned to the CMS group.
+- **Action:** On a new import, suggest a text-only cover for those themes, or the "medium" cover for other themes. A new Word import assigned to the CMS group also starts with Text only, regardless of the uploaded document's theme metadata. Re-imports preserve the stored cover style, including when the existing opportunity number is blank or a placeholder. HTML imports and first imports assigned to other groups retain their existing defaults. HRSA theme forms offer "Text only" and "Standard image", plus the record's current legacy "Full coverage with image" cover, if any; loading the form does not update the record.
 
   **CDC.** The `cdc-` prefix matches every CDC theme — the portrait defaults, the division themes (NCIPC, DGHP, DHP, IOD, ORR), and the retired `landscape-cdc-*` pair — so all of them start on the text-only cover. Unlike HRSA and NIH, CDC's theme form is not restricted: all three cover styles stay selectable, and a CDC writer can switch a NOFO to "Standard image" or "Full coverage with image" at any point. This is a starting value, not a constraint. Existing records are untouched: the suggestion only runs on a first-time import, so CDC NOFOs imported before this changed keep the "medium" cover they were given.
   **FDA.** New FDA-themed notices use Text only. Standard image uses the editor’s per-NOFO upload. Builder skips automatic cover-image suggestions for FDA-themed records.
 
   **OASH.** New OASH-themed notices use Text only. Standard image uses a per-notice upload. Builder skips automatic cover-image suggestions for OASH.
-- **Source:** `nofo.py::suggest_nofo_cover`
+- **Source:** `nofo.py::suggest_nofo_cover`, `nofo.py::suggest_all_nofo_fields`
 - **Status:** active
 
 ### IMPORT-044 — "Before you begin" page variant suggestion

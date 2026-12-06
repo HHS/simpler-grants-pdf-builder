@@ -5659,6 +5659,51 @@ class SuggestNofoFieldsTests(TestCase):
 
         self.assertEqual(self.nofo.cover, "nofo--cover-page--medium")
 
+    def test_word_import_for_cms_group_defaults_to_text_cover(self):
+        """A new CMS Word import starts with a text-only cover."""
+        self.nofo.group = "cms"
+        cms_soup = BeautifulSoup(
+            "<html><body><p>Opportunity Number: CMS-26-001</p>"
+            "<p>OpDiv: Centers for Medicare &amp; Medicaid Services (CMS)</p>"
+            "</body></html>",
+            "html.parser",
+        )
+
+        suggest_all_nofo_fields(self.nofo, cms_soup, word_import=True)
+
+        self.assertEqual(self.nofo.cover, "nofo--cover-page--text")
+
+    def test_word_reimport_for_cms_group_preserves_saved_cover(self):
+        """A CMS Word re-import keeps an editor's saved image cover."""
+        self.nofo.group = "cms"
+        self.nofo.number = "CMS-26-001"
+        self.nofo.theme = "portrait-cms-white"
+        self.nofo.cover = "nofo--cover-page--medium"
+
+        suggest_all_nofo_fields(
+            self.nofo, self.soup, first_time_import=False, word_import=True
+        )
+
+        self.assertEqual(self.nofo.cover, "nofo--cover-page--medium")
+
+    def test_html_import_for_cms_group_keeps_standard_cover_default(self):
+        """The CMS text-only default applies only to Word imports."""
+        self.nofo.group = "cms"
+        cms_html = """
+            <html>
+                <body>
+                    <p>Opportunity Number: CMS-26-001</p>
+                    <p>OpDiv: Centers for Medicare &amp; Medicaid Services (CMS)</p>
+                </body>
+            </html>
+        """
+
+        suggest_all_nofo_fields(
+            self.nofo, BeautifulSoup(cms_html, "html.parser"), word_import=False
+        )
+
+        self.assertEqual(self.nofo.cover, "nofo--cover-page--medium")
+
     def test_suggest_all_nofo_fields_overwrite_empty_fields(self):
         suggest_all_nofo_fields(self.nofo, self.soup)
         self.nofo.save()

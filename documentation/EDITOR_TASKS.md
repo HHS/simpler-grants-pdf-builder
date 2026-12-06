@@ -899,6 +899,10 @@ to use an image cover.
 - New imports that identify SAMHSA start with **Text only**. To use an image
   cover, choose **Standard image** in **Cover style**.
 
+- New Word imports assigned to the CMS group start with **Text only**. Reimporting
+  preserves the saved cover style; choose **Standard image** here to use an image
+  cover.
+
 - New ACL imports can select **ACL (Default)** from the OpDiv even with a blank
   or placeholder opportunity number. Previously imported records are not
   backfilled: if an ACL NOFO still has **NIH (Light)**, explicitly choose
