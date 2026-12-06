@@ -68,6 +68,10 @@ The dry run exercised separate coding and review sessions, a reusable test comma
 
 See [Word email link evaluation](word-email-dry-run.md) for the prompts, scores, and reproducible evidence.
 
+## CMS Word-import cover default — December 6, 2026
+
+See [the scored pair and blind review](cms-cover-text-default.md). Both runs passed; the maintainer selected the cleaner usual-prompt patch for normal PR review.
+
 ## Inline “Need help?” callout rendering — November 17, 2026
 
 The maintainer requested an evidence record for a rendering change that adds the Contacts and Support icon to qualifying inline help callouts. The PR starts from `17dbf3c71d3605da49916e48c413238e727f79f0`. This entry records one implementation and its verification. The scored pilot measures paired runs on changes to import behavior.
