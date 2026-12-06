@@ -5662,8 +5662,14 @@ class SuggestNofoFieldsTests(TestCase):
     def test_word_import_for_cms_group_defaults_to_text_cover(self):
         """A new CMS Word import starts with a text-only cover."""
         self.nofo.group = "cms"
+        cms_soup = BeautifulSoup(
+            "<html><body><p>Opportunity Number: CMS-26-001</p>"
+            "<p>OpDiv: Centers for Medicare &amp; Medicaid Services (CMS)</p>"
+            "</body></html>",
+            "html.parser",
+        )
 
-        suggest_all_nofo_fields(self.nofo, self.soup, word_import=True)
+        suggest_all_nofo_fields(self.nofo, cms_soup, word_import=True)
 
         self.assertEqual(self.nofo.cover, "nofo--cover-page--text")
 
