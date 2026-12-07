@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from . import design_cover_asset as pilot_cover
 from . import design_handoff_local as local
 from . import design_pilot_discard as candidate_discard
 from . import design_pilot_host as host
@@ -192,6 +193,9 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             "review_error": message,
             "seal": seal,
             "can_seal": can_seal,
+            "cover_asset_label": (
+                pilot_cover.LABEL if run.nofo.cover_image == pilot_cover.MARKER else ""
+            ),
             "acknowledgment_reason": (draft or {}).get("reason", ""),
             "draft_restored": draft_restored,
             "review_sections": run.nofo.sections.order_by(

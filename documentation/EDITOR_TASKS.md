@@ -1201,6 +1201,8 @@ When a **Section table border** appears, check the rule and the target table
 in current HTML. If you don't want the rule, select **Remove section table
 border** and reopen current HTML. Removing the rule restores the original
 styles and requires a new review if the previous design was accepted.
+If the design also has a bundled cover image, remove the border or return to
+a text-only cover before handing it off. Builder does not drop either silently.
 
 To finish the synthetic design, compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
@@ -1228,6 +1230,12 @@ ordinary check-and-download file in this mode. On the source, **Download sealed
 design again** returns the same file; on the receiver, confirming it again opens
 the same draft. Nothing is published.
 
+If the candidate uses the bundled synthetic cover, inspect the image in current
+HTML and check its alt text on the review page before accepting it. Use the
+sealed local handoff rather than the image-free download. At the receiver,
+check the cover and alt text in **Design settings and content** before creating
+the editable draft. An absent or mismatched local image blocks confirmation.
+
 If the error says the candidate's content changed outside the pilot, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
 Returning to the candidate or uploading the same file will not repair it. The
@@ -1241,7 +1249,8 @@ Your original Word file is not deleted. Accepted or sealed designs do not offer
 this action. If a discard fails, return to review before retrying.
 
 **PDF unavailable** is expected. Acceptance is local and does not transfer or
-publish anything. Cover changes and production transfer are not implemented.
+publish anything. Per-notice cover uploads and production transfer are not part
+of this workflow.
 The human
 login is not an agent credential. Do not use ordinary editor tasks to bypass the
 local profile's restrictions. Stopping the server does not erase the scratch

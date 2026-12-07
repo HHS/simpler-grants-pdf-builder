@@ -44,7 +44,7 @@
 <button class="usa-button" type="submit" name="confirm" value="accept" aria-describedby="accept-design-scope">Accept design as complete</button>
 </form>
 {% endif %}
-{% if can_seal %}
+{% if can_seal and not cover_asset_label or can_seal and not report.table_border %}
 <form method="post" action="{% url 'design_pilot:sealed_file' run.pk %}" class="margin-bottom-2">
 {% csrf_token %}
 <input type="hidden" name="expected_revision" value="{% if seal %}{{ seal.acceptance.revision }}{% else %}{{ revision }}{% endif %}">
@@ -52,11 +52,21 @@
 <button class="usa-button" type="submit" name="confirm" value="seal" aria-describedby="seal-design-scope">{% if seal %}Download sealed design again{% else %}Seal and download accepted design{% endif %}</button>
 </form>
 {% endif %}
+{% if cover_asset_label %}
+<dl><dt>Bundled cover image</dt><dd>{{ cover_asset_label }}</dd>
+<dt>Cover image alt text</dt><dd>{{ run.nofo.cover_image_alt_text }}</dd></dl>
+{% if report.table_border %}
+<p>A bundled cover and a section table border cannot be handed off together. Remove the border or return to a text-only cover, then review the new version.</p>
+{% else %}
+<p>Review the image and its alt text. To hand it off, accept and seal this version; the image-free download cannot include it.</p>
+{% endif %}
+{% else %}
 <form method="post" action="{% url 'design_pilot:design_file' run.pk %}">
 {% csrf_token %}<input type="hidden" name="expected_revision" value="{{ revision }}">
 <p>Builder checks the current revision and downloads an image-free JSON file if it can preserve the supported design.</p>
 <button class="usa-button usa-button--outline" type="submit">Check and download design file</button>
 </form>
+{% endif %}
 <h2 class="font-heading-lg text-bold margin-top-4">Findings and next steps</h2>
 <p>Checks are rerun for the current revision. A pass covers only the stated check, not the whole document. Missing information and substantive corrections must come from a human, not an invented value.</p>
 {% for finding in report.findings %}
@@ -75,7 +85,7 @@
 </div>{% endfor %}
 <h2 class="font-heading-lg text-bold margin-top-4">Presentation change summary</h2>
 <p>These are requested presentation changes, not approvals. This earlier operation log does not record actor identity or time.</p>
-{% for change in report.changes %}<p>{{ change.operation }} ({{ change.target }}): {{ change.before }} → {{ change.after }}. Reason: {{ change.reason }}</p>{% empty %}<p>No presentation changes have been saved.</p>{% endfor %}
+{% for change in report.changes %}<p>{% if change.target == "cover" and change.operation == "set_cover_asset" %}Selected the bundled cover image. Alt text: {{ change.after.alt_text }}.{% elif change.target == "cover" and change.operation == "set_cover" %}Restored the text-only cover.{% else %}{{ change.operation }} ({{ change.target }}): {{ change.before }} → {{ change.after }}.{% endif %} Reason: {{ change.reason }}</p>{% empty %}<p>No presentation changes have been saved.</p>{% endfor %}
 {% if report.table_border %}
 <h3 class="font-heading-md text-bold">Section table border</h3>
 <p>The local preview shows this rule. Final PDF appearance has not been verified.</p>
@@ -106,9 +116,9 @@
 <label class="usa-label" for="theme-reason">Reason for this change</label><input class="usa-input" id="theme-reason" name="reason" maxlength="500" required><button class="usa-button margin-top-2">Save theme</button>
 </form>
 <h2 class="font-heading-lg text-bold margin-top-4">Cover</h2>
-<p>This slice uses text covers only. Cover assets are not available.</p>
+<p>Text-only is the default. An approved local client can propose the bundled synthetic image, or return to text-only. Review the result using current HTML.</p>
 <h2 class="font-heading-lg text-bold margin-top-4">Candidate-only agent access</h2>
-<p>An approved local client can read this candidate and request theme or table-width changes. Access expires after 20 minutes or 100 requests. It cannot accept, transfer, discard or publish a design.</p>
+<p>An approved local client can read this candidate and propose supported presentation changes. Access expires after 20 minutes or 100 requests. It cannot accept, transfer, discard or publish a design.</p>
 <div id="candidate-access-status" class="usa-alert {% if tool_access_active %}usa-alert--success{% elif tool_access_status == 'none' %}usa-alert--info{% else %}usa-alert--warning{% endif %} margin-y-2" role="status">
   <div class="usa-alert__body">
     {% if tool_access_active %}

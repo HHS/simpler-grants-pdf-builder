@@ -1,5 +1,7 @@
 # JSON design handoff browser verification
 
+See also the [bundled synthetic cover rehearsal](bundled-cover.md).
+
 ## FY27 export and import follow-up
 
 December 3, 2026. The full synthetic fixture at

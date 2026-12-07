@@ -18,6 +18,7 @@ from django.template.loader import render_to_string
 from django.utils.crypto import salted_hmac
 from users.models import BloomUser
 
+from . import design_cover_asset as pilot_cover
 from .design_candidate import DesignCandidate, DesignRequestError, apply_design_request
 from .design_candidate_choices import design_capabilities
 from .design_table_border import CSS_RULE, retain_rule
@@ -127,12 +128,23 @@ def _values(record, excluded=()):
     }
 
 
-def content_snapshot(nofo, *, baseline=None, subsection_design=None, table_border=None):
+def content_snapshot(
+    nofo, *, baseline=None, subsection_design=None, table_border=None, cover_asset=None
+):
     data = {"nofo": _values(nofo, ("theme", "cover")), "sections": []}
     if table_border is not None:
         if nofo.inline_css != table_border["css"]:
             raise DesignRequestError("The table border changed outside this workflow")
         data["nofo"]["inline_css"] = baseline["nofo"]["inline_css"]
+    if cover_asset is not None:
+        if (
+            nofo.cover != pilot_cover.IMAGE
+            or nofo.cover_image != pilot_cover.MARKER
+            or nofo.cover_image_alt_text != cover_asset["alt_text"]
+        ):
+            raise DesignRequestError("Cover presentation changed outside this workflow")
+        for field in ("cover_image", "cover_image_alt_text"):
+            data["nofo"][field] = baseline["nofo"][field]
     original = {
         str(sub["id"]): sub
         for section in (baseline or {}).get("sections", [])
@@ -171,16 +183,18 @@ def snapshot(run):
     presentation = json.loads(run.presentation_json)
     subsection_design = presentation.get("subsection_design")
     table_border = presentation.get("table_top_border")
+    cover_asset = presentation.get("cover_asset")
     if (
         content_snapshot(
             run.nofo,
             baseline=(
                 json.loads(run.content_json)
-                if subsection_design or table_border
+                if subsection_design or table_border or cover_asset
                 else None
             ),
             subsection_design=subsection_design,
             table_border=table_border,
+            cover_asset=cover_asset,
         )
         != run.content_json
     ):
@@ -214,17 +228,26 @@ def snapshot(run):
 
 
 def _safe_document(nofo):
-    # This slice owns no cover assets. Never invoke S3/external cover resolution.
-    if nofo.cover_image or (
+    local_asset = (
+        nofo.cover_image == pilot_cover.MARKER
+        and nofo.cover == pilot_cover.IMAGE
+        and pilot_cover.profile_allows("issuer")
+    )
+    # Never invoke S3 or external cover resolution for a pilot candidate.
+    if (nofo.cover_image and not local_asset) or (
         nofo.inline_css and not CSS_RULE.fullmatch(nofo.inline_css)
     ):
         raise DesignRequestError(
             "External cover assets and custom CSS are unsupported in this local slice"
         )
+    try:
+        document_context = get_nofo_document_context(nofo)
+    except ValidationError as exc:
+        raise DesignRequestError(exc.messages[0]) from None
     context = {
         "nofo": nofo,
         "object": nofo,
-        **get_nofo_document_context(nofo),
+        **document_context,
         **template_context(None),
     }
     soup = BeautifulSoup(
