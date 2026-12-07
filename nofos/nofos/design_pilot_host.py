@@ -19,7 +19,12 @@ from django.utils.crypto import salted_hmac
 from users.models import BloomUser
 
 from . import design_cover_asset as pilot_cover
-from .design_candidate import DesignCandidate, DesignRequestError, apply_design_request
+from .design_candidate import (
+    DesignCandidate,
+    DesignRequestError,
+    apply_design_request,
+    require_handoff_recovery_slot,
+)
 from .design_candidate_choices import design_capabilities
 from .design_table_border import CSS_RULE, retain_rule
 from .document_processing import process_document_content
@@ -513,6 +518,7 @@ def update_candidate(user, candidate_id, request):
         )
         if updated is current:
             return run
+        require_handoff_recovery_slot(updated)
         if not DesignPilotCandidate.objects.filter(
             pk=run.pk, revision=current.revision
         ).update(

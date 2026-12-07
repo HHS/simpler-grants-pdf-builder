@@ -383,6 +383,7 @@ class LocalCoverAssetTests(TestCase):
             json.loads(export_design(self.user, self.run.pk, revised))["version"], 2
         )
 
+    @patch("nofos.design_candidate.MAX_OPERATIONS", 3)
     def test_combined_cover_and_border_are_preserved_locally_but_cannot_be_sealed(self):
         self.prepare()
         section = self.run.nofo.sections.filter(subsections__body__contains="|").first()
@@ -394,7 +395,31 @@ class LocalCoverAssetTests(TestCase):
                 "reason": "Compare the two local presentation features.",
             }
         )
+        with patch("nofos.design_candidate.MAX_OPERATIONS", 2):
+            rejected = self.send("preflight", self.proposal)
+            self.assertContains(
+                rejected, "The last design change is reserved", status_code=409
+            )
+            self.run.refresh_from_db()
+            self.assertEqual(host.review_artifact(self.run), self.baseline)
+
         revision, html = self.apply()
+        self.assertEqual(self.run.sequence, 2)
+        with self.assertRaisesMessage(
+            DesignRequestError, "The last design change is reserved"
+        ):
+            host.update_candidate(
+                self.user,
+                self.run.pk,
+                {
+                    "operation": "set_table_width",
+                    "candidate_id": str(self.run.pk),
+                    "section_id": str(section.pk),
+                    "expected_revision": revision,
+                    "value": host.WIDTH_CLASS not in section.html_class.split(),
+                    "reason": "Do not consume the final recovery change.",
+                },
+            )
         self.check_image(html)
         self.assertIn("border-top: 4px solid #ae263e", html)
         warning = (
@@ -431,6 +456,7 @@ class LocalCoverAssetTests(TestCase):
         )
         self.assertEqual(removed.status_code, 302)
         self.run.refresh_from_db()
+        self.assertEqual(self.run.sequence, 3)
         changed_revision, changed_html = host.review_artifact(self.run)
         self.check_image(changed_html)
         self.assertIsNone(self.run.nofo.inline_css)

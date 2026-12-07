@@ -17,6 +17,7 @@ from .design_candidate import (
     DesignRequestError,
     apply_design_request,
     record_change,
+    require_handoff_recovery_slot,
 )
 from .forms import NofoThemeOptionsForm
 from .models import DesignPilotCandidate, Nofo
@@ -320,6 +321,7 @@ def _stage(run, current, detached, changes):
             updated, design, operation, key, before, value, change["reason"]
         )
 
+    require_handoff_recovery_slot(updated)
     design = updated.read()["presentation"]
     for field, value in _document_design(updated, design).items():
         setattr(detached, field, value)
