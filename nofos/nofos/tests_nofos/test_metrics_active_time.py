@@ -380,6 +380,17 @@ class ActiveTimeCaptureTests(ActiveTimeTestCase):
         self.assertEqual(self.fact().staff_seconds, 10 * 60)
         self.assertIn("unchanged: 1", self.backfill())
 
+    def test_dry_run_calculates_without_a_write_transaction(self):
+        self.edit(self.designer, self.sub, at(1, 9, 10))
+        self.download(self.designer, self.nofo, at(1, 9, 20))
+
+        with patch("nofos.metrics_active_time.transaction.atomic") as atomic:
+            outcome, result = active.recalculate(self.nofo.pk, dry_run=True)
+
+        self.assertEqual(outcome, active.UNCHANGED)
+        self.assertIsNotNone(result)
+        atomic.assert_not_called()
+
     def test_backfill_reports_gaps_and_no_names(self):
         self.edit(self.designer, self.sub, at(1, 9, 10), at(1, 9, 50))
         self.download(self.designer, self.nofo, at(1, 9, 55))

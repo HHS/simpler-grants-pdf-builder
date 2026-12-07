@@ -187,7 +187,9 @@ either way.
    Download PDF and prints only aggregate results: outcomes, missed triggers
    (expected 0 once live capture is running), source loss, NOFOs with no eligible
    saves, invariant failures, median staff hours by OpDiv, and the counts and
-   minutes of time between saves under 15, 15–60 and over 60 minutes. It stops if
+   minutes of time between saves under 15, 15–60 and over 60 minutes. The dry run
+   reads without locking metrics fact rows; the write run locks each row before
+   saving updated totals. It stops if
    the History index is missing events, unless you pass
    `--allow-incomplete-index`.
 4. Read the output. If the numbers look believable and the 15–60 minute share
