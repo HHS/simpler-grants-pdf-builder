@@ -68,7 +68,10 @@ warning count, not the warning text, so there is nothing to list.
 The **Import → first PDF download: recorded editing time** card estimates how
 much staff time goes into a NOFO in NOFO Builder, from the time it's imported to
 the first time someone selects **Download PDF**. Each month shows the median for
-NOFOs imported that month. It was added in #1448, following the
+NOFOs imported that month. A NOFO joins its import month's result only after its
+first Download PDF, even if that happens in a later month. As more NOFOs reach
+their first Download PDF, the count for recent import months can increase and
+the typical editing-time value can move up or down. It was added in #1448, following the
 [#1446 spike](review-evidence/1446/README.md). The card is hidden until an
 administrator turns it on (see [Turning the card on and off](#turning-the-card-on-and-off)).
 
@@ -120,7 +123,7 @@ Open **View monthly data** on the card:
 | --- | --- |
 | Value | The median recorded editing time for NOFOs imported that month. |
 | NOFOs | How many NOFOs are behind the median: imported that month, with a first Download PDF. Fewer than 5 shows "No data", so a small group can't reveal one person's time. |
-| Time in 15–60 min gaps | Of all the time between a person's saves, the share that fell in gaps of 15 to 60 minutes. These gaps are credited only 5 minutes, so real work in them may be dropped. |
+| Time from uncertain pauses between saves | Of all time between a person's consecutive saves, the share in pauses longer than 15 minutes and up to 60 minutes. This percentage uses full pause durations, not credited editing minutes. We cannot tell how much of each pause was active work, so only five minutes—not the full pause—counts toward the editing-time estimate. |
 
 Use the last column as a warning sign: **a high share means the real figure is
 probably noticeably higher** than the number. A low share doesn't prove the number

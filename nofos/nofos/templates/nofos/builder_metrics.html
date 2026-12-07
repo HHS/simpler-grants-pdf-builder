@@ -199,11 +199,11 @@
             title: "Import → first PDF download: recorded editing time", unit: "median staff hours", type: "line", color: "var(--color--green)",
             good: "down", data: raw.activeTime.hours,
             fmt: function (v) { return v === null || v === undefined ? "No data" : v.toFixed(1) + " staff hrs"; },
-            def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. It's an estimate: reading, long stretches of editing between saves, and work outside NOFO Builder aren't counted, so real effort is usually higher. Everyone's time is added together. Months with fewer than 5 NOFOs show “No data.” " +
+            def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. It is an estimate: reading, long stretches of editing between saves, and work outside NOFO Builder are not counted, so real effort is usually higher. Everyone's time is added together. For pauses longer than 15 minutes and up to 60 minutes between one person's saves, only five minutes counts toward the estimate because we cannot tell how much was active work. The uncertain-pauses percentage is the share of all time between consecutive saves that fell in those pauses, using full pause durations rather than credited editing minutes. Each month is grouped by import date. A NOFO joins its import month's result after its first Download PDF, even if that happens later, so recent counts and typical values can change. Months with fewer than 5 NOFOs show “No data.” " +
               '<a class="usa-link--external" href="https://github.com/HHS/simpler-grants-pdf-builder/blob/main/documentation/BUILDER_METRICS.md#recorded-editing-time" target="_blank" rel="noopener noreferrer">How to read this number<span class="usa-sr-only"> (opens in a new window)</span></a>',
             extraCols: [
               { label: "NOFOs", values: raw.activeTime.nofos, fmt: fmtCount },
-              { label: "Time in 15–60 min gaps", values: raw.activeTime.gapSharePct, fmt: fmtPct }
+              { label: "Time from uncertain pauses between saves", values: raw.activeTime.gapSharePct, fmt: fmtPct }
             ]
           };
         }
