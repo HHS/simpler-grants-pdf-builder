@@ -497,3 +497,16 @@ class ActiveTimeDashboardTests(ActiveTimeTestCase):
         response = self.client.get(reverse("nofos:builder_metrics"))
         self.assertContains(response, "BUILDER_METRICS.md#recorded-editing-time")
         self.assertContains(response, "Typical recorded editing time")
+        self.assertContains(response, "Time from uncertain pauses between saves")
+        self.assertContains(
+            response,
+            "only five minutes counts toward the estimate because we cannot tell",
+        )
+        self.assertContains(
+            response,
+            "using full pause durations rather than credited editing minutes",
+        )
+        self.assertContains(
+            response,
+            "A NOFO joins its import month's result after its first Download PDF",
+        )
