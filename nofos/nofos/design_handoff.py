@@ -1,4 +1,4 @@
-"""Validate and materialize the explicitly supported, image-free design handoff."""
+"""Validate and materialize explicitly supported design handoffs."""
 
 import hashlib
 import json
@@ -11,6 +11,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from martor.utils import markdownify
 
+from . import design_cover_asset as pilot_cover
 from .forms import NofoThemeOptionsForm
 from .introductory_page import INTRO_ANCHOR
 from .models import DesignHandoffReceipt, Nofo, Section, Subsection
@@ -61,6 +62,7 @@ SUBSECTION_FIELDS = {
 }
 INTRO_FIELDS = {"introductory_content_mode", "introductory_page_family"}
 V2 = 2
+ASSET_VERSION = 3
 # Only the header annotations emitted by the existing Word table converter.
 TABLE_WIDTH_MARKER = re.compile(
     rf"\{{: \.(?:w-(?:15|20|25|33|40|45)|{re.escape(POINTS_COLUMN_CLASS)}) \}}(?=\s*\|)"
@@ -164,16 +166,28 @@ def _check_markdown(value, targets, *, allow_table_widths=False):
         _error("The handoff contains an unsupported or unresolved link.")
 
 
-def validate(package, user):
+def validate(package, user, *, allow_cover_asset=False):
     _shape(
         package,
-        {"version", "source_revision", "nofo"},
+        {"version", "source_revision", "nofo", "cover_asset"},
         {"version", "source_revision", "nofo"},
     )
     revision = package["source_revision"]
     version = package["version"]
-    if type(version) is not int or version not in {1, V2}:
+    if type(version) is not int or version not in {1, V2, ASSET_VERSION}:
         _error("This handoff version is not supported.")
+    with_asset = version == ASSET_VERSION
+    if with_asset:
+        if not allow_cover_asset or not pilot_cover.profile_allows(
+            "issuer", "receiver"
+        ):
+            _error("Cover assets require a sealed handoff in the isolated local pilot.")
+        pilot_cover.verify_selection(package.get("cover_asset"))
+    elif "cover_asset" in package:
+        _error("This handoff version does not support a cover image.")
+    # V3 only adds the separately verified cover asset to the V2 document.
+    if with_asset:
+        version = V2
     if not isinstance(revision, str) or not HEX_DIGEST.fullmatch(revision):
         _error("The handoff needs a valid source revision.")
     document = package["nofo"]
@@ -199,12 +213,21 @@ def validate(package, user):
     if mode == "imported" and family != "get_started":
         _error("An editable introduction requires the Before you get started format.")
     css = fields.get("inline_css", "")
+    if with_asset and css:
+        _error("The local cover-asset handoff does not support custom CSS.")
     if css and (len(css) > 2000 or not CSS_RULE.fullmatch(css.strip())):
         _error(
             "Only a scoped table top-border rule is supported for custom CSS in this pilot."
         )
-    if fields["cover"] != "nofo--cover-page--text":
+    if with_asset and fields["cover"] != pilot_cover.IMAGE:
+        _error("The bundled cover asset requires the standard image cover.")
+    if not with_asset and fields["cover"] != pilot_cover.TEXT:
         _error("This pilot supports text-only covers.")
+    if with_asset:
+        fields.update(
+            cover_image=pilot_cover.MARKER,
+            cover_image_alt_text=package["cover_asset"]["alt_text"],
+        )
     listing = fields["assistance_listing_number"]
     if listing and not re.fullmatch(r"[0-9]{2}\.[0-9]{3}", listing):
         _error("Enter the Assistance Listing number in the form 93.123.")
@@ -314,7 +337,11 @@ def validate(package, user):
 
 @transaction.atomic
 def confirm(package, user, *, seal_id=None, artifact_digest=None):
-    nofo, sections = validate(package, user)
+    nofo, sections = validate(
+        package,
+        user,
+        allow_cover_asset=bool(seal_id) and pilot_cover.profile_allows("receiver"),
+    )
     fingerprint = artifact_digest if seal_id else digest(package)
     lookup = (
         {"seal_id": seal_id}
@@ -349,6 +376,15 @@ def confirm(package, user, *, seal_id=None, artifact_digest=None):
     _build_document(nofo, sections, Section, Subsection)
     # Read back every supported incoming field; no silent conversion or truncation.
     persisted = Nofo.objects.get(pk=nofo.pk)
+    if package["version"] == ASSET_VERSION:
+        pilot_cover.verify_selection(package["cover_asset"])
+        if (
+            persisted.cover_image != pilot_cover.MARKER
+            or persisted.cover_image_alt_text != package["cover_asset"]["alt_text"]
+        ):
+            _error(
+                "Builder could not preserve the accepted cover image. No draft was saved."
+            )
     expected = package["nofo"]
     for field, value in expected.items():
         if field != "sections" and getattr(persisted, field) != value:

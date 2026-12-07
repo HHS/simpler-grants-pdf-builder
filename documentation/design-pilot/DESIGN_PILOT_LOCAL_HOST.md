@@ -116,14 +116,16 @@ OpDiv does not grant theme permissions. The host validates the resulting theme
 with the existing document and its unchanged cover, retains a permitted current
 legacy theme only until changed away, and rejects forged selections server-side.
 Owner/group changes invalidate access; agent-supplied group fields grant nothing.
-This host still rejects every cover mutation. The pure catalog alone is not an
-authorization policy, and it is not exposed directly as the host's choices.
+The single-operation API still rejects cover mutations. The
+[proposal API](DESIGN_CANDIDATE_INTERFACE.md#preview-and-apply-a-batch) can choose
+the one bundled synthetic cover or return to text-only. The pure catalog alone
+is not an authorization policy.
 
 The preview removes scripts, forms, embedded frames, inline style sheets and
 external navigation/resource URLs. Only local static resources, internal anchors
 and PNG/JPEG data images are retained; a restrictive CSP also applies. Stored
-source/content is not rewritten by this preview filter. This slice uses text
-covers only and rejects cover mutations/custom CSS. Do not infer asset or
+source/content is not rewritten by this preview filter. Custom CSS and arbitrary
+cover assets are rejected. Do not infer general asset or
 external-link fidelity from the filtered preview. HTML review does not verify PDF
 pagination, and opening it is not an acceptance prerequisite.
 

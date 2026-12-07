@@ -52,8 +52,8 @@ it was accepted never qualifies for the trusted path.
   writes nothing. Confirm removes only the candidate and its owned draft from
   the source database. Verify transaction races with acceptance/sealing. Do not
   implement rollback by deleting a destination draft.
-- **Scope.** Continue to use the existing image-free editable payload, with
-  Builder-owned static assets supplied by the receiving installation. Compare
+- **Scope.** Use the image-free payload or the isolated bundled cover exception
+  below. Builder-owned static assets come from the receiving installation. Compare
   supported assets, fields and native HTML on both isolated instances, including
   internal links. Unsupported assets fail preflight. No shared database, API
   credentials, live service call, filesystem paths in packages, PDF or
@@ -63,6 +63,22 @@ The signed artifact is evidence that this configured source sealed one accepted
 snapshot. It is not clearance, a production approval, or general-purpose operator
 identity federation. Product review should verify that the source freeze is clear
 before the irreversible local seal action.
+
+### Bundled synthetic cover image
+
+A candidate that selects the single bundled synthetic image uses a sealed
+version 3 payload. It carries the version 2 document, the asset ID, SHA-256
+digest, and reviewed alt text, not image bytes or a path. The
+receiving installation independently resolves the fixed image and verifies its
+bytes both when previewing the file and before confirming the editable draft.
+A missing or different image blocks import. The receiving confirmation displays
+the cover and its alt text as details; it is not a rendered preview.
+
+Both instances must run a compatible local pilot build with the same bundled
+image. The regular importer and unsigned design download remain image-free.
+Version 3 isn't a package for stock or user-uploaded covers, external URLs,
+inline images, custom CSS, or production transfer. See the
+[cover asset rehearsal](../review-evidence/1149/bundled-cover.md).
 
 ### Configure the two scratch profiles
 

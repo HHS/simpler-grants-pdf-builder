@@ -9,6 +9,7 @@ from django.db import connection, transaction
 from django.http import Http404
 from django.utils.crypto import constant_time_compare
 
+from . import design_cover_asset as pilot_cover
 from . import design_pilot_host as host
 from .design_candidate import (
     DesignCandidate,
@@ -22,11 +23,12 @@ from .models import DesignPilotCandidate, Nofo
 VERSION = 1
 MAX_CHANGES = 12
 MAX_BYTES = 8192
-TEXT_COVER = "nofo--cover-page--text"
+TEXT_COVER = pilot_cover.TEXT
 BREAK = "page-break-before"
 TARGETS = {
     "set_theme": None,
     "set_cover": None,
+    "set_cover_asset": None,
     "set_table_width": "section_id",
     "set_page_break": "subsection_id",
     "set_callout_style": "subsection_id",
@@ -67,12 +69,21 @@ def describe(run):
     except DesignRequestError:
         return {"supported": False}
     sections = run.nofo.sections.prefetch_related("subsections")
+    cover_assets = []
+    if pilot_cover.profile_allows("issuer"):
+        try:
+            pilot_cover.verify_image()
+        except ValidationError:
+            pass
+        else:
+            cover_assets = [{"id": pilot_cover.ASSET_ID, "label": pilot_cover.LABEL}]
     return {
         "supported": True,
         "version": VERSION,
         "max_changes": MAX_CHANGES,
         "max_bytes": MAX_BYTES,
         "covers": [TEXT_COVER],
+        "cover_assets": cover_assets,
         "page_break_targets": [
             {
                 "subsection_id": str(sub.pk),
@@ -130,7 +141,10 @@ def _validate_request(command):
             or (target_field and not isinstance(change[target_field], str))
         ):
             raise DesignRequestError("A change has missing or invalid fields.")
-        key = (operation, change.get(target_field))
+        key = (
+            "set_cover" if operation == "set_cover_asset" else operation,
+            change.get(target_field),
+        )
         if key in seen:
             raise DesignRequestError("A proposal may change each setting only once.")
         seen.add(key)
@@ -151,9 +165,25 @@ def _stage(run, current, detached, changes):
     requested_cover = next(
         (c["value"] for c in changes if c["operation"] == "set_cover"), design["cover"]
     )
-    if any(c["operation"] in {"set_theme", "set_cover"} for c in changes):
-        if not isinstance(requested_theme, str) or requested_cover != TEXT_COVER:
-            raise DesignRequestError("Only the text-only cover is supported.")
+    asset_change = next(
+        (c for c in changes if c["operation"] == "set_cover_asset"), None
+    )
+    if asset_change:
+        if not pilot_cover.profile_allows("issuer"):
+            raise DesignRequestError(
+                "Cover assets are only available in the local issuer profile."
+            )
+        requested_cover = pilot_cover.IMAGE
+    if asset_change or any(
+        c["operation"] in {"set_theme", "set_cover"} for c in changes
+    ):
+        if not isinstance(requested_theme, str) or (
+            any(c["operation"] == "set_cover" for c in changes)
+            and requested_cover != TEXT_COVER
+        ):
+            raise DesignRequestError(
+                "Use the bundled asset operation for an image cover."
+            )
         form = NofoThemeOptionsForm(
             data={"theme": requested_theme, "cover": requested_cover},
             instance=detached,
@@ -171,7 +201,31 @@ def _stage(run, current, detached, changes):
     for change in changes:
         operation = change["operation"]
         value = change["value"]
-        if operation in {"set_theme", "set_cover", "set_table_width"}:
+        if operation in {"set_cover", "set_cover_asset"}:
+            design = updated.read()["presentation"]
+            before = design.pop("cover_asset", None)
+            if operation == "set_cover_asset":
+                if not isinstance(value, dict) or set(value) != {"id", "alt_text"}:
+                    raise DesignRequestError("Provide the cover asset ID and alt text.")
+                try:
+                    after = pilot_cover.selection(value["id"], value["alt_text"])
+                except ValidationError as exc:
+                    raise DesignRequestError(exc.messages[0]) from None
+                design["cover_asset"] = after
+            else:
+                after = None
+            design["cover"] = requested_cover
+            updated = record_change(
+                updated,
+                design,
+                operation,
+                "cover",
+                before or pilot_cover.TEXT,
+                after or pilot_cover.TEXT,
+                change["reason"],
+            )
+            continue
+        if operation in {"set_theme", "set_table_width"}:
             updated = apply_design_request(
                 updated,
                 {
@@ -221,12 +275,23 @@ def _stage(run, current, detached, changes):
         )
 
     design = updated.read()["presentation"]
-    detached.theme, detached.cover = design["theme"], design["cover"]
+    for field, value in _document_design(design).items():
+        setattr(detached, field, value)
     for key, section in sections.items():
         section.html_class = host.section_width_classes(
             section.html_class, design["section_table_width"][key]
         )
     return updated
+
+
+def _document_design(design):
+    asset = design.get("cover_asset")
+    return {
+        "theme": design["theme"],
+        "cover": design["cover"],
+        "cover_image": pilot_cover.MARKER if asset else "",
+        "cover_image_alt_text": asset["alt_text"] if asset else "",
+    }
 
 
 @dataclass(frozen=True)
@@ -303,11 +368,15 @@ def apply(user, candidate_id, command, receipt):
 
     design = proposed.read()["presentation"]
     previous = current.read()["presentation"]
-    for scope in ("theme", "cover"):
-        if design[scope] != previous[scope]:
-            setattr(run.nofo, scope, design[scope])
-    if (design["theme"], design["cover"]) != (previous["theme"], previous["cover"]):
-        run.nofo.save(update_fields=["theme", "cover"])
+    document_fields = {
+        field: value
+        for field, value in _document_design(design).items()
+        if getattr(run.nofo, field) != value
+    }
+    if document_fields:
+        for field, value in document_fields.items():
+            setattr(run.nofo, field, value)
+        run.nofo.save(update_fields=list(document_fields))
     changed_sections = {
         key
         for key, value in design["section_table_width"].items()

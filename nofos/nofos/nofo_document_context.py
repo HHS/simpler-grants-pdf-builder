@@ -2,6 +2,7 @@
 
 from constance import config
 
+from . import design_cover_asset as pilot_cover
 from .models import PER_NOTICE_COVER_IMAGE_THEMES
 from .nofo import get_cover_image, get_step_2_section
 
@@ -16,7 +17,7 @@ def get_nofo_document_context(nofo):
         "nofo_cover_image": (
             ""
             if nofo.theme in PER_NOTICE_COVER_IMAGE_THEMES and not nofo.cover_image
-            else get_cover_image(nofo)
+            else get_document_cover_image(nofo)
         ),
         "step_2_section": get_step_2_section(nofo),
         "assistance_listing_on_cover_enabled": (
@@ -24,3 +25,13 @@ def get_nofo_document_context(nofo):
             and config.HHS_NOFO_ASSISTANCE_LISTING_ON_COVER_ENABLED
         ),
     }
+
+
+def get_document_cover_image(nofo):
+    if nofo.cover_image == pilot_cover.MARKER:
+        if nofo.cover == pilot_cover.IMAGE and pilot_cover.profile_allows(
+            "issuer", "receiver"
+        ):
+            return pilot_cover.verify_image()
+        return ""
+    return get_cover_image(nofo)

@@ -148,7 +148,6 @@ from .nofo import (
     find_matches_with_context,
     find_same_or_higher_heading_levels_consecutive,
     find_subsections_with_nofo_field_value,
-    get_cover_image,
     get_nofo_action_links,
     get_side_nav_links,
     get_subsection_action_availability,
@@ -172,7 +171,7 @@ from .nofo import (
     suggest_nofo_title,
     upload_cover_image_to_s3,
 )
-from .nofo_document_context import get_nofo_document_context
+from .nofo_document_context import get_document_cover_image, get_nofo_document_context
 from .note_paragraphs import normalize_note_labels
 from .pdf_metadata import PDF_METADATA_FIELDS, is_missing_pdf_metadata_value
 from .pdf_service import PDFGenerationError, generate_nofo_pdf
@@ -2039,7 +2038,7 @@ class NofoEditCoverImageView(BaseNofoEditView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["nofo_cover_image"] = get_cover_image(self.object)
+        context["nofo_cover_image"] = get_document_cover_image(self.object)
         messages.success(
             self.request, "NOFO cover image has been successfully updated."
         )
