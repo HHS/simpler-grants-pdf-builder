@@ -2956,21 +2956,19 @@ class SectionToggleTablesView(
         return super().dispatch(request, *args, **kwargs)
 
     def post(self, request, pk, section_pk):
-        # Toggle the table width class
-        is_expanded = (
-            self.section.html_class
-            and "section--tables-full-width" in self.section.html_class
-        )
+        full_width_class = "section--tables-full-width"
+        classes = (self.section.html_class or "").split()
 
-        if is_expanded:
-            self.section.html_class = ""
+        if full_width_class in classes:
+            classes = [style for style in classes if style != full_width_class]
             message = f"Tables in '{self.section.name}' are now using default widths"
             new_state = "default"
         else:
-            self.section.html_class = "section--tables-full-width"
+            classes.append(full_width_class)
             message = f"Tables in '{self.section.name}' are now expanded to full width"
             new_state = "full-width"
 
+        self.section.html_class = " ".join(classes)
         self.section.save()
 
         return JsonResponse({"success": True, "message": message, "state": new_state})
