@@ -52,3 +52,5 @@ and preservation of an unrelated candidate. Regression tests cover ownership,
 wrong trust settings, stale requests, protected accepted designs, and rollback.
 No production use, live transfer, model runtime benchmark, real documents, or
 Builder PDF was involved.
+
+[Presentation proposal rehearsal](presentation-proposal.md) covers the later multi-change preflight/apply slice.

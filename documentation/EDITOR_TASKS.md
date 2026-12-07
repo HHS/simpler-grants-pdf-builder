@@ -1193,6 +1193,10 @@ changes. Retrying an existing candidate does not add new defaults to it.
    review its latest state and enter the intended change again. An old HTML
    link must also be reopened from the current candidate.
 
+If a local agent applies a [previewed presentation proposal](design-pilot/DESIGN_CANDIDATE_INTERFACE.md#preview-and-apply-a-batch),
+reopen this page and review the latest saved changes and HTML. The agent's
+preview does not count as your review or acceptance.
+
 To finish the synthetic design, compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
