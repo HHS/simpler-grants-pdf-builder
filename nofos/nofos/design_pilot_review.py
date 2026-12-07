@@ -276,6 +276,7 @@ def report(run):
         if ready
         else None
     )
+    saved_design = host.snapshot(run).read()
     return dict(
         revision=revision,
         evidence_revision=evidence_revision,
@@ -290,7 +291,8 @@ def report(run):
         acceptance=acceptance,
         prior_acceptance=not acceptance and run.acceptances.exists(),
         acceptance_available=ready and not acceptance,
-        changes=host.snapshot(run).read()["changes"],
+        changes=saved_design["changes"],
+        table_border=saved_design["presentation"].get("table_top_border"),
     )
 
 

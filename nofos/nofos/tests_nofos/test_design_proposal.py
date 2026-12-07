@@ -18,6 +18,7 @@ from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
 from nofos.design_pilot_export import export_design
 from nofos.design_proposal import TEXT_COVER, preflight
+from nofos.design_table_border import retain_rule
 from nofos.models import DesignPilotAcceptance, Subsection
 from nofos.subsection_conflicts import version_token
 
@@ -338,3 +339,99 @@ class DesignProposalTests(TestCase):
             response = self.call("preflight", self.command)
         self.assertEqual(response.status_code, 401)
         self.assertNotIn("html", response.json())
+
+    def border_command(self, **changes):
+        return {
+            "version": 1,
+            "expected_revision": self.base,
+            "changes": [
+                {
+                    "operation": "set_table_top_border",
+                    "section_id": str(self.section.pk),
+                    "value": {"width_px": 4, "color": "#AE263E"},
+                    "reason": "Improve the synthetic funding table boundary.",
+                    **changes,
+                }
+            ],
+        }
+
+    def test_table_border_is_scoped_and_review_owner_can_remove_it(self):
+        command = self.border_command()
+        css = f".section--{self.section.html_id} table {{ border-top: 4px solid #ae263e; }}"
+        baseline = self.run.content_json
+        preview = self.preview(command)
+        self.run.refresh_from_db()
+        self.assertIsNone(self.run.nofo.inline_css)
+        self.assertEqual(host.review_artifact(self.run)[0], self.base)
+        soup = BeautifulSoup(preview["html"], "html.parser")
+        styles = soup.find_all("style")
+        self.assertEqual([node.string for node in styles], [css])
+        self.assertEqual(len(soup.select(f"#section--{self.section.html_id} table")), 1)
+        self.assertGreater(len(soup.select("section.section table")), 1)
+        applied = self.call(
+            "apply", {"proposal": command, "preview_digest": preview["preview_digest"]}
+        )
+        self.assertEqual(applied.status_code, 200, applied.content[:180])
+        self.run.refresh_from_db()
+        revision, saved_html = host.review_artifact(self.run)
+        self.assertEqual(saved_html, preview["html"])
+        self.assertEqual(self.run.content_json, baseline)
+        self.assertEqual(
+            json.loads(export_design(self.user, self.run.pk, revision))["nofo"][
+                "inline_css"
+            ],
+            css,
+        )
+        form = {
+            "operation": "remove_table_top_border",
+            "expected_revision": revision,
+            "section_id": str(self.section.pk),
+        }
+        operation_url = reverse("design_pilot:operation", args=[self.run.pk])
+        self.assertEqual(self.client.post(operation_url, form).status_code, 302)
+        self.client.force_login(self.user)
+        self.assertContains(
+            self.client.get(reverse("design_pilot:review", args=[self.run.pk])), css
+        )
+        self.assertEqual(
+            self.client.post(
+                operation_url, {**form, "expected_revision": self.base}
+            ).status_code,
+            409,
+        )
+        self.assertEqual(self.client.post(operation_url, form).status_code, 302)
+        self.run.refresh_from_db()
+        self.assertIsNone(self.run.nofo.inline_css)
+        self.assertEqual(self.run.content_json, baseline)
+        self.assertNotIn(css, host.review_artifact(self.run)[1])
+
+    def test_border_preflight_rejects_unknown_sections_and_unsupported_values(self):
+        no_table = self.run.nofo.sections.get(order=2)
+        for command in [
+            self.border_command(section_id="unknown"),
+            self.border_command(section_id=str(no_table.pk)),
+            self.border_command(value={"width_px": True, "color": "#ae263e"}),
+            self.border_command(value={"width_px": 5, "color": "#ae263e"}),
+            self.border_command(value={"width_px": 4, "color": "red"}),
+            self.border_command(
+                value={"width_px": 4, "color": "#ae263e", "rule": "unreviewed"}
+            ),
+        ]:
+            self.assertEqual(self.call("preflight", command).status_code, 409)
+        self.run.refresh_from_db()
+        self.assertEqual(self.run.sequence, 0)
+        self.assertIsNone(self.run.nofo.inline_css)
+
+    def test_border_renderer_rejects_a_second_element_with_the_target_class(self):
+        soup = BeautifulSoup(
+            "<html><head></head><body>"
+            '<section id="section--funding" class="section--funding"><table></table></section>'
+            '<section id="section--other" class="section--funding"><table></table></section>'
+            "</body></html>",
+            "html.parser",
+        )
+        with self.assertRaisesMessage(DesignRequestError, "one rendered section"):
+            retain_rule(
+                soup, ".section--funding table { border-top: 1px solid #ae263e; }"
+            )
+        self.assertIsNone(soup.style)

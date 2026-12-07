@@ -17,6 +17,7 @@ from . import design_pilot_discard as candidate_discard
 from . import design_pilot_host as host
 from . import design_pilot_review as candidate_review
 from . import design_pilot_tools as tools
+from . import design_proposal
 from .design_candidate import DesignRequestError
 from .design_pilot_export import export_design, seal_design
 from .pdf_metadata import PDF_METADATA_FIELDS
@@ -297,7 +298,27 @@ def operation(request, candidate_id):
             return error(request, "Choose a table width.")
         command["value"] = command["value"] == "true"
     try:
-        host.update_candidate(request.user, candidate_id, command)
+        if command.get("operation") == "remove_table_top_border":
+            if set(command) != {"operation", "section_id", "expected_revision"}:
+                raise DesignRequestError(
+                    "Return to the current candidate before removing the border."
+                )
+            proposal = {
+                "version": design_proposal.VERSION,
+                "expected_revision": command["expected_revision"],
+                "changes": [
+                    {
+                        "operation": "set_table_top_border",
+                        "section_id": command["section_id"],
+                        "value": None,
+                        "reason": "Removed by the reviewer.",
+                    }
+                ],
+            }
+            preview = design_proposal.preflight(request.user, candidate_id, proposal)
+            design_proposal.apply(request.user, candidate_id, proposal, preview.receipt)
+        else:
+            host.update_candidate(request.user, candidate_id, command)
     except DesignRequestError as exc:
         return error(request, str(exc), 409)
     except OperationalError:

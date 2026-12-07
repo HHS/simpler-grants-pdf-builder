@@ -382,3 +382,91 @@ class LocalCoverAssetTests(TestCase):
         self.assertEqual(
             json.loads(export_design(self.user, self.run.pk, revised))["version"], 2
         )
+
+    @patch("nofos.design_candidate.MAX_OPERATIONS", 3)
+    def test_combined_cover_and_border_are_preserved_locally_but_cannot_be_sealed(self):
+        self.prepare()
+        section = self.run.nofo.sections.filter(subsections__body__contains="|").first()
+        self.proposal["changes"].append(
+            {
+                "operation": "set_table_top_border",
+                "section_id": str(section.pk),
+                "value": {"width_px": 4, "color": "#ae263e"},
+                "reason": "Compare the two local presentation features.",
+            }
+        )
+        with patch("nofos.design_candidate.MAX_OPERATIONS", 2):
+            rejected = self.send("preflight", self.proposal)
+            self.assertContains(
+                rejected, "The last design change is reserved", status_code=409
+            )
+            self.run.refresh_from_db()
+            self.assertEqual(host.review_artifact(self.run), self.baseline)
+
+        revision, html = self.apply()
+        self.assertEqual(self.run.sequence, 2)
+        with self.assertRaisesMessage(
+            DesignRequestError, "The last design change is reserved"
+        ):
+            host.update_candidate(
+                self.user,
+                self.run.pk,
+                {
+                    "operation": "set_table_width",
+                    "candidate_id": str(self.run.pk),
+                    "section_id": str(section.pk),
+                    "expected_revision": revision,
+                    "value": host.WIDTH_CLASS not in section.html_class.split(),
+                    "reason": "Do not consume the final recovery change.",
+                },
+            )
+        self.check_image(html)
+        self.assertIn("border-top: 4px solid #ae263e", html)
+        warning = (
+            "A bundled cover and a section table border cannot be handed off together."
+        )
+        review_url = reverse("design_pilot:review", args=[self.run.pk])
+        seal_url = reverse("design_pilot:sealed_file", args=[self.run.pk])
+        key = Ed25519PrivateKey.generate()
+        provision(
+            Path(self.directory.name), key.private_bytes_raw(), "handoff-private-key"
+        )
+        self.verify_comparisons(self.run)
+        review.accept(self.user, self.run.pk, self.acceptance(self.run))
+        page = self.client.get(review_url)
+        self.assertContains(page, warning)
+        self.assertNotContains(page, "Seal and download accepted design")
+        self.assertContains(
+            self.client.post(
+                seal_url, {"expected_revision": revision, "confirm": "seal"}
+            ),
+            warning,
+            status_code=409,
+        )
+        self.assertFalse(DesignPilotSeal.objects.exists())
+        self.assertEqual(host.review_artifact(self.run), (revision, html))
+
+        removed = self.client.post(
+            reverse("design_pilot:operation", args=[self.run.pk]),
+            {
+                "operation": "remove_table_top_border",
+                "section_id": str(section.pk),
+                "expected_revision": revision,
+            },
+        )
+        self.assertEqual(removed.status_code, 302)
+        self.run.refresh_from_db()
+        self.assertEqual(self.run.sequence, 3)
+        changed_revision, changed_html = host.review_artifact(self.run)
+        self.check_image(changed_html)
+        self.assertIsNone(self.run.nofo.inline_css)
+        self.assertIsNone(review.report(self.run)["acceptance"])
+        self.verify_comparisons(self.run)
+        review.accept(self.user, self.run.pk, self.acceptance(self.run))
+        sealed = self.client.post(
+            seal_url, {"expected_revision": changed_revision, "confirm": "seal"}
+        )
+        self.assertEqual(sealed.status_code, 200, sealed.content[:260])
+        payload = json.loads(sealed.content)["payload"]
+        self.assertEqual(payload["cover_asset"]["alt_text"], self.alt)
+        self.assertNotIn("inline_css", payload["nofo"])
