@@ -10,6 +10,7 @@ from django.http import Http404
 from django.utils.crypto import constant_time_compare
 
 from . import design_pilot_host as host
+from . import design_table_border as table_border
 from .design_candidate import (
     DesignCandidate,
     DesignRequestError,
@@ -30,6 +31,7 @@ TARGETS = {
     "set_table_width": "section_id",
     "set_page_break": "subsection_id",
     "set_callout_style": "subsection_id",
+    "set_table_top_border": "section_id",
 }
 
 
@@ -73,6 +75,17 @@ def describe(run):
         "max_changes": MAX_CHANGES,
         "max_bytes": MAX_BYTES,
         "covers": [TEXT_COVER],
+        "table_top_border": {
+            "max_rules": 1,
+            "width_px": [1, 2, 3, 4],
+            "color_format": "#rrggbb",
+            "sections": [
+                {"section_id": str(section.pk), "name": section.name}
+                for section in sections
+                if not section.is_introduction
+                and table_border.SLUG.fullmatch(section.html_id or "")
+            ],
+        },
         "page_break_targets": [
             {
                 "subsection_id": str(sub.pk),
@@ -130,7 +143,10 @@ def _validate_request(command):
             or (target_field and not isinstance(change[target_field], str))
         ):
             raise DesignRequestError("A change has missing or invalid fields.")
-        key = (operation, change.get(target_field))
+        key = (
+            operation,
+            None if operation == "set_table_top_border" else change.get(target_field),
+        )
         if key in seen:
             raise DesignRequestError("A proposal may change each setting only once.")
         seen.add(key)
@@ -171,6 +187,39 @@ def _stage(run, current, detached, changes):
     for change in changes:
         operation = change["operation"]
         value = change["value"]
+        if operation == "set_table_top_border":
+            key = change["section_id"]
+            if key not in sections:
+                raise DesignRequestError("Section is not in this candidate.")
+            state = updated.read()
+            design = state["presentation"]
+            if state["content"]["nofo"]["inline_css"]:
+                raise DesignRequestError(
+                    "An existing custom stylesheet cannot be replaced by a proposal."
+                )
+            before = design.pop("table_top_border", None)
+            if value is None:
+                if before and before["section_id"] != key:
+                    raise DesignRequestError(
+                        "The saved border belongs to a different section."
+                    )
+                after = None
+            else:
+                after = {
+                    "section_id": key,
+                    "css": table_border.compile_rule(sections[key], value),
+                }
+                design["table_top_border"] = after
+            updated = record_change(
+                updated,
+                design,
+                operation,
+                key,
+                before["css"] if before else "",
+                after["css"] if after else "",
+                change["reason"],
+            )
+            continue
         if operation in {"set_theme", "set_cover", "set_table_width"}:
             updated = apply_design_request(
                 updated,
@@ -222,11 +271,21 @@ def _stage(run, current, detached, changes):
 
     design = updated.read()["presentation"]
     detached.theme, detached.cover = design["theme"], design["cover"]
+    detached.inline_css = _inline_css(updated, design)
     for key, section in sections.items():
         section.html_class = host.section_width_classes(
             section.html_class, design["section_table_width"][key]
         )
     return updated
+
+
+def _inline_css(candidate, design):
+    border = design.get("table_top_border")
+    return (
+        border["css"]
+        if border
+        else json.loads(candidate.content_json)["nofo"]["inline_css"]
+    )
 
 
 @dataclass(frozen=True)
@@ -308,6 +367,9 @@ def apply(user, candidate_id, command, receipt):
             setattr(run.nofo, scope, design[scope])
     if (design["theme"], design["cover"]) != (previous["theme"], previous["cover"]):
         run.nofo.save(update_fields=["theme", "cover"])
+    if design.get("table_top_border") != previous.get("table_top_border"):
+        run.nofo.inline_css = _inline_css(proposed, design)
+        run.nofo.save(update_fields=["inline_css"])
     changed_sections = {
         key
         for key, value in design["section_table_width"].items()

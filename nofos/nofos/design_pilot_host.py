@@ -20,6 +20,7 @@ from users.models import BloomUser
 
 from .design_candidate import DesignCandidate, DesignRequestError, apply_design_request
 from .design_candidate_choices import design_capabilities
+from .design_table_border import CSS_RULE, retain_rule
 from .document_processing import process_document_content
 from .forms import NofoThemeOptionsForm
 from .metadata_provenance import check_trace, package_trace
@@ -126,8 +127,12 @@ def _values(record, excluded=()):
     }
 
 
-def content_snapshot(nofo, *, baseline=None, subsection_design=None):
+def content_snapshot(nofo, *, baseline=None, subsection_design=None, table_border=None):
     data = {"nofo": _values(nofo, ("theme", "cover")), "sections": []}
+    if table_border is not None:
+        if nofo.inline_css != table_border["css"]:
+            raise DesignRequestError("The table border changed outside this workflow")
+        data["nofo"]["inline_css"] = baseline["nofo"]["inline_css"]
     original = {
         str(sub["id"]): sub
         for section in (baseline or {}).get("sections", [])
@@ -165,11 +170,17 @@ def snapshot(run):
         raise DesignRequestError("Stored source failed its integrity check")
     presentation = json.loads(run.presentation_json)
     subsection_design = presentation.get("subsection_design")
+    table_border = presentation.get("table_top_border")
     if (
         content_snapshot(
             run.nofo,
-            baseline=json.loads(run.content_json) if subsection_design else None,
+            baseline=(
+                json.loads(run.content_json)
+                if subsection_design or table_border
+                else None
+            ),
             subsection_design=subsection_design,
+            table_border=table_border,
         )
         != run.content_json
     ):
@@ -204,7 +215,9 @@ def snapshot(run):
 
 def _safe_document(nofo):
     # This slice owns no cover assets. Never invoke S3/external cover resolution.
-    if nofo.cover_image or nofo.inline_css:
+    if nofo.cover_image or (
+        nofo.inline_css and not CSS_RULE.fullmatch(nofo.inline_css)
+    ):
         raise DesignRequestError(
             "External cover assets and custom CSS are unsupported in this local slice"
         )
@@ -249,6 +262,8 @@ def _safe_document(nofo):
             or "@import" in str(node.get("style", "")).lower()
         ):
             del node["style"]
+    if nofo.inline_css:
+        retain_rule(soup, nofo.inline_css)
     return str(soup)
 
 

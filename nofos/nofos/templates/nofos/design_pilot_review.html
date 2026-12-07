@@ -76,6 +76,20 @@
 <h2 class="font-heading-lg text-bold margin-top-4">Presentation change summary</h2>
 <p>These are requested presentation changes, not approvals. This earlier operation log does not record actor identity or time.</p>
 {% for change in report.changes %}<p>{{ change.operation }} ({{ change.target }}): {{ change.before }} → {{ change.after }}. Reason: {{ change.reason }}</p>{% empty %}<p>No presentation changes have been saved.</p>{% endfor %}
+{% if report.table_border %}
+<h3 class="font-heading-md text-bold">Section table border</h3>
+<p>The local preview shows this rule. Final PDF appearance has not been verified.</p>
+<pre class="text-pre-wrap"><code>{{ report.table_border.css }}</code></pre>
+{% if not seal %}
+<form method="post" action="{% url 'design_pilot:operation' run.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="operation" value="remove_table_top_border">
+  <input type="hidden" name="expected_revision" value="{{ revision }}">
+  <input type="hidden" name="section_id" value="{{ report.table_border.section_id }}">
+  <button class="usa-button usa-button--outline" type="submit">Remove section table border</button>
+</form>
+{% endif %}
+{% endif %}
 <h2 class="font-heading-lg text-bold margin-top-4">Imported content for review</h2>
 <p>Saved content is shown as read-only text. To correct wording, metadata or structure, return to the Word source and import a fresh synthetic copy. Theme and table-width controls below remain available.</p>
 <details class="margin-y-2"><summary>Saved metadata</summary>

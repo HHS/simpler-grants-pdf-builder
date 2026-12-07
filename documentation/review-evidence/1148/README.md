@@ -18,3 +18,7 @@ For current operator steps, see the [local pilot guide](../../design-pilot/DESIG
 - Automated tests cover stale design and evidence, immutable retries, current
   owner authorization, CSRF, warnings, render errors, and handoff regressions.
   Known technical failures remain blocking.
+
+## Local section table border
+
+See the [bounded CSS rehearsal](table-border.md).

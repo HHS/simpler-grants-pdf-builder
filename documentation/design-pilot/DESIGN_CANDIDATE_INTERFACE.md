@@ -120,8 +120,9 @@ Use `set_theme` without a target ID, `set_cover` with only
 `nofo--cover-page--text`, and `set_callout_style` with an eligible existing
 headingless callout's subsection ID and `box` or `note`. The page-break control
 doesn't replace custom classes, edit body markers, or add a heading. Cover
-confirmation is a no-op on newly imported candidates. Asset changes and CSS
-are not supported. Send 1–12 changes, each with a reason, without repeating a
+confirmation is a no-op on newly imported candidates. Asset changes and
+arbitrary CSS are not supported. The [bounded table border](#bounded-table-border)
+is the only CSS proposal. Send 1–12 changes, each with a reason, without repeating a
 setting on the same target. The request limit is 8,192 bytes.
 
 Preflight returns the normalized changes, filtered native HTML, review limits,
@@ -138,6 +139,22 @@ The human reviews the new saved revision on the existing review page. These
 tools cannot accept, seal, discard, or transfer it. Local HTML does not verify
 final PDF pagination. [Synthetic rehearsal evidence](../review-evidence/1151/presentation-proposal.md)
 describes the tested controls and fixture limits.
+
+#### Bounded table border
+
+Use `set_table_top_border` with a `section_id` from `proposal.table_top_border`
+and a `value` of `{"width_px": 4, "color": "#ae263e"}`. Width must be an
+integer from 1 to 4; the color must have six hex digits. Builder generates one
+solid top-border rule. The proposal fails if the selector does not resolve to
+exactly one rendered section with a table. No CSS text, selector, URL,
+content-hiding property, or existing stylesheet replacement is accepted.
+
+The candidate may have one rule at a time. Use the same operation with
+`value: null` and the current rule's section ID to remove it, or use
+**Remove section table border** on the human review page. The exact CSS is
+shown there, and changing it invalidates an earlier acceptance. The saved rule
+can use the existing image-free handoff format. This verifies HTML only, not
+PDF appearance. [Browser rehearsal](../review-evidence/1148/table-border.md).
 
 ## Evidence and limits
 

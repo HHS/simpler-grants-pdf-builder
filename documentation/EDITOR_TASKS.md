@@ -1197,6 +1197,11 @@ If a local agent applies a [previewed presentation proposal](design-pilot/DESIGN
 reopen this page and review the latest saved changes and HTML. The agent's
 preview does not count as your review or acceptance.
 
+When a **Section table border** appears, check the rule and the target table
+in current HTML. If you don't want the rule, select **Remove section table
+border** and reopen current HTML. Removing the rule restores the original
+styles and requires a new review if the previous design was accepted.
+
 To finish the synthetic design, compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
