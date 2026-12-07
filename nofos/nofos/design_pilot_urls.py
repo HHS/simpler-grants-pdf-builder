@@ -30,6 +30,13 @@ urlpatterns = [
             {"action": action},
             name=f"tool_{action}",
         )
-        for action in ("read", "capabilities", "operation", "html")
+        for action in (
+            "read",
+            "capabilities",
+            "operation",
+            "html",
+            "preflight",
+            "apply",
+        )
     ],
 ]

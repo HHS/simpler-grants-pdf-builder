@@ -172,10 +172,10 @@ class NofoThemeOptionsForm(forms.ModelForm):
         model = Nofo
         fields = ["theme", "cover", "icon_style", "pdf_contents_layout"]
 
-    def __init__(self, *args, user=None, **kwargs):
+    def __init__(self, *args, user=None, include_contents_layout=True, **kwargs):
         super(NofoThemeOptionsForm, self).__init__(*args, **kwargs)
 
-        if self.instance.can_choose_pdf_contents_layout:
+        if include_contents_layout and self.instance.can_choose_pdf_contents_layout:
             # Accept submissions from a theme form loaded before this field
             # was enabled, without replacing a previously saved choice.
             self.fields["pdf_contents_layout"].required = False

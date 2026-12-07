@@ -39,6 +39,17 @@ WIDTH_CLASS = "section--tables-full-width"
 WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
+def section_width_classes(classes, enabled):
+    """Keep every other section class when changing width."""
+    tokens = (classes or "").split()
+    if (WIDTH_CLASS in tokens) == enabled:
+        return classes
+    tokens = [token for token in tokens if token != WIDTH_CLASS]
+    if enabled:
+        tokens.append(WIDTH_CLASS)
+    return " ".join(tokens)
+
+
 def require_profile():
     if (
         not getattr(settings, "DESIGN_PILOT_ENABLED", False)
@@ -88,7 +99,10 @@ def candidate_capabilities(user, run):
         # A bound form includes restrictions for both the stored document and
         # resulting theme. Field validation does not mutate the model instance.
         form = NofoThemeOptionsForm(
-            data={"theme": theme}, instance=run.nofo, user=owner
+            data={"theme": theme},
+            instance=run.nofo,
+            user=owner,
+            include_contents_layout=False,
         )
         try:
             form.fields["theme"].clean(theme)
@@ -112,8 +126,14 @@ def _values(record, excluded=()):
     }
 
 
-def content_snapshot(nofo):
+def content_snapshot(nofo, *, baseline=None, subsection_design=None):
     data = {"nofo": _values(nofo, ("theme", "cover")), "sections": []}
+    original = {
+        str(sub["id"]): sub
+        for section in (baseline or {}).get("sections", [])
+        for sub in section["subsections"]
+    }
+    pending = dict(subsection_design or {})
     for section in nofo.sections.order_by("order", "pk"):
         values = _values(section)
         values["html_class"] = " ".join(
@@ -122,7 +142,19 @@ def content_snapshot(nofo):
         values["subsections"] = [
             _values(sub) for sub in section.subsections.order_by("order", "pk")
         ]
+        for sub in values["subsections"]:
+            key = str(sub["id"])
+            if key not in pending:
+                continue
+            for field, expected in pending.pop(key).items():
+                if sub[field] != expected:
+                    raise DesignRequestError(
+                        "Subsection presentation changed outside this workflow"
+                    )
+                sub[field] = original[key][field]
         data["sections"].append(values)
+    if pending:
+        raise DesignRequestError("A designed subsection is missing")
     return json.dumps(
         data, cls=DjangoJSONEncoder, sort_keys=True, separators=(",", ":")
     )
@@ -131,7 +163,16 @@ def content_snapshot(nofo):
 def snapshot(run):
     if hashlib.sha256(bytes(run.source_bytes)).hexdigest() != run.source_sha256:
         raise DesignRequestError("Stored source failed its integrity check")
-    if content_snapshot(run.nofo) != run.content_json:
+    presentation = json.loads(run.presentation_json)
+    subsection_design = presentation.get("subsection_design")
+    if (
+        content_snapshot(
+            run.nofo,
+            baseline=json.loads(run.content_json) if subsection_design else None,
+            subsection_design=subsection_design,
+        )
+        != run.content_json
+    ):
         raise DesignRequestError(
             "This candidate’s content changed outside the pilot and can no longer be used. "
             "Uploading the same file again will not repair it. "
@@ -148,7 +189,6 @@ def snapshot(run):
     )
     if candidate.revision != run.revision:
         raise DesignRequestError("Candidate state failed its integrity check")
-    presentation = json.loads(run.presentation_json)
     if (
         run.nofo.theme != presentation["theme"]
         or run.nofo.cover != presentation["cover"]
@@ -260,15 +300,19 @@ def review_artifact(run):
             "Metadata trace failed its source/destination binding check"
         ) from None
     html = _safe_document(run.nofo)
+    return render_revision(run, candidate, html, _render_inputs()), html
+
+
+def render_revision(run, candidate, html, inputs):
     revision = hashlib.sha256(
         (
             candidate.revision
-            + _render_inputs()
+            + inputs
             + hashlib.sha256(html.encode()).hexdigest()
             + hashlib.sha256(run.metadata_trace_json.encode()).hexdigest()
         ).encode()
     ).hexdigest()
-    return revision, html
+    return revision
 
 
 def source_retry_fingerprint(owner, digest):
@@ -446,10 +490,9 @@ def update_candidate(user, candidate_id, request):
         run.nofo.theme, run.nofo.cover = design["theme"], design["cover"]
         run.nofo.save(update_fields=["theme", "cover"])
         for section in run.nofo.sections.all():
-            classes = [c for c in section.html_class.split() if c != WIDTH_CLASS]
-            if design["section_table_width"][str(section.pk)]:
-                classes.append(WIDTH_CLASS)
-            section.html_class = " ".join(classes)
+            section.html_class = section_width_classes(
+                section.html_class, design["section_table_width"][str(section.pk)]
+            )
             section.save(update_fields=["html_class"])
         run.refresh_from_db()
         review_artifact(run)

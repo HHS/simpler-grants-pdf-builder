@@ -127,6 +127,13 @@ def apply_design_request(candidate, request, *, choices):
             raise DesignRequestError("Value is not an application choice")
         before = presentation[target]
         presentation[target] = value
+    return record_change(
+        candidate, presentation, operation, target, before, value, reason
+    )
+
+
+def record_change(candidate, presentation, operation, target, before, value, reason):
+    """Record a validated presentation change against the trusted snapshot."""
     if before == value:
         return candidate
     if candidate.sequence >= 100:
