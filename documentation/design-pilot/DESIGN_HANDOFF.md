@@ -149,6 +149,9 @@ cannot be confirmed under different trust settings. Existing drafts and receipts
 are unaffected. Do not strip a signature, switch to unsigned mode, or copy a
 private key to recover from a rejected file.
 
+See the [ordinary receiver browser rehearsal](../review-evidence/1149/README.md#signed-handoff-into-ordinary-builder)
+for local verification and its limits.
+
 ### Administrator controls for all handoff modes
 
 Enable **HHS_NOFO_DESIGN_HANDOFF_ENABLED** in Constance and grant selected

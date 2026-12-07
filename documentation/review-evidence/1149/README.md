@@ -2,6 +2,24 @@
 
 See also the [bundled synthetic cover rehearsal](bundled-cover.md).
 
+## Signed handoff into ordinary Builder
+
+December 7, 2026. On ordinary Builder settings with a temporary local SQLite
+database, Chrome moved an accepted, sealed version of the same synthetic FY27
+source into the configured destination group. The [signed confirmation screen](signed-receiver-confirm.png)
+identified the verified source and showed Assistance Listing `93.123`. The exact
+signed file did not reach that screen before the receiver change: the ordinary
+profile rejected the sealed envelope as unsupported.
+
+After explicit confirmation, Funding details retained full-width tables and
+the Application checklist retained standard width. Confirming the same file
+again opened the same editable draft; database read-back found one draft and one
+receipt. The separate launcher rehearsal used the exact saved Word candidate
+revision from preflight through human review and seal, without copying the
+signing key into the candidate directory. These were isolated tests, not a
+deployed receiver, a real-document transfer, or PDF evidence.
+See the [receiver setup and rollback guidance](../../design-pilot/DESIGN_HANDOFF.md#receive-signed-image-free-files-in-ordinary-builder).
+
 ## FY27 export and import follow-up
 
 December 3, 2026. The full synthetic fixture at
