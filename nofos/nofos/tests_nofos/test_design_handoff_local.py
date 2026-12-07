@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,6 +22,7 @@ from django.urls import reverse
 from users.models import BloomUser
 
 from nofos import design_cover_asset as cover
+from nofos import design_handoff_local as handoff_local
 from nofos import design_pilot_host as host
 from nofos import design_pilot_review as review
 from nofos import design_pilot_tools as tools
@@ -33,6 +35,36 @@ from nofos.tests_nofos.test_design_handoff import DesignHandoffTests, v2_package
 from nofos.tests_nofos.test_design_pilot_review import CandidateReviewTests
 
 RECIPIENT = "a" * 32
+
+
+@override_settings(DESIGN_PILOT_HANDOFF_ROLE="issuer", DEBUG=False, IS_PROD=False)
+class PinnedIssuerTests(SimpleTestCase):
+    def test_requires_the_exact_external_identity_without_fallback(self):
+        with TemporaryDirectory() as run, TemporaryDirectory() as issuer:
+            key = Ed25519PrivateKey.generate()
+            public = key.public_key().public_bytes_raw()
+            fingerprint = hashlib.sha256(public).hexdigest()
+            issuer_key = provision(
+                Path(issuer), key.private_bytes_raw(), "handoff-private-key"
+            )
+            # An older scratch-local identity must not become a fallback.
+            provision(Path(run), key.private_bytes_raw(), "handoff-private-key")
+            with self.settings(
+                DESIGN_PILOT_ROOT=run,
+                DESIGN_PILOT_PINNED_ISSUER=(issuer, RECIPIENT, fingerprint),
+            ):
+                recipient, loaded_key, found = handoff_local.trust("issuer")
+                self.assertEqual((recipient, found), (RECIPIENT, fingerprint))
+                self.assertEqual(loaded_key.public_key().public_bytes_raw(), public)
+                issuer_key.write_bytes(Ed25519PrivateKey.generate().private_bytes_raw())
+                with self.assertRaises(ValidationError):
+                    handoff_local.trust("issuer")
+            with self.settings(
+                DESIGN_PILOT_ROOT=run,
+                DESIGN_PILOT_PINNED_ISSUER=(issuer, RECIPIENT, ""),
+            ):
+                with self.assertRaises(ValidationError):
+                    handoff_local.trust("issuer")
 
 
 class LocalReceiverBoundaryTests(SimpleTestCase):

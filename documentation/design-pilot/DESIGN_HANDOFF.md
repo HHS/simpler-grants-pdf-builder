@@ -98,6 +98,17 @@ Never share these scratch directories, use the same directory for both sides,
 or reuse any production keys. The receiving instance refuses to trust a
 directory containing a private key.
 
+For repeated issuer runs, the isolated **source** can use an operator-managed
+signing directory outside its private candidate directory. Set
+`DESIGN_PILOT_ISSUER_ROOT`, `DESIGN_PILOT_ISSUER_RECIPIENT`, and
+`DESIGN_PILOT_ISSUER_PUBLIC_SHA256` together on the source profile. The directory
+holds the same fixed-name recipient and private-key files described above.
+The fingerprint pins the raw Ed25519 public key (SHA-256, lowercase hex). The
+issuer does not copy the key into the candidate directory. It refuses to seal
+if the configured recipient or fingerprint no longer matches, including in a
+run that was already started. This does not revoke a signed file already
+downloaded; manage that trust on the receiving side.
+
 On the receiver only, locally enable the handoff switch and grant the receiver
 operator permission as described below. That profile requires a sealed file
 even if the ordinary image-free importer is enabled. Applications running
