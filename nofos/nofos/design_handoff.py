@@ -12,6 +12,7 @@ from django.db import transaction
 from martor.utils import markdownify
 
 from . import design_cover_asset as pilot_cover
+from .design_table_border import CSS_RULE
 from .forms import NofoThemeOptionsForm
 from .introductory_page import INTRO_ANCHOR
 from .models import DesignHandoffReceipt, Nofo, Section, Subsection
@@ -68,12 +69,6 @@ TABLE_WIDTH_MARKER = re.compile(
     rf"\{{: \.(?:w-(?:15|20|25|33|40|45)|{re.escape(POINTS_COLUMN_CLASS)}) \}}(?=\s*\|)"
 )
 TABLE_DIVIDER_CELL = re.compile(r":?-{3,}:?")
-# A deliberately small CSS grammar, not a general CSS sanitizer. No external
-# URLs, at-rules, escapes, unscoped selectors, or content-hiding declarations.
-CSS_RULE = re.compile(
-    r"\.section--[a-z0-9-]+ table\s*\{\s*"
-    r"border-top\s*:\s*[1-4]px solid #[a-fA-F0-9]{6}\s*;?\s*\}"
-)
 
 
 def _error(message):

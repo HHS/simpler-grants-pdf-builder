@@ -28,6 +28,11 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
     if nofo.status != "draft" or nofo.archived or nofo.successor_id:
         raise ValidationError("Only a current synthetic draft can be downloaded.")
     asset = host.snapshot(run).read()["presentation"].get("cover_asset")
+    if asset and nofo.inline_css:
+        raise ValidationError(
+            "A bundled cover and a section table border cannot be handed off together. "
+            "Remove the border or return to a text-only cover, then review the new version."
+        )
     if asset and not for_seal:
         raise ValidationError(
             "Accept and seal this design to hand off its bundled cover image."

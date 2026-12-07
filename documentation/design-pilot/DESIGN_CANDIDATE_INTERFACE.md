@@ -125,9 +125,10 @@ from `proposal.cover_assets` and non-empty `alt_text` (at most 511 characters).
 The bundled synthetic image selects the Standard image cover. Use `set_cover`
 with `nofo--cover-page--text` to clear the image and its alt text; this is a
 no-op on a new candidate. Don't send both cover operations in one proposal.
-Paths, URLs, uploads, and CSS are not supported. Send 1–12 changes, each with a
-reason, without repeating a setting on the same target. The request limit is
-8,192 bytes.
+Paths, URLs, uploads, and arbitrary CSS are not supported. The
+[bounded table border](#bounded-table-border) is the only CSS proposal.
+Send 1–12 changes, each with a reason, without repeating a setting on the same
+target. The request limit is 8,192 bytes.
 
 Preflight returns the normalized changes, filtered native HTML, review limits,
 and an opaque `preview_digest`. Inspect the HTML as data or in an isolated,
@@ -147,6 +148,25 @@ describes the tested controls and fixture limits.
 For a bundled cover image, the reviewer checks the selection and the proposed
 alt text. Only an [accepted, sealed local handoff](DESIGN_HANDOFF.md#bundled-synthetic-cover-image)
 can carry it to the second instance.
+
+#### Bounded table border
+
+Use `set_table_top_border` with a `section_id` from `proposal.table_top_border`
+and a `value` of `{"width_px": 4, "color": "#ae263e"}`. Width must be an
+integer from 1 to 4; the color must have six hex digits. Builder generates one
+solid top-border rule. The proposal fails if the selector does not resolve to
+exactly one rendered section with a table. No CSS text, selector, URL,
+content-hiding property, or existing stylesheet replacement is accepted.
+
+The candidate may have one rule at a time. Use the same operation with
+`value: null` and the current rule's section ID to remove it, or use
+**Remove section table border** on the human review page. The exact CSS is
+shown there, and changing it invalidates an earlier acceptance. The saved rule
+can use the existing image-free handoff format. A bundled cover and a table
+border can be previewed and saved together, but cannot be handed off together.
+Remove the border or return to a text-only cover, then review the changed
+revision before handing it off. This verifies HTML only, not PDF appearance.
+[Browser rehearsal](../review-evidence/1148/table-border.md).
 
 ## Evidence and limits
 

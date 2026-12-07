@@ -11,11 +11,13 @@ from django.utils.crypto import constant_time_compare
 
 from . import design_cover_asset as pilot_cover
 from . import design_pilot_host as host
+from . import design_table_border as table_border
 from .design_candidate import (
     DesignCandidate,
     DesignRequestError,
     apply_design_request,
     record_change,
+    require_handoff_recovery_slot,
 )
 from .forms import NofoThemeOptionsForm
 from .models import DesignPilotCandidate, Nofo
@@ -32,6 +34,7 @@ TARGETS = {
     "set_table_width": "section_id",
     "set_page_break": "subsection_id",
     "set_callout_style": "subsection_id",
+    "set_table_top_border": "section_id",
 }
 
 
@@ -83,6 +86,17 @@ def describe(run):
         "max_changes": MAX_CHANGES,
         "max_bytes": MAX_BYTES,
         "covers": [TEXT_COVER],
+        "table_top_border": {
+            "max_rules": 1,
+            "width_px": [1, 2, 3, 4],
+            "color_format": "#rrggbb",
+            "sections": [
+                {"section_id": str(section.pk), "name": section.name}
+                for section in sections
+                if not section.is_introduction
+                and table_border.SLUG.fullmatch(section.html_id or "")
+            ],
+        },
         "cover_assets": cover_assets,
         "page_break_targets": [
             {
@@ -143,7 +157,7 @@ def _validate_request(command):
             raise DesignRequestError("A change has missing or invalid fields.")
         key = (
             "set_cover" if operation == "set_cover_asset" else operation,
-            change.get(target_field),
+            None if operation == "set_table_top_border" else change.get(target_field),
         )
         if key in seen:
             raise DesignRequestError("A proposal may change each setting only once.")
@@ -201,6 +215,39 @@ def _stage(run, current, detached, changes):
     for change in changes:
         operation = change["operation"]
         value = change["value"]
+        if operation == "set_table_top_border":
+            key = change["section_id"]
+            if key not in sections:
+                raise DesignRequestError("Section is not in this candidate.")
+            state = updated.read()
+            design = state["presentation"]
+            if state["content"]["nofo"]["inline_css"]:
+                raise DesignRequestError(
+                    "An existing custom stylesheet cannot be replaced by a proposal."
+                )
+            before = design.pop("table_top_border", None)
+            if value is None:
+                if before and before["section_id"] != key:
+                    raise DesignRequestError(
+                        "The saved border belongs to a different section."
+                    )
+                after = None
+            else:
+                after = {
+                    "section_id": key,
+                    "css": table_border.compile_rule(sections[key], value),
+                }
+                design["table_top_border"] = after
+            updated = record_change(
+                updated,
+                design,
+                operation,
+                key,
+                before["css"] if before else "",
+                after["css"] if after else "",
+                change["reason"],
+            )
+            continue
         if operation in {"set_cover", "set_cover_asset"}:
             design = updated.read()["presentation"]
             before = design.pop("cover_asset", None)
@@ -274,8 +321,9 @@ def _stage(run, current, detached, changes):
             updated, design, operation, key, before, value, change["reason"]
         )
 
+    require_handoff_recovery_slot(updated)
     design = updated.read()["presentation"]
-    for field, value in _document_design(design).items():
+    for field, value in _document_design(updated, design).items():
         setattr(detached, field, value)
     for key, section in sections.items():
         section.html_class = host.section_width_classes(
@@ -284,13 +332,19 @@ def _stage(run, current, detached, changes):
     return updated
 
 
-def _document_design(design):
+def _document_design(candidate, design):
     asset = design.get("cover_asset")
+    border = design.get("table_top_border")
     return {
         "theme": design["theme"],
         "cover": design["cover"],
         "cover_image": pilot_cover.MARKER if asset else "",
         "cover_image_alt_text": asset["alt_text"] if asset else "",
+        "inline_css": (
+            border["css"]
+            if border
+            else json.loads(candidate.content_json)["nofo"]["inline_css"]
+        ),
     }
 
 
@@ -370,7 +424,7 @@ def apply(user, candidate_id, command, receipt):
     previous = current.read()["presentation"]
     document_fields = {
         field: value
-        for field, value in _document_design(design).items()
+        for field, value in _document_design(proposed, design).items()
         if getattr(run.nofo, field) != value
     }
     if document_fields:
