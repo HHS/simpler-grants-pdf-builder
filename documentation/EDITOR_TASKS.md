@@ -1223,6 +1223,12 @@ ordinary check-and-download file in this mode. On the source, **Download sealed
 design again** returns the same file; on the receiver, confirming it again opens
 the same draft. Nothing is published.
 
+If the candidate uses the bundled synthetic cover, inspect the image in current
+HTML and check its alt text on the review page before accepting it. Use the
+sealed local handoff rather than the image-free download. At the receiver,
+check the cover and alt text in **Design settings and content** before creating
+the editable draft. An absent or mismatched local image blocks confirmation.
+
 If the error says the candidate's content changed outside the pilot, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
 Returning to the candidate or uploading the same file will not repair it. The
@@ -1236,7 +1242,8 @@ Your original Word file is not deleted. Accepted or sealed designs do not offer
 this action. If a discard fails, return to review before retrying.
 
 **PDF unavailable** is expected. Acceptance is local and does not transfer or
-publish anything. Cover changes and production transfer are not implemented.
+publish anything. Per-notice cover uploads and production transfer are not part
+of this workflow.
 The human
 login is not an agent credential. Do not use ordinary editor tasks to bypass the
 local profile's restrictions. Stopping the server does not erase the scratch

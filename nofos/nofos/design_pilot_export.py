@@ -16,7 +16,7 @@ from .models import DesignPilotSeal
 
 
 @transaction.atomic
-def export_design(user, candidate_id, expected_revision):
+def export_design(user, candidate_id, expected_revision, *, for_seal=False):
     run = host.owned_candidate(user, candidate_id)
     revision, _ = host.review_artifact(run)
     if expected_revision != revision:
@@ -27,7 +27,14 @@ def export_design(user, candidate_id, expected_revision):
     nofo = run.nofo
     if nofo.status != "draft" or nofo.archived or nofo.successor_id:
         raise ValidationError("Only a current synthetic draft can be downloaded.")
-    if nofo.cover_image or nofo.cover_image_alt_text or nofo.modifications:
+    asset = host.snapshot(run).read()["presentation"].get("cover_asset")
+    if asset and not for_seal:
+        raise ValidationError(
+            "Accept and seal this design to hand off its bundled cover image."
+        )
+    if (
+        not asset and (nofo.cover_image or nofo.cover_image_alt_text)
+    ) or nofo.modifications:
         raise ValidationError(
             "This handoff cannot preserve cover assets or publication changes."
         )
@@ -61,7 +68,9 @@ def export_design(user, candidate_id, expected_revision):
     ]
 
     package = {"version": handoff.V2, "source_revision": revision, "nofo": document}
-    handoff.validate(package, user)
+    if asset:
+        package.update(version=handoff.ASSET_VERSION, cover_asset=asset)
+    handoff.validate(package, user, allow_cover_asset=for_seal)
     payload = (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if len(payload) > handoff.MAX_BYTES:
         raise ValidationError(
@@ -88,7 +97,9 @@ def seal_design(user, candidate_id, expected_revision):
         raise DesignRequestError(
             "Accept the current design and resolve its findings before sealing it."
         )
-    package = json.loads(export_design(user, candidate_id, expected_revision))
+    package = json.loads(
+        export_design(user, candidate_id, expected_revision, for_seal=True)
+    )
     transfer_id = uuid.uuid4()
     artifact = json.dumps(
         make_envelope(

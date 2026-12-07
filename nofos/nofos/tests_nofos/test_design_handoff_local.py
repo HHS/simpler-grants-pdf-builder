@@ -1,9 +1,13 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from constance.test import override_config
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from django.contrib.auth.models import Permission
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
 from django.test import (
@@ -14,12 +18,15 @@ from django.test import (
     override_settings,
 )
 from django.urls import reverse
+from users.models import BloomUser
 
+from nofos import design_cover_asset as cover
 from nofos import design_pilot_host as host
 from nofos import design_pilot_review as review
 from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
 from nofos.design_handoff_seal import make_envelope, verify_envelope
+from nofos.design_pilot_export import export_design
 from nofos.design_pilot_views import LocalReceiverBoundary
 from nofos.models import DesignHandoffReceipt, DesignPilotSeal, Nofo
 from nofos.tests_nofos.test_design_handoff import DesignHandoffTests, v2_package
@@ -180,3 +187,198 @@ class LocalReceiverTests(TestCase):
         self.pinned.unlink()
         self.assertEqual(self.confirm(token).status_code, 400)
         self.assertEqual(Nofo.objects.count(), 1)
+
+
+@override_config(HHS_NOFO_DESIGN_HANDOFF_ENABLED=True)
+@override_settings(DESIGN_PILOT_HANDOFF_ROLE="issuer", IS_PROD=False)
+class LocalCoverAssetTests(TestCase):
+    setUp = CandidateReviewTests.setUp
+    candidate = CandidateReviewTests.candidate
+    upload = CandidateReviewTests.upload
+    acceptance_candidate = CandidateReviewTests.acceptance_candidate
+    acceptance = CandidateReviewTests.acceptance
+    acknowledgment = CandidateReviewTests.acknowledgment
+    verify_comparisons = CandidateReviewTests.verify_comparisons
+    alt = "Blue geometric shapes on a light background."
+
+    def prepare(self):
+        self.run = self.acceptance_candidate()
+        self.token, _ = tools.issue_access(self.user, self.run.pk)
+        self.agent = Client(enforce_csrf_checks=True)
+        self.baseline = host.review_artifact(self.run)
+        self.proposal = {
+            "version": 1,
+            "expected_revision": self.baseline[0],
+            "changes": [
+                {
+                    "operation": "set_cover_asset",
+                    "value": {"id": cover.ASSET_ID, "alt_text": self.alt},
+                    "reason": "Rehearse a standard image cover.",
+                }
+            ],
+        }
+
+    def send(self, tool, data=None):
+        url = reverse(f"design_pilot:tool_{tool}", args=[self.run.pk])
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {self.token}"}
+        if data is None:
+            return self.agent.get(url, **headers)
+        return self.agent.post(
+            url, json.dumps(data), content_type="application/json", **headers
+        )
+
+    def apply(self):
+        preview = self.send("preflight", self.proposal)
+        self.assertEqual(preview.status_code, 200, preview.content[:260])
+        preview = preview.json()
+        self.assertEqual(
+            host.review_artifact(host.owned_candidate(self.user, self.run.pk)),
+            self.baseline,
+        )
+        saved = self.send(
+            "apply",
+            {"proposal": self.proposal, "preview_digest": preview["preview_digest"]},
+        )
+        self.assertEqual(saved.status_code, 200, saved.content[:260])
+        self.run.refresh_from_db()
+        revision, html = host.review_artifact(self.run)
+        self.assertEqual(html, preview["html"])
+        return revision, html
+
+    def check_image(self, html):
+        cover_markup = BeautifulSoup(html, "html.parser").select_one(
+            "#section--cover-page"
+        )
+        images = cover_markup.select(f'img[src$="/{cover.PATH}"]')
+        self.assertTrue(images)
+        self.assertTrue(all(img["alt"] == self.alt for img in images))
+        self.assertIn(cover.IMAGE, cover_markup["class"])
+
+    def test_asset_round_trips_only_in_accepted_sealed_local_handoff(self):
+        self.prepare()
+        source = self.run.content_json
+        catalog = self.send("capabilities").json()["proposal"]
+        self.assertEqual(catalog["cover_assets"][0]["id"], cover.ASSET_ID)
+        revision, html = self.apply()
+        self.assertEqual(self.run.content_json, source)
+        self.check_image(html)
+        self.assertContains(
+            self.client.get(reverse("design_pilot:review", args=[self.run.pk])),
+            self.alt,
+        )
+        with self.assertRaisesRegex(ValidationError, "Accept and seal"):
+            export_design(self.user, self.run.pk, revision)
+        self.verify_comparisons(self.run)
+        accepted = self.acceptance(self.run)
+        review.accept(self.user, self.run.pk, accepted)
+
+        key = Ed25519PrivateKey.generate()
+        provision(
+            Path(self.directory.name), key.private_bytes_raw(), "handoff-private-key"
+        )
+        sealed = self.client.post(
+            reverse("design_pilot:sealed_file", args=[self.run.pk]),
+            {"expected_revision": revision, "confirm": "seal"},
+        )
+        self.assertEqual(sealed.status_code, 200, sealed.content[:260])
+        payload = json.loads(sealed.content)["payload"]
+        self.assertEqual(payload["version"], 3)
+        self.assertEqual(
+            payload["cover_asset"],
+            {"id": cover.ASSET_ID, "sha256": cover.SHA256, "alt_text": self.alt},
+        )
+        self.assertNotIn("cover_image", payload["nofo"])
+        self.assertEqual(self.send("read").status_code, 401)
+
+        receiver = BloomUser.objects.create_user(
+            email="local-cover-receiver@example.test",
+            password=None,
+            group=self.user.group,
+            force_password_reset=False,
+        )
+        receiver.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        client = Client()
+        client.force_login(receiver)
+        url = reverse("nofos:nofo_design_handoff")
+
+        def preview(content):
+            return client.post(
+                url,
+                {
+                    "action": "preview",
+                    "handoff": SimpleUploadedFile("design.json", content),
+                },
+            )
+
+        self.assertEqual(preview(json.dumps(payload).encode()).status_code, 400)
+        with TemporaryDirectory() as root, override_settings(
+            DESIGN_PILOT_HANDOFF_ROLE="receiver",
+            DESIGN_PILOT_ROOT=root,
+            DESIGN_PILOT_ENABLED=False,
+        ):
+            provision(
+                Path(root),
+                key.public_key().public_bytes_raw(),
+                "handoff-trusted-public-key",
+            )
+            response = preview(sealed.content)
+            self.assertContains(response, self.alt)
+            data = {"action": "confirm", "preview_token": response.context["token"]}
+            with patch.object(cover.finders, "find", return_value=None):
+                self.assertContains(
+                    client.post(url, data), "image is missing", status_code=400
+                )
+            wrong = Path(root) / "different.png"
+            wrong.write_bytes(b"Different local bytes")
+            with patch.object(cover.finders, "find", return_value=str(wrong)):
+                self.assertContains(
+                    client.post(url, data), "does not match", status_code=400
+                )
+            self.assertFalse(DesignHandoffReceipt.objects.exists())
+            self.assertEqual(Nofo.objects.count(), 1)
+            imported = client.post(url, data)
+            self.assertEqual(imported.status_code, 302, imported.content[:260])
+            self.assertEqual(client.post(url, data).url, imported.url)
+            draft = DesignHandoffReceipt.objects.get().nofo
+            self.assertEqual(draft.status, "draft")
+            self.assertEqual(draft.cover_image_alt_text, self.alt)
+            self.assertEqual(draft.cover_image, cover.MARKER)
+            self.check_image(
+                client.get(reverse("nofos:nofo_view", args=[draft.pk])).content
+            )
+            self.assertContains(
+                client.get(reverse("nofos:nofo_edit_cover_image", args=[draft.pk])),
+                self.alt,
+            )
+
+    def test_bad_asset_and_blank_alt_are_rejected_and_cover_can_return_to_text(self):
+        self.prepare()
+        choice = self.proposal["changes"][0]["value"]
+        for invalid in [
+            {"id": "not-bundled", "alt_text": self.alt},
+            {"id": cover.ASSET_ID, "alt_text": " "},
+        ]:
+            self.proposal["changes"][0]["value"] = invalid
+            self.assertEqual(self.send("preflight", self.proposal).status_code, 409)
+        self.proposal["changes"][0]["value"] = choice
+        revision, _ = self.apply()
+        self.baseline = host.review_artifact(self.run)
+        self.proposal = {
+            "version": 1,
+            "expected_revision": revision,
+            "changes": [
+                {
+                    "operation": "set_cover",
+                    "value": cover.TEXT,
+                    "reason": "Return to text-only.",
+                }
+            ],
+        }
+        revised, _ = self.apply()
+        self.assertEqual(self.run.nofo.cover_image, "")
+        self.assertEqual(self.run.nofo.cover_image_alt_text, "")
+        self.assertEqual(
+            json.loads(export_design(self.user, self.run.pk, revised))["version"], 2
+        )
