@@ -142,6 +142,15 @@ operator before showing a preview and again before saving. Confirming the same
 transfer returns its existing draft rather than duplicating it.
 
 This configuration enables a receiving capability, not source authorization.
+**Do not trust an agent-accessible launcher key in shared or production
+Builder.** The current local launcher runs under the same OS identity as the
+agent. File permissions and not copying the key into scratch do not isolate it
+from that agent. A signature proves the configured key signed the file, not
+that a separately authenticated person reviewed it. The local launcher is for
+loopback rehearsal only. Before any shared pairing, use a signing service or OS
+identity inaccessible to the agent and keep reviewer credentials outside the
+agent's reach; that separation is not implemented by this receiver.
+
 Keep the flag off until both the destination and signing-key operator are
 approved. Turn it off to stop imports before removing or changing trust
 configuration, then restart using the new settings. Outstanding signed previews
