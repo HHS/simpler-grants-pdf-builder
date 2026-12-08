@@ -131,7 +131,9 @@ class ReadabilityOverviewTests(TestCase):
         self.assertContains(response, "Synthetic CDC NOFO")
         self.assertNotContains(response, "Synthetic bloom NOFO")
         self.assertNotContains(response, "Synthetic staging NOFO")
-        self.assertContains(response, "1 NOFO with saved results.")
+        self.assertContains(
+            response, "1 NOFO with saved results during this fiscal year."
+        )
 
     def test_exclusion_follows_current_group(self):
         self.checkpoint()
@@ -213,6 +215,45 @@ class ReadabilityOverviewTests(TestCase):
             "Back to usage & quality metrics",
         )
 
+    def test_report_has_the_shared_opdiv_filter_and_fiscal_year_summary(self):
+        self.checkpoint(value=200)
+
+        response = self.client.get(self.url())
+        soup = BeautifulSoup(response.content, "html.parser")
+
+        self.assertEqual(soup.select_one("#metrics-group").get("name"), "group")
+        self.assertIn("Fiscal year:", response.content.decode())
+        self.assertIn("FY 2027 portfolio summary", response.content.decode())
+        self.assertIn("Typical word count", response.content.decode())
+        self.assertIn("Monthly readability trends", response.content.decode())
+
+    def test_report_respects_the_opdiv_filter_for_summary_and_rows(self):
+        self.checkpoint(value=200)
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA NOFO",
+            number="TEST-HRSA-001",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa, value=999)
+        bloom = BloomUser.objects.create_user(
+            email="bloom-summary@example.com",
+            password="testpass123",
+            group="bloom",
+            force_password_reset=False,
+        )
+        bloom.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(bloom)
+
+        response = self.client.get(self.url(), {"group": "cdc"})
+
+        self.assertContains(response, "Synthetic CDC NOFO")
+        self.assertNotContains(response, "Synthetic HRSA NOFO")
+        self.assertContains(response, "200")
+        self.assertNotContains(response, "999")
+
     def test_permissions_and_private_response(self):
         self.checkpoint()
         response = self.client.get(self.url())
@@ -285,7 +326,7 @@ class ReadabilityOverviewTests(TestCase):
         self.checkpoint(complete=False)
         response = self.client.get(self.url())
         soup = BeautifulSoup(response.content, "html.parser")
-        headers = [th.get_text() for th in soup.select("table thead th")]
+        headers = [th.get_text() for th in soup.select(".scores-table thead th")]
         self.assertEqual(len(headers), 10)
         self.assertNotIn("Current status", headers)
         self.assertNotIn("Flesch Reading Ease", headers)

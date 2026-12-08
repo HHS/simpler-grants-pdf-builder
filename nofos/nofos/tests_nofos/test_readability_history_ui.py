@@ -1,6 +1,7 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from constance.test import override_config
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
@@ -206,3 +207,17 @@ class ReadabilityHistoryUiTests(TestCase):
             9,
         )
         self.assertIsNotNone(soup.select_one("table td details summary"))
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_history_always_returns_to_metrics_and_links_to_builder_when_allowed(self):
+        self.checkpoint(user=self.user)
+        context, _ = self.get_context()
+
+        html = render_to_string("nofos/nofo_readability_history.html", context)
+        soup = BeautifulSoup(html, "html.parser")
+
+        self.assertEqual(
+            soup.select_one(".back-link").get_text(strip=True),
+            "Back to saved readability metrics",
+        )
+        self.assertIn("View NOFO in Builder", soup.get_text())

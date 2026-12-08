@@ -5,6 +5,10 @@
   .scores-scroll { overflow-x: auto; }
   .scores-table { width: 100%; }
   .scores-table th, .scores-table td { vertical-align: top; }
+  .readability-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+  .readability-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+  .readability-trend { border: 1px solid #dfe1e2; border-radius: .25rem; padding: 1rem; }
+  .readability-trend table { width: 100%; }
   @media print {
     .scores-scroll { overflow: visible; }
     .scores-pagination, .metrics-report-print, .back-link, header.usa-header, footer.usa-footer { display: none !important; }
@@ -16,12 +20,27 @@
 {% url 'nofos:builder_metrics' as metrics_href %}
 {% include 'includes/page_heading.html' with eyebrow='Reports' title='Saved readability metrics' back_text='Back to usage & quality metrics' back_href=metrics_href only %}
 <div class="usa-prose">
-  {% if metrics_scope_locked %}<p><span class="text-bold">OpDiv group:</span> {{ selected_group_label }}. Your reports are limited to your assigned OpDiv.</p>{% endif %}
+  <p><span class="text-bold">Fiscal year:</span> FY {{ fiscal_year }} reporting period ({{ fiscal_year_start|date:"F j, Y" }}–present).</p>
   <p>Review checkpoints saved by NOFO editors, plus ones saved automatically when a NOFO is imported or re-imported, or its PDF is downloaded. Each action saves once for the current NOFO. Calculations that have not been saved are not listed.
     NOFOs in the Bloomworks or staging group are excluded, matching the usage &amp; quality metrics.</p>
   <p>Each row shows the latest saved results, which may differ from the current NOFO. Changes compare the latest two saved records using the current targets. Unavailable values are not compared.</p>
-  <p>{{ scores_page.paginator.count }} NOFO{{ scores_page.paginator.count|pluralize }} with saved results. Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}.</p>
+  <p>{{ scores_page.paginator.count }} NOFO{{ scores_page.paginator.count|pluralize }} with saved results during this fiscal year. Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}.</p>
 </div>
+{% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group selected_group_label=selected_group_label metrics_scope_locked=metrics_scope_locked only %}
+<section class="margin-y-4">
+  <h2>FY {{ fiscal_year }} portfolio summary</h2>
+  <div class="readability-summary">
+    <div class="border-1px border-base-lighter radius-md padding-2"><div class="text-bold">NOFOs with saved results</div><div class="font-heading-lg">{{ scores_page.paginator.count }}</div><div class="font-sans-xs">In the selected OpDiv scope</div></div>
+    {% for item in portfolio_summary %}<div class="border-1px border-base-lighter radius-md padding-2"><div class="text-bold">{{ item.label }}</div><div class="font-heading-lg">{{ item.value }}</div><div class="font-sans-xs">Latest saved value · {{ item.count }} NOFO{{ item.count|pluralize }}</div></div>{% endfor %}
+  </div>
+</section>
+<section class="margin-y-4">
+  <h2>Monthly readability trends</h2>
+  <p>Each value is the monthly average of one latest saved checkpoint per NOFO. A metric is omitted from a month when its result was unavailable.</p>
+  <div class="readability-trends">
+  {% for trend in monthly_trends %}<section class="readability-trend"><h3>{{ trend.label }}</h3><table class="usa-table"><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>{% for point in trend.points %}<tr><td>{{ point.month|date:"M Y" }}</td><td>{{ point.value|floatformat:1 }}{% if trend.id == "passive_sentence_percentage" %}%{% endif %}</td><td>{{ point.count }}</td></tr>{% empty %}<tr><td colspan="3">No saved results yet.</td></tr>{% endfor %}</tbody></table></section>{% endfor %}
+  </div>
+</section>
 <details class="margin-y-3 border-1px border-base-lighter radius-md padding-2">
   <summary class="text-bold">How saved readability metrics are preserved</summary>
   <p>Saved checkpoints stay listed when a NOFO is archived, and when the person
@@ -31,7 +50,7 @@
     excluded: NOFOs in the Bloomworks or staging group are not listed. Moving a
     NOFO into either group removes it from this page, and moving it out lists it
     again with all of its saved checkpoints.</p>
-  <p>There is no automatic age-based cutoff for saved checkpoints.
+  <p>Only checkpoints saved during the current fiscal year appear in this report. There is no automatic age-based cutoff for saved checkpoints.
     This history is separate from application logs and database backups.</p>
 </details>
 {% include "nofos/includes/metrics_print_button.html" only %}
