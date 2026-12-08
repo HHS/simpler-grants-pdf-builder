@@ -3478,6 +3478,14 @@ class BuilderMetricsImportErrorsView(MetricsViewerRequiredMixin, TemplateView):
             recent_import_errors(months, group), self.attempts_per_page
         ).get_page(self.request.GET.get("page"))
         for attempt in page:
+            # The row remains in the historical OpDiv totals, but a scoped
+            # viewer must not learn a reassigned NOFO's current metadata.
+            if (
+                self.metrics_scope_is_locked(self.request)
+                and attempt.nofo
+                and attempt.nofo.group != group
+            ):
+                attempt.nofo = None
             # Opening a NOFO still goes through the normal group check, so only
             # link where the viewer can open that document.
             attempt.viewer_can_open_nofo = bool(

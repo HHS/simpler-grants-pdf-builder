@@ -217,6 +217,26 @@ class ImportErrorPageTests(ImportErrorDrilldownTestCase):
         self.assertIn("IMPORT-OPDIV-BLANK", content)
         self.assertNotIn("IMPORT-NO-SECTIONS", content)
 
+    def test_reassigned_nofo_metadata_is_redacted_from_historical_group_rows(self):
+        self.authorize(self.cdc_user)
+        with freeze_time("2026-09-12 12:00:00"):
+            self.record_failure(
+                self.cdc_user,
+                "REIMPORT-DOCUMENT-INVALID",
+                "reassigned.docx",
+                nofo=self.cdc_nofo,
+            )
+        Nofo.objects.filter(pk=self.cdc_nofo.pk).update(
+            group="nih", title="Private NIH NOFO", short_name="private-nih"
+        )
+
+        content = self.client.get(self.url).content.decode("utf-8")
+
+        self.assertIn("reassigned.docx", content)
+        self.assertNotIn("Private NIH NOFO", content)
+        self.assertNotIn("private-nih", content)
+        self.assertNotIn(self.cdc_nofo.get_absolute_url(), content)
+
     def test_opdiv_filter_narrows_the_page(self):
         self.authorize()
 

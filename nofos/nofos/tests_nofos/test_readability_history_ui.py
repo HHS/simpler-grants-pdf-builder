@@ -107,9 +107,9 @@ class ReadabilityHistoryUiTests(TestCase):
         )
 
     @override_config(HHS_NOFO_METRICS_ENABLED=True)
-    def test_metrics_viewer_outside_group_is_read_only_and_can_read_archive(self):
+    def test_metrics_viewer_can_read_same_group_archive_without_edit_access(self):
         viewer = BloomUser.objects.create_user(
-            email="viewer@example.com", password="synthetic", group="hrsa"
+            email="viewer@example.com", password="synthetic", group="cdc"
         )
         viewer.user_permissions.add(
             Permission.objects.get(codename="view_builder_metrics")
@@ -118,6 +118,19 @@ class ReadabilityHistoryUiTests(TestCase):
         self.nofo.save()
         context, _ = self.get_context(user=viewer)
         self.assertFalse(context["can_edit_nofo"])
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_metrics_viewer_cannot_read_other_group_history_or_fragments(self):
+        viewer = BloomUser.objects.create_user(
+            email="viewer@example.com", password="synthetic", group="hrsa"
+        )
+        viewer.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+
+        for query in ("", "?fragment=1", "?fragment=panel"):
+            with self.subTest(query=query), self.assertRaises(PermissionDenied):
+                self.get_context(query, user=viewer)
 
     @override_config(HHS_NOFO_METRICS_ENABLED=True)
     def test_other_group_denied(self):
