@@ -106,7 +106,9 @@ def record_activity(sender, instance, created, raw, using, **kwargs):
         return
     if not isinstance(fields, dict):
         return
-    record_nofo_milestones(nofo_id, fields, instance.datetime, using)
+    record_nofo_milestones(
+        nofo_id, fields, instance.datetime, using, user_id=instance.user_id
+    )
 
 
 def is_live_print(fields):
@@ -124,6 +126,24 @@ def is_download(fields):
     return is_live_print(fields) and fields.get("mode") != ["inline"]
 
 
+def excluded_user_ids(user_ids, using="default"):
+    """The given users who are Bloomworks or staging accounts.
+
+    A download by one of them never sets a NOFO's first Download PDF: an internal
+    support or QA download says nothing about how long the OpDiv took. The group
+    is the account's current one, because Builder stores no group per event. An
+    event with no user (its account was deleted) can't be judged and still counts.
+    """
+    ids = {user_id for user_id in user_ids if user_id is not None}
+    if not ids:
+        return set()
+    return set(
+        BloomUser.objects.using(using)
+        .filter(pk__in=ids, group__in=EXCLUDED_GROUPS)
+        .values_list("pk", flat=True)
+    )
+
+
 def keep_earliest(queryset, field, when):
     """Set ``field`` to ``when`` unless an earlier value is already stored.
 
@@ -135,15 +155,19 @@ def keep_earliest(queryset, field, when):
     ).update(**{field: when})
 
 
-def record_nofo_milestones(nofo_id, fields, when, using="default"):
-    """Apply one NOFO audit event's import and print times to its fact row."""
+def record_nofo_milestones(nofo_id, fields, when, using="default", user_id=None):
+    """Apply one NOFO audit event's import and print times to its fact row.
+
+    ``user_id`` is the event's user. A Download PDF by a Bloomworks or staging
+    account is not the end point (see ``excluded_user_ids``).
+    """
     facts = MetricsNofo.objects.using(using).filter(id=nofo_id)
     moved = False
     if fields.get("action") == "nofo_import":
         moved |= bool(keep_earliest(facts, "imported_at", when))
     if is_live_print(fields):
         keep_earliest(facts.filter(created_at__lte=when), "first_live_at", when)
-    if is_download(fields):
+    if is_download(fields) and not excluded_user_ids([user_id], using):
         moved |= bool(
             keep_earliest(facts.filter(created_at__lte=when), "first_download_at", when)
         )

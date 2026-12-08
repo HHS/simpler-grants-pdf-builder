@@ -1,9 +1,11 @@
 """Fill MetricsNofo import and first-download times from existing audit events.
 
 Run once after the #1448 deploy, and again if prints were recorded while old and
-new application instances overlapped. Safe to repeat: it only ever moves a time
-earlier, like the live signal. History pages and metrics never run this; it reads
-the audit log only when an operator runs it.
+new application instances overlapped. Safe to repeat: it moves a time earlier,
+like the live signal, and moves a first-download time later only when the stored
+time is a Download PDF by a Bloomworks or staging account, which no longer counts.
+History pages and metrics never run this; it reads the audit log only when an
+operator runs it.
 """
 
 import json
@@ -18,7 +20,12 @@ from django.utils import timezone
 from easyaudit.models import CRUDEvent
 
 from nofos import metrics_active_time as active
-from nofos.metrics_signals import is_download, is_live_print, keep_earliest
+from nofos.metrics_signals import (
+    excluded_user_ids,
+    is_download,
+    is_live_print,
+    keep_earliest,
+)
 from nofos.models import MetricsNofo, Nofo
 
 
@@ -33,8 +40,10 @@ class Command(BaseCommand):
     help = (
         "Fills MetricsNofo.imported_at and first_download_at from existing "
         "nofo_import and nofo_print audit events (#1448). Print events recorded "
-        "before the request mode was stored count as downloads when live. Only "
-        "moves a time earlier, so it is safe to run again."
+        "before the request mode was stored count as downloads when live. "
+        "Downloads by Bloomworks and staging accounts don't count. Moves a time "
+        "earlier, or a first download later only when the stored time is one of "
+        "those excluded downloads, so it is safe to run again."
     )
 
     def add_arguments(self, parser):
@@ -63,16 +72,18 @@ class Command(BaseCommand):
             # A cheap text prefilter; each payload is still parsed below.
             .filter(changed_fields__contains="nofo_")
             .order_by("datetime", "id")
-            .values_list("object_id", "changed_fields", "datetime")
+            .values_list("object_id", "changed_fields", "datetime", "user_id")
         )
-        imported, downloaded = {}, {}
+        imported, downloaded, excluded_downloads = {}, {}, {}
+        prints = []
         counts = {
             "import events": 0,
             "live prints recorded as Download PDF": 0,
             "live prints with no recorded mode, counted as downloads": 0,
             "live Preview PDFs, not counted": 0,
+            "downloads by Bloomworks or staging accounts, not counted": 0,
         }
-        for object_id, changed_fields, when in events.iterator():
+        for object_id, changed_fields, when, user_id in events.iterator():
             try:
                 fields = json.loads(changed_fields)
                 nofo_id = UUID(str(object_id))
@@ -93,12 +104,20 @@ class Command(BaseCommand):
                     counts[
                         "live prints with no recorded mode, counted as downloads"
                     ] += 1
+                prints.append((nofo_id, when, user_id))
+
+        excluded = excluded_user_ids({user_id for _, _, user_id in prints})
+        for nofo_id, when, user_id in prints:
+            if user_id in excluded:
+                counts["downloads by Bloomworks or staging accounts, not counted"] += 1
+                excluded_downloads.setdefault(nofo_id, set()).add(when)
+            else:
                 downloaded.setdefault(nofo_id, []).append(when)
 
-        updates = {"imported_at": 0, "first_download_at": 0}
+        updates = {"imported_at": 0, "first_download_at": 0, "excluded": 0}
         with transaction.atomic():
             for fact in MetricsNofo.objects.filter(
-                id__in=set(imported) | set(downloaded)
+                id__in=set(imported) | set(downloaded) | set(excluded_downloads)
             ).only("id", "created_at", "imported_at", "first_download_at"):
                 facts = MetricsNofo.objects.filter(pk=fact.pk)
                 when = imported.get(fact.pk)
@@ -126,6 +145,15 @@ class Command(BaseCommand):
                         # under the row lock, checked against the window the
                         # stored totals were built for.
                         active.recalculate(fact.pk)
+                elif fact.first_download_at in excluded_downloads.get(fact.pk, ()) and (
+                    when is None or when > fact.first_download_at
+                ):
+                    # The stored end point is a Bloomworks or staging download,
+                    # recorded before those were excluded: move it to the first
+                    # eligible download, or clear it if there's none yet.
+                    updates["excluded"] += 1
+                    if not dry_run:
+                        self.replace_excluded_download(fact, when)
 
         prefix = "Would update" if dry_run else "Updated"
         for label, count in counts.items():
@@ -134,3 +162,27 @@ class Command(BaseCommand):
         self.stdout.write(
             f"{prefix} first_download_at on {updates['first_download_at']} NOFOs"
         )
+        self.stdout.write(
+            f"{'Would replace' if dry_run else 'Replaced'} a Bloomworks or staging "
+            f"first download on {updates['excluded']} NOFOs"
+        )
+
+    def replace_excluded_download(self, fact, when):
+        """Move an excluded first download to ``when``, the first eligible one.
+
+        Only if the row still holds the excluded time, so a download captured
+        live in the meantime is kept. With no eligible download the end point is
+        cleared, along with the totals built for the old window: the NOFO waits
+        for its first Download PDF like any other.
+        """
+        facts = MetricsNofo.objects.filter(
+            pk=fact.pk, first_download_at=fact.first_download_at
+        )
+        if when is not None:
+            if facts.update(first_download_at=when):
+                active.recalculate(fact.pk)
+            return
+        cleared = {
+            field: None for field in (*active.STORED_FIELDS, *active.WINDOW_FIELDS)
+        }
+        facts.update(first_download_at=None, active_method="", **cleared)
