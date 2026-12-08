@@ -13,7 +13,12 @@ from users.models import BloomUser
 
 from nofos.models import Nofo, NofoReadabilityCheckpoint, NofoReadabilityScore
 from nofos.readability import INPUT_CONTRACT_VERSION, PROFILE_REFERENCE
-from nofos.readability_overview import SUMMARY_METRIC_IDS, readability_overview_page
+from nofos.readability_overview import (
+    SUMMARY_METRIC_IDS,
+    fiscal_year_start,
+    readability_overview_page,
+    reporting_summary_and_trends,
+)
 
 
 @override_config(HHS_NOFO_METRICS_ENABLED=True)
@@ -122,6 +127,19 @@ class ReadabilityOverviewTests(TestCase):
                 "flesch_kincaid_grade_level",
                 "passive_sentence_percentage",
             },
+        )
+
+    def test_portfolio_summary_keeps_cards_for_unavailable_metrics(self):
+        self.checkpoint()
+
+        summary, _trends = reporting_summary_and_trends("cdc", fiscal_year_start())
+
+        by_id = {item["id"]: item for item in summary}
+        self.assertEqual(len(summary), 3)
+        self.assertEqual(by_id["word_count"]["value"], "100")
+        self.assertEqual(by_id["flesch_kincaid_grade_level"]["value"], "Unavailable")
+        self.assertEqual(
+            by_id["passive_sentence_percentage"]["detail"], "No saved value"
         )
 
     def test_bloomworks_and_staging_nofos_are_excluded(self):

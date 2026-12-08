@@ -56,7 +56,7 @@
   <h2>FY {{ fiscal_year }} portfolio summary</h2>
   <div class="readability-summary">
     <div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">NOFOs with saved results</div><div class="readability-summary-card__value font-heading-lg">{{ scores_page.paginator.count }}</div><div class="font-sans-xs">In the selected OpDiv scope</div></div>
-    {% for item in portfolio_summary %}<div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">{{ item.label }}</div><div class="readability-summary-card__value font-heading-lg">{{ item.value }}</div><div class="font-sans-xs">Latest saved value · {{ item.count }} NOFO{{ item.count|pluralize }}</div></div>{% endfor %}
+    {% for item in portfolio_summary %}<div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">{{ item.label }}</div><div class="readability-summary-card__value font-heading-lg">{{ item.value }}</div><div class="font-sans-xs">{{ item.detail }}</div></div>{% endfor %}
   </div>
 </section>
 <section class="margin-y-4">
@@ -115,22 +115,26 @@
     var W = 460, H = 190, PAD = { top: 14, right: 12, bottom: 24, left: 8 };
     var plotW = W - PAD.left - PAD.right, plotH = H - PAD.top - PAD.bottom;
     function x(date, first, last) { return first === last ? PAD.left + plotW / 2 : PAD.left + ((date - first) / (last - first)) * plotW; }
-    function y(value, maximum) { return PAD.top + plotH - (value / maximum) * plotH; }
+    function y(value, minimum, maximum) { return PAD.top + plotH - ((value - minimum) / (maximum - minimum)) * plotH; }
     function format(trend, value) { return value.toFixed(1) + (trend.id === "passive_sentence_percentage" ? "%" : ""); }
     function monthLabel(month, short) { return new Intl.DateTimeFormat("en-US", { month: "short", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" }).format(new Date(month)); }
     data.forEach(function (trend) {
       var values = trend.points.map(function (point) { return point.value; });
-      var maximum = values.length ? Math.max.apply(null, values) * 1.18 : 1;
-      if (!maximum) maximum = 1;
+      var minimum = values.length ? Math.min.apply(null, values) : 0;
+      var maximum = values.length ? Math.max.apply(null, values) : 1;
+      if (minimum === maximum) { minimum -= 1; maximum += 1; }
+      var padding = (maximum - minimum) * 0.18;
+      minimum -= padding;
+      maximum += padding;
       var dates = trend.points.map(function (point) { return new Date(point.month).getTime(); });
       var firstDate = dates[0], lastDate = dates[dates.length - 1];
       var path = "";
-      trend.points.forEach(function (point, index) { path += (index ? "L" : "M") + x(dates[index], firstDate, lastDate) + "," + y(point.value, maximum) + " "; });
+      trend.points.forEach(function (point, index) { path += (index ? "L" : "M") + x(dates[index], firstDate, lastDate) + "," + y(point.value, minimum, maximum) + " "; });
       var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + trend.label + ' by month">';
       for (var line = 0; line <= 2; line++) { var gy = PAD.top + (plotH / 2) * line; svg += '<line class="metrics-grid-line" x1="' + PAD.left + '" x2="' + (W - PAD.right) + '" y1="' + gy + '" y2="' + gy + '" />'; }
       svg += '<path d="' + path.trim() + '" fill="none" stroke="var(--color--usa-link)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
       trend.points.forEach(function (point, index) {
-        var pointX = x(dates[index], firstDate, lastDate), pointY = y(point.value, maximum);
+        var pointX = x(dates[index], firstDate, lastDate), pointY = y(point.value, minimum, maximum);
         svg += '<circle cx="' + pointX + '" cy="' + pointY + '" r="3.5" fill="var(--color--usa-link)"/><text class="metrics-axis-label" x="' + pointX + '" y="' + (H - 6) + '" text-anchor="middle">' + monthLabel(point.month, true) + '</text><text class="metrics-axis-label" x="' + pointX + '" y="' + (pointY - 8) + '" text-anchor="middle">' + format(trend, point.value) + '</text>';
       });
       svg += '</svg>';

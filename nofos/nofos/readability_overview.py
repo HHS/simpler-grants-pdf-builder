@@ -85,14 +85,18 @@ def reporting_summary_and_trends(group, start):
                 else f"{value:.1f}"
                 + ("%" if metric_id == "passive_sentence_percentage" else "")
             )
-            summary.append(
-                {
-                    "id": metric_id,
-                    "label": f"Typical {label.lower()}",
-                    "value": display,
-                    "count": len(values),
-                }
-            )
+            detail = f"Latest saved value · {len(values)} NOFO{'s' if len(values) != 1 else ''}"
+        else:
+            display = "Unavailable"
+            detail = "No saved value"
+        summary.append(
+            {
+                "id": metric_id,
+                "label": f"Typical {label.lower()}",
+                "value": display,
+                "detail": detail,
+            }
+        )
 
     monthly = (
         scoped_checkpoints(group, start)
