@@ -74,6 +74,9 @@ recompiles the signed layout rules for the document's valid section anchors
 and checks that the compiled CSS exactly matches the reviewed stylesheet.
 The result remains an editable draft. Nothing is published automatically.
 
+A review-only workspace without a configured signer can still preview and
+review the stylesheet, but it cannot transfer it.
+
 Versions 1–3 retain their existing CSS and cover restrictions. A version 4
 handoff is image-free. Remove the stylesheet, then review again, if you need
 to switch to a bundled cover or send a design to an older receiver.

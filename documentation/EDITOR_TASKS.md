@@ -1214,6 +1214,9 @@ in current HTML. Select **Remove layout stylesheet** to restore the default
 styles if it is not wanted, then review the new revision. To transfer a
 stylesheet, accept and seal the design; the receiver must support
 [signed stylesheet handoff](design-pilot/DESIGN_HANDOFF.md#layout-stylesheet-handoff).
+If the workspace says it cannot transfer the stylesheet, have the operator
+configure signing or remove the stylesheet and review the design again before
+using an unsigned handoff.
 
 To finish the design, compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons

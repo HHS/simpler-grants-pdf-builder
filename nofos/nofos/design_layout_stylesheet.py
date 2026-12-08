@@ -9,7 +9,7 @@ MAX_RULES = 12
 MAX_DECLARATIONS = 6
 MAX_CSS_BYTES = 2000
 CONTENTS = "section--toc"
-SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,95}")
+ROOT_ID = re.compile(r"section--[a-z0-9-]{1,87}")
 TARGETS = (
     "table",
     "thead",
@@ -53,7 +53,7 @@ def roots(sections):
     counts.update(
         root
         for slug in sections
-        if isinstance(slug, str) and SLUG.fullmatch(root := f"section--{slug}")
+        if isinstance(slug, str) and ROOT_ID.fullmatch(root := f"section--{slug}")
     )
     return {root for root, count in counts.items() if count == 1}
 
@@ -92,7 +92,7 @@ def compile_rules(rules, *, allowed_roots):
         root, target, declarations = rule["root"], rule["target"], rule["declarations"]
         if (
             not isinstance(root, str)
-            or not SLUG.fullmatch(root)
+            or not ROOT_ID.fullmatch(root)
             or root not in allowed_roots
             or not isinstance(target, str)
             or target not in TARGETS
@@ -129,7 +129,9 @@ def compile_rules(rules, *, allowed_roots):
                     "Choose a supported layout property and value."
                 )
             lines.append(f"{name}: {token};")
-        blocks.append(f'[id="{root}"] {target} {{ {" ".join(lines)} }}')
+        # Use the validated ID itself so scoped overrides win over theme
+        # class selectors (including the small Contents variant).
+        blocks.append(f'#{root} {target} {{ {" ".join(lines)} }}')
     css = "\n".join(blocks)
     if len(css) > MAX_CSS_BYTES:
         raise DesignRequestError("The compiled layout stylesheet is too large.")

@@ -170,9 +170,11 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
     seal = getattr(run, "seal", None)
     try:
         local.trust("issuer")
-        can_seal = bool(report["acceptance"]) or seal is not None
     except (Http404, ValidationError):
-        can_seal = False
+        issuer_configured = False
+    else:
+        issuer_configured = True
+    can_seal = issuer_configured and (bool(report["acceptance"]) or seal is not None)
     if run.tool_token_digest:
         if not run.tool_expires_at or run.tool_expires_at <= timezone.now():
             access_status = "expired"
@@ -190,6 +192,7 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             "review_error": message,
             "seal": seal,
             "can_seal": can_seal,
+            "issuer_configured": issuer_configured,
             "cover_asset_label": (
                 pilot_cover.LABEL if run.nofo.cover_image == pilot_cover.MARKER else ""
             ),

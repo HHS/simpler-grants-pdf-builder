@@ -373,7 +373,7 @@ class DesignProposalTests(TestCase):
                 }
             ],
         }
-        css = f'[id="section--{self.section.html_id}"] td {{ white-space: nowrap; }}'
+        css = f"#section--{self.section.html_id} td {{ white-space: nowrap; }}"
         preview = self.preview(command)
         self.assertIn(css, preview["html"])
         self.assertEqual(
@@ -388,10 +388,17 @@ class DesignProposalTests(TestCase):
         self.assertEqual(self.run.nofo.inline_css, css)
         url = reverse("design_pilot:operation", args=[self.run.pk])
         self.client.force_login(self.user)
+        review_url = reverse("design_pilot:review", args=[self.run.pk])
+        review = self.client.get(review_url)
+        self.assertContains(review, "Remove layout stylesheet")
         self.assertContains(
-            self.client.get(reverse("design_pilot:review", args=[self.run.pk])),
-            "Remove layout stylesheet",
+            review, "This workspace can preview the stylesheet but cannot transfer it."
         )
+        self.assertNotContains(review, "Seal and download accepted design")
+        with patch("nofos.design_pilot_views.local.trust"):
+            review = self.client.get(review_url)
+        self.assertContains(review, "accept and seal the current design")
+        self.assertNotContains(review, "Seal and download accepted design")
         self.assertEqual(
             self.client.post(
                 url,

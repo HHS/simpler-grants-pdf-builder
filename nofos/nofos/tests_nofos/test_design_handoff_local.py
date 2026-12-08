@@ -456,7 +456,7 @@ class ConfiguredReceiverTests(TestCase):
     preview = DesignHandoffTests.preview
     confirm = DesignHandoffTests.confirm
 
-    def test_signed_stylesheet_must_match_rules_before_model_validation(self):
+    def stylesheet_artifact(self, css):
         payload = v2_package()
         payload["version"] = design_handoff.STYLESHEET_VERSION
         payload["layout_stylesheet"] = [
@@ -466,11 +466,7 @@ class ConfiguredReceiverTests(TestCase):
                 "declarations": {"margin-block-start": 2},
             }
         ]
-        payload["nofo"][
-            "inline_css"
-        ] = '[id="section--toc"] li { margin-block-start: 3px; }'
-        with self.assertRaisesMessage(ValidationError, "requires a signed handoff"):
-            design_handoff.validate(payload, self.user)
+        payload["nofo"]["inline_css"] = css
         artifact = make_envelope(
             payload,
             recipient=RECIPIENT,
@@ -479,6 +475,14 @@ class ConfiguredReceiverTests(TestCase):
             evidence="d" * 64,
             key=self.key,
         )
+        return payload, artifact
+
+    def test_signed_stylesheet_must_match_rules_before_model_validation(self):
+        payload, artifact = self.stylesheet_artifact(
+            "#section--toc li { margin-block-start: 3px; }"
+        )
+        with self.assertRaisesMessage(ValidationError, "requires a signed handoff"):
+            design_handoff.validate(payload, self.user)
         with patch(
             "nofos.models.cssutils.CSSParser",
             side_effect=AssertionError("unexpected CSS parse"),
@@ -490,6 +494,18 @@ class ConfiguredReceiverTests(TestCase):
             )
         self.assertFalse(DesignHandoffReceipt.objects.exists())
         self.assertFalse(Nofo.objects.exists())
+
+    def test_configured_receiver_preserves_a_verified_stylesheet(self):
+        css = "#section--toc li { margin-block-start: 2px; }"
+        _, artifact = self.stylesheet_artifact(css)
+        preview = self.preview(artifact)
+        self.assertContains(preview, "Custom CSS")
+        self.assertFalse(Nofo.objects.exists())
+        result = self.confirm(preview.context["token"])
+        self.assertEqual(result.status_code, 302)
+        draft = Nofo.objects.get()
+        self.assertEqual(draft.inline_css, css)
+        self.assertEqual(draft.status, "draft")
 
     def test_verified_preview_creates_one_editable_draft_only_on_confirmation(self):
         self.assertContains(self.client.get(self.url), "Choose a sealed design JSON")
