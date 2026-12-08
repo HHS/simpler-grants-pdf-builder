@@ -383,4 +383,7 @@ class FirstDownloadDashboardTests(TestCase):
         self.assertContains(response, "Import → first PDF download: elapsed time")
         self.assertContains(response, "first time someone selects Download PDF")
         self.assertContains(response, "Preview PDFs and copies of NOFOs don")
+        self.assertContains(
+            response, "neither do downloads by internal and staging accounts"
+        )
         self.assertNotContains(response, "Import → first live PDF")

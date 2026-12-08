@@ -79,7 +79,8 @@
       accounts are excluded using their group at signup for total users, and at
       the time of activity for usage and import quality. NOFOs use their group at creation.</p>
     <p>Time to first PDF runs from a NOFO’s import to the first time someone
-      selects Download PDF. Preview PDFs and copies of NOFOs don’t count. PDFs
+      selects Download PDF. Preview PDFs, copies of NOFOs, and downloads by
+      internal and staging accounts don’t count. PDFs
       printed before NOFO Builder recorded which button was used count as
       downloads if they were unwatermarked.</p>
     <p>A past month’s typical time to first PDF can still change when a NOFO
@@ -160,7 +161,7 @@
       timeToPdf: {
         title: "Import → first PDF download: elapsed time", unit: "typical duration", type: "line", color: "var(--color--usa-link-hover)",
         good: "down", data: raw.timeToPdfHours, fmt: fmtDuration,
-        def: "The median (middle value) calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review. Preview PDFs and copies of NOFOs don't count."
+        def: "The median (middle value) calendar time from a NOFO's import to the first time someone selects Download PDF, for NOFOs imported that month. Includes nights, weekends and time waiting on review. Preview PDFs and copies of NOFOs don't count, and neither do downloads by internal and staging accounts."
       },
       errorRate: {
         title: "Blocking import errors", unit: "% of attempts", type: "bar", color: "var(--color--usa-error-message)",
@@ -199,7 +200,7 @@
             title: "Import → first PDF download: recorded editing time", unit: "median staff hours", type: "line", color: "var(--color--green)",
             good: "down", data: raw.activeTime.hours,
             fmt: function (v) { return v === null || v === undefined ? "No data" : v.toFixed(1) + " staff hrs"; },
-            def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF. It is an estimate: reading, long stretches of editing between saves, and work outside NOFO Builder are not counted, so real effort is usually higher. Everyone's time is added together. For pauses longer than 15 minutes and up to 60 minutes between one person's saves, only five minutes counts toward the estimate because we cannot tell how much was active work. The uncertain-pauses percentage is the share of all time between consecutive saves that fell in those pauses, using full pause durations rather than credited editing minutes. Each month is grouped by import date. A NOFO joins its import month's result after its first Download PDF, even if that happens later, so recent counts and typical values can change. Months with fewer than 5 NOFOs show “No data.” " +
+            def: "Staff time we can see from saved changes in NOFO Builder, from import to the first Download PDF, not counting downloads by internal and staging accounts. It is an estimate: reading, long stretches of editing between saves, and work outside NOFO Builder are not counted, so real effort is usually higher. Everyone's time is added together. For pauses longer than 15 minutes and up to 60 minutes between one person's saves, only five minutes counts toward the estimate because we cannot tell how much was active work. The uncertain-pauses percentage is the share of all time between consecutive saves that fell in those pauses, using full pause durations rather than credited editing minutes. Each month is grouped by import date. A NOFO joins its import month's result after its first Download PDF, even if that happens later, so recent counts and typical values can change. Months with fewer than 5 NOFOs show “No data.” " +
               '<a class="usa-link--external" href="https://github.com/HHS/simpler-grants-pdf-builder/blob/main/documentation/BUILDER_METRICS.md#recorded-editing-time" target="_blank" rel="noopener noreferrer">How to read this number<span class="usa-sr-only"> (opens in a new window)</span></a>',
             extraCols: [
               { label: "NOFOs", values: raw.activeTime.nofos, fmt: fmtCount },

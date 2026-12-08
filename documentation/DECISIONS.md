@@ -8,6 +8,34 @@ the shared [ADR template](template.md), and link the record here when relevant.
 
 ---
 
+## 2026-12-08 — Leave Bloomworks and staging downloads out of the first-download end point
+
+**Context:** Both "Import → first PDF download" cards end at
+`MetricsNofo.first_download_at`. Bloomworks and staging NOFOs and saves were
+already excluded, but a Download PDF by one of those accounts on an OpDiv NOFO
+(for example during support or QA) still set the end point. That stopped both
+clocks early, and because the earliest time is kept, a later OpDiv download
+couldn't correct it.
+
+**Decision:**
+
+- Ignore a Download PDF by an account whose group is in `EXCLUDED_GROUPS`, in
+  live capture and in `backfill_metrics_first_download`.
+- Judge the account by its current group, because NOFO Builder stores no group
+  per download. A download whose account was deleted can't be judged and counts.
+- Let the backfill move a stored first download later only when the stored time
+  matches an excluded download in the audit log: to the first other download, or
+  to empty (clearing that NOFO's recorded editing time totals) when there isn't
+  one. Any other stored time is kept, so deleted audit records lose nothing.
+
+**Alternatives considered:** judging downloads by monthly `MetricsActivity`
+eligibility, like saves (the account's group gives the same answer for live
+capture, and matches how NOFOs and import attempts are already excluded);
+clearing and rebuilding every first-download time (would lose times whose audit
+events were deleted).
+
+---
+
 ## 2026-12-02 — Estimate recorded editing time from saved changes
 
 **Context:** #1446 asked how much hands-on staff time goes into a NOFO between
