@@ -291,8 +291,8 @@ class DesignProposalTests(TestCase):
         preview = self.preview()
         render = host._safe_document
 
-        def changed_after_save(nofo):
-            html = render(nofo)
+        def changed_after_save(nofo, **kwargs):
+            html = render(nofo, **kwargs)
             if nofo.sections.get(
                 pk=self.section.pk
             ).html_class == host.WIDTH_CLASS and not getattr(
@@ -312,7 +312,7 @@ class DesignProposalTests(TestCase):
         self.assertEqual(host.review_artifact(self.run)[0], self.base)
 
     def test_preview_fails_closed_on_an_attempted_database_write(self):
-        def attempted_write(_nofo):
+        def attempted_write(_nofo, **kwargs):
             with connection.cursor() as cursor:
                 cursor.execute(
                     "UPDATE nofos_nofo SET short_name = %s", ["should not save"]
@@ -354,6 +354,106 @@ class DesignProposalTests(TestCase):
                 }
             ],
         }
+
+    def test_stylesheet_is_scoped_and_owner_can_remove_it(self):
+        command = {
+            "version": 1,
+            "expected_revision": self.base,
+            "changes": [
+                {
+                    "operation": "set_layout_stylesheet",
+                    "value": [
+                        {
+                            "root": f"section--{self.section.html_id}",
+                            "target": "td",
+                            "declarations": {"white-space": "nowrap"},
+                        }
+                    ],
+                    "reason": "Keep the synthetic table values on one line.",
+                }
+            ],
+        }
+        css = f"#section--{self.section.html_id} td {{ white-space: nowrap; }}"
+        preview = self.preview(command)
+        self.assertIn(css, preview["html"])
+        self.assertEqual(
+            self.call(
+                "apply",
+                {"proposal": command, "preview_digest": preview["preview_digest"]},
+            ).status_code,
+            200,
+        )
+        self.run.refresh_from_db()
+        revision, _ = host.review_artifact(self.run)
+        self.assertEqual(self.run.nofo.inline_css, css)
+        url = reverse("design_pilot:operation", args=[self.run.pk])
+        self.client.force_login(self.user)
+        review_url = reverse("design_pilot:review", args=[self.run.pk])
+        review = self.client.get(review_url)
+        self.assertContains(review, "Remove layout stylesheet")
+        self.assertContains(
+            review, "This workspace can preview the stylesheet but cannot transfer it."
+        )
+        self.assertNotContains(review, "Seal and download accepted design")
+        with patch("nofos.design_pilot_views.local.trust"):
+            review = self.client.get(review_url)
+        self.assertContains(review, "accept and seal the current design")
+        self.assertNotContains(review, "Seal and download accepted design")
+        self.assertEqual(
+            self.client.post(
+                url,
+                {
+                    "operation": "remove_layout_stylesheet",
+                    "expected_revision": self.base,
+                },
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.client.post(
+                url,
+                {
+                    "operation": "remove_layout_stylesheet",
+                    "expected_revision": revision,
+                },
+            ).status_code,
+            302,
+        )
+        self.run.refresh_from_db()
+        self.assertIsNone(self.run.nofo.inline_css)
+        self.assertNotIn(css, host.review_artifact(self.run)[1])
+
+    def test_stylesheet_rejects_unknown_roots_missing_targets_and_unbounded_values(
+        self,
+    ):
+        rule = {
+            "root": f"section--{self.section.html_id}",
+            "target": "td",
+            "declarations": {"white-space": "nowrap"},
+        }
+        for patch in (
+            {"root": "section--not-in-this-document"},
+            {"target": ".toc--subsection-name"},
+            {"declarations": {"padding-inline-start": -3}},
+            {"declarations": {"display": "none"}},
+            {"declarations": {"background": "url(https://example.invalid)"}},
+        ):
+            with self.subTest(patch=patch):
+                command = {
+                    "version": 1,
+                    "expected_revision": self.base,
+                    "changes": [
+                        {
+                            "operation": "set_layout_stylesheet",
+                            "value": [{**rule, **patch}],
+                            "reason": "Check the document styling boundary.",
+                        }
+                    ],
+                }
+                self.assertEqual(self.call("preflight", command).status_code, 409)
+        self.run.refresh_from_db()
+        self.assertIsNone(self.run.nofo.inline_css)
+        self.assertEqual(host.review_artifact(self.run)[0], self.base)
 
     def test_table_border_is_scoped_and_review_owner_can_remove_it(self):
         command = self.border_command()

@@ -10,6 +10,7 @@ from django.http import Http404
 from django.utils.crypto import constant_time_compare
 
 from . import design_cover_asset as pilot_cover
+from . import design_layout_stylesheet as stylesheet
 from . import design_pilot_host as host
 from . import design_table_border as table_border
 from .design_candidate import (
@@ -35,6 +36,7 @@ TARGETS = {
     "set_page_break": "subsection_id",
     "set_callout_style": "subsection_id",
     "set_table_top_border": "section_id",
+    "set_layout_stylesheet": None,
 }
 
 
@@ -86,6 +88,9 @@ def describe(run):
         "max_changes": MAX_CHANGES,
         "max_bytes": MAX_BYTES,
         "covers": [TEXT_COVER],
+        "layout_stylesheet": stylesheet.catalog(
+            stylesheet.roots(s.html_id for s in sections if not s.is_introduction)
+        ),
         "table_top_border": {
             "max_rules": 1,
             "width_px": [1, 2, 3, 4],
@@ -215,12 +220,44 @@ def _stage(run, current, detached, changes):
     for change in changes:
         operation = change["operation"]
         value = change["value"]
+        if operation == "set_layout_stylesheet":
+            state = updated.read()
+            design = state["presentation"]
+            if state["content"]["nofo"]["inline_css"] or design.get("table_top_border"):
+                raise DesignRequestError(
+                    "Remove the existing table border or custom CSS before setting a layout stylesheet."
+                )
+            before = design.pop("layout_stylesheet", None)
+            after = None
+            if value != []:
+                css = stylesheet.compile_rules(
+                    value,
+                    allowed_roots=stylesheet.roots(
+                        s.html_id for s in sections.values() if not s.is_introduction
+                    ),
+                )
+                after = {"rules": value, "css": css}
+                design["layout_stylesheet"] = after
+            updated = record_change(
+                updated,
+                design,
+                operation,
+                "document",
+                before["css"] if before else "",
+                after["css"] if after else "",
+                change["reason"],
+            )
+            continue
         if operation == "set_table_top_border":
             key = change["section_id"]
             if key not in sections:
                 raise DesignRequestError("Section is not in this candidate.")
             state = updated.read()
             design = state["presentation"]
+            if design.get("layout_stylesheet"):
+                raise DesignRequestError(
+                    "Use the layout stylesheet to design tables in this candidate."
+                )
             if state["content"]["nofo"]["inline_css"]:
                 raise DesignRequestError(
                     "An existing custom stylesheet cannot be replaced by a proposal."
@@ -323,6 +360,10 @@ def _stage(run, current, detached, changes):
 
     require_handoff_recovery_slot(updated)
     design = updated.read()["presentation"]
+    if design.get("layout_stylesheet") and design.get("cover_asset"):
+        raise DesignRequestError(
+            "Use a text-only cover with the layout stylesheet for signed handoff."
+        )
     for field, value in _document_design(updated, design).items():
         setattr(detached, field, value)
     for key, section in sections.items():
@@ -334,15 +375,15 @@ def _stage(run, current, detached, changes):
 
 def _document_design(candidate, design):
     asset = design.get("cover_asset")
-    border = design.get("table_top_border")
+    css = design.get("layout_stylesheet") or design.get("table_top_border")
     return {
         "theme": design["theme"],
         "cover": design["cover"],
         "cover_image": pilot_cover.MARKER if asset else "",
         "cover_image_alt_text": asset["alt_text"] if asset else "",
         "inline_css": (
-            border["css"]
-            if border
+            css["css"]
+            if css
             else json.loads(candidate.content_json)["nofo"]["inline_css"]
         ),
     }
@@ -385,7 +426,9 @@ def preflight(user, candidate_id, command):
             pk=run.nofo_id
         )
         proposed = _stage(run, current, detached, command["changes"])
-        html = host._safe_document(detached)
+        html = host._safe_document(
+            detached, layout=proposed.read()["presentation"].get("layout_stylesheet")
+        )
         fresh = host.owned_candidate(user, candidate_id)
         if host.review_artifact(fresh)[0] != revision:
             raise DesignRequestError(

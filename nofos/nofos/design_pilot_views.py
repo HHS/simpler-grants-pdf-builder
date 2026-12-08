@@ -170,9 +170,11 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
     seal = getattr(run, "seal", None)
     try:
         local.trust("issuer")
-        can_seal = bool(report["acceptance"]) or seal is not None
     except (Http404, ValidationError):
-        can_seal = False
+        issuer_configured = False
+    else:
+        issuer_configured = True
+    can_seal = issuer_configured and (bool(report["acceptance"]) or seal is not None)
     if run.tool_token_digest:
         if not run.tool_expires_at or run.tool_expires_at <= timezone.now():
             access_status = "expired"
@@ -190,6 +192,7 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             "review_error": message,
             "seal": seal,
             "can_seal": can_seal,
+            "issuer_configured": issuer_configured,
             "cover_asset_label": (
                 pilot_cover.LABEL if run.nofo.cover_image == pilot_cover.MARKER else ""
             ),
@@ -295,19 +298,30 @@ def operation(request, candidate_id):
             return error(request, "Choose a table width.")
         command["value"] = command["value"] == "true"
     try:
-        if command.get("operation") == "remove_table_top_border":
-            if set(command) != {"operation", "section_id", "expected_revision"}:
+        if command.get("operation") in {
+            "remove_table_top_border",
+            "remove_layout_stylesheet",
+        }:
+            border = command["operation"] == "remove_table_top_border"
+            fields = {"operation", "expected_revision"}
+            if border:
+                fields.add("section_id")
+            if set(command) != fields:
                 raise DesignRequestError(
-                    "Return to the current candidate before removing the border."
+                    "Return to the current candidate before removing the design style."
                 )
             proposal = {
                 "version": design_proposal.VERSION,
                 "expected_revision": command["expected_revision"],
                 "changes": [
                     {
-                        "operation": "set_table_top_border",
-                        "section_id": command["section_id"],
-                        "value": None,
+                        "operation": (
+                            "set_table_top_border"
+                            if border
+                            else "set_layout_stylesheet"
+                        ),
+                        **({"section_id": command["section_id"]} if border else {}),
+                        "value": None if border else [],
                         "reason": "Removed by the reviewer.",
                     }
                 ],

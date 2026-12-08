@@ -387,7 +387,7 @@ class ConnectedDesignPilotTests(TestCase):
         real_render = host._safe_document
         count = 0
 
-        def fail_second(nofo):
+        def fail_second(nofo, **kwargs):
             nonlocal count
             count += 1
             if count == 2:

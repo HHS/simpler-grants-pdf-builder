@@ -12,6 +12,8 @@ from django.db import transaction
 from martor.utils import markdownify
 
 from . import design_cover_asset as pilot_cover
+from . import design_layout_stylesheet as stylesheet
+from .design_candidate import DesignRequestError
 from .design_table_border import CSS_RULE
 from .forms import NofoThemeOptionsForm
 from .introductory_page import INTRO_ANCHOR
@@ -64,6 +66,7 @@ SUBSECTION_FIELDS = {
 INTRO_FIELDS = {"introductory_content_mode", "introductory_page_family"}
 V2 = 2
 ASSET_VERSION = 3
+STYLESHEET_VERSION = 4
 # Only the header annotations emitted by the existing Word table converter.
 TABLE_WIDTH_MARKER = re.compile(
     rf"\{{: \.(?:w-(?:15|20|25|33|40|45)|{re.escape(POINTS_COLUMN_CLASS)}) \}}(?=\s*\|)"
@@ -161,17 +164,28 @@ def _check_markdown(value, targets, *, allow_table_widths=False):
         _error("The handoff contains an unsupported or unresolved link.")
 
 
-def validate(package, user, *, allow_cover_asset=False):
+def validate(package, user, *, allow_cover_asset=False, allow_stylesheet=False):
     _shape(
         package,
-        {"version", "source_revision", "nofo", "cover_asset"},
+        {"version", "source_revision", "nofo", "cover_asset", "layout_stylesheet"},
         {"version", "source_revision", "nofo"},
     )
     revision = package["source_revision"]
     version = package["version"]
-    if type(version) is not int or version not in {1, V2, ASSET_VERSION}:
+    if type(version) is not int or version not in {
+        1,
+        V2,
+        ASSET_VERSION,
+        STYLESHEET_VERSION,
+    }:
         _error("This handoff version is not supported.")
     with_asset = version == ASSET_VERSION
+    with_stylesheet = version == STYLESHEET_VERSION
+    if with_stylesheet:
+        if not allow_stylesheet or "layout_stylesheet" not in package:
+            _error("A layout stylesheet requires a signed handoff.")
+    elif "layout_stylesheet" in package:
+        _error("This handoff version does not support a layout stylesheet.")
     if with_asset:
         if not allow_cover_asset or not pilot_cover.profile_allows(
             "issuer", "receiver"
@@ -180,8 +194,8 @@ def validate(package, user, *, allow_cover_asset=False):
         pilot_cover.verify_selection(package.get("cover_asset"))
     elif "cover_asset" in package:
         _error("This handoff version does not support a cover image.")
-    # V3 only adds the separately verified cover asset to the V2 document.
-    if with_asset:
+    # These versions extend the V2 document with separately verified presentation.
+    if with_asset or with_stylesheet:
         version = V2
     if not isinstance(revision, str) or not HEX_DIGEST.fullmatch(revision):
         _error("The handoff needs a valid source revision.")
@@ -208,9 +222,16 @@ def validate(package, user, *, allow_cover_asset=False):
     if mode == "imported" and family != "get_started":
         _error("An editable introduction requires the Before you get started format.")
     css = fields.get("inline_css", "")
+    if with_stylesheet:
+        # Keep uploaded CSS away from model and form validation until checked.
+        fields.pop("inline_css", None)
     if with_asset and css:
         _error("The local cover-asset handoff does not support custom CSS.")
-    if css and (len(css) > 2000 or not CSS_RULE.fullmatch(css.strip())):
+    if (
+        not with_stylesheet
+        and css
+        and (len(css) > 2000 or not CSS_RULE.fullmatch(css.strip()))
+    ):
         _error(
             "Only a scoped table top-border rule is supported for custom CSS in this pilot."
         )
@@ -243,7 +264,8 @@ def validate(package, user, *, allow_cover_asset=False):
         )
     if "pdf_contents_layout" in fields and "pdf_contents_layout" not in choices.fields:
         _error("This draft does not support choosing its contents layout.")
-    nofo.full_clean()
+    if not with_stylesheet:
+        nofo.full_clean()
     sections = document["sections"]
     if not isinstance(sections, list) or not 1 <= len(sections) <= 32:
         _error("Include between one and 32 sections.")
@@ -321,6 +343,24 @@ def validate(package, user, *, allow_cover_asset=False):
         _error(
             "The handoff must include exactly one editable introduction when that mode is selected."
         )
+    if with_stylesheet:
+        roots = stylesheet.roots(
+            item["html_id"] for item in sections if item.get("role") != "introduction"
+        )
+        # Do not permit a target that collides with a subsection's rendered ID.
+        roots.difference_update(
+            sub["html_id"] for s in sections for sub in s["subsections"]
+        )
+        try:
+            compiled = stylesheet.compile_rules(
+                package["layout_stylesheet"], allowed_roots=roots
+            )
+        except DesignRequestError as exc:
+            _error(str(exc))
+        if css != compiled:
+            _error("The layout stylesheet does not match its validated rules.")
+        nofo.inline_css = compiled
+        nofo.full_clean()
     targets = ids | {f"section--{item['html_id']}" for item in sections}
     if mode == "imported":
         targets.add(f"{INTRO_ANCHOR}--heading")
@@ -336,6 +376,7 @@ def confirm(package, user, *, seal_id=None, artifact_digest=None):
         package,
         user,
         allow_cover_asset=bool(seal_id) and pilot_cover.profile_allows("receiver"),
+        allow_stylesheet=bool(seal_id),
     )
     fingerprint = artifact_digest if seal_id else digest(package)
     lookup = (

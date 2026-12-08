@@ -1209,6 +1209,15 @@ styles and requires a new review if the previous design was accepted.
 If the design also has a bundled cover image, remove the border or return to
 a text-only cover before handing it off. Builder does not drop either silently.
 
+When a **Layout stylesheet** appears, check the rules and the rendered result
+in current HTML. Select **Remove layout stylesheet** to restore the default
+styles if it is not wanted, then review the new revision. To transfer a
+stylesheet, accept and seal the design; the receiver must support
+[signed stylesheet handoff](design-pilot/DESIGN_HANDOFF.md#layout-stylesheet-handoff).
+If the workspace says it cannot transfer the stylesheet, have the operator
+configure signing or remove the stylesheet and review the design again before
+using an unsigned handoff.
+
 To finish the design, compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
@@ -1289,7 +1298,7 @@ disabled when access is no longer active. The server enforces expiry and request
 limits on every client request even while an older review page remains open.
 
 Access ends after 20 minutes or 100 admitted requests. The client can read this
-candidate and request theme/table-width changes only. It cannot accept, transfer,
+candidate and request the presentation changes listed in its capabilities. It cannot accept, transfer,
 publish or discard a design. See the [interface protocol and limits](design-pilot/DESIGN_CANDIDATE_INTERFACE.md).
 
 <a id="task-design-pilot-findings"></a>
