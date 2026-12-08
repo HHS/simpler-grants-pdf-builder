@@ -14,7 +14,7 @@
 {% endblock %}
 {% block content %}
 {% url 'nofos:builder_metrics' as metrics_href %}
-{% include 'includes/page_heading.html' with title='Saved readability metrics' back_text='Back to usage & quality metrics' back_href=metrics_href only %}
+{% include 'includes/page_heading.html' with eyebrow='Reports' title='Saved readability metrics' back_text='Back to usage & quality metrics' back_href=metrics_href only %}
 <div class="usa-prose">
   {% if metrics_scope_locked %}<p><span class="text-bold">OpDiv group:</span> {{ selected_group_label }}. Your reports are limited to your assigned OpDiv.</p>{% endif %}
   <p>Review checkpoints saved by NOFO editors, plus ones saved automatically when a NOFO is imported or re-imported, or its PDF is downloaded. Each action saves once for the current NOFO. Calculations that have not been saved are not listed.

@@ -216,6 +216,9 @@ class ComparisonTests(TestCase):
 
         soup = BeautifulSoup(response.content, "html.parser")
         self.assertEqual(soup.h1.get_text(strip=True), "Passive sentence comparisons")
+        self.assertEqual(
+            soup.h1.find_previous_sibling("p").get_text(strip=True), "Reports"
+        )
         back_link = soup.select_one(".back-link a")
         self.assertEqual(
             back_link.get_text(strip=True), "Back to Readability Checker usage"

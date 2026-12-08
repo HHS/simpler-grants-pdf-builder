@@ -19,3 +19,11 @@ production accounts, NOFO content, or credentials were used.
 The menu link opens `/nofos/metrics`. The screen captures verify the rendered
 controls and navigation only. Authorization and query scoping are covered by
 the focused Django tests.
+
+## Reports heading context
+
+![After: Reports provides context immediately above Usage and quality metrics](04-after-reports-eyebrow.png)
+
+The report landing page uses the same plain-text contextual treatment as the
+Readability Checker. On subpages, the shared heading renders the back link,
+then **Reports**, then the H1.

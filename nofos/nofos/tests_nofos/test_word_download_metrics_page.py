@@ -67,6 +67,13 @@ class WordDownloadMetricsPageTests(TestCase):
         back = self.soup(page).select_one(".back-link a")
         self.assertEqual(back.get_text(strip=True), "Back to usage & quality metrics")
         self.assertEqual(back["href"], reverse("nofos:builder_metrics") + "?group=hrsa")
+        heading = self.soup(page).h1
+        eyebrow = heading.find_previous_sibling("p")
+        self.assertEqual(eyebrow.get_text(strip=True), "Reports")
+        self.assertEqual(
+            eyebrow.find_previous_sibling("div").a.get_text(strip=True),
+            "Back to usage & quality metrics",
+        )
         self.assertContains(page, "No recorded attempts for these filters.")
         self.assertContains(page, "Retention: No automatic expiration")
         self.assertEqual(page["Cache-Control"], "private, no-store")

@@ -201,6 +201,18 @@ class ReadabilityOverviewTests(TestCase):
         )
         self.assertContains(response, "How saved readability metrics are preserved")
 
+    def test_reports_eyebrow_follows_the_back_link(self):
+        response = self.client.get(self.url())
+        heading = BeautifulSoup(response.content, "html.parser").h1
+        eyebrow = heading.find_previous_sibling("p")
+
+        self.assertEqual(heading.get_text(strip=True), "Saved readability metrics")
+        self.assertEqual(eyebrow.get_text(strip=True), "Reports")
+        self.assertEqual(
+            eyebrow.find_previous_sibling("div").a.get_text(strip=True),
+            "Back to usage & quality metrics",
+        )
+
     def test_permissions_and_private_response(self):
         self.checkpoint()
         response = self.client.get(self.url())

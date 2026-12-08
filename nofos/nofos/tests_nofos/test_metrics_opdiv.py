@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 from types import SimpleNamespace
 
+from bs4 import BeautifulSoup
 from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
@@ -160,6 +161,17 @@ class MetricsOpdivTests(TestCase):
         )
         self.assertContains(
             html, 'id="metrics-group" aria-describedby="metrics-filter-hint" disabled'
+        )
+
+    def test_reports_eyebrow_precedes_the_dashboard_heading(self):
+        self.authorize()
+
+        response = self.client.get(self.url)
+        heading = BeautifulSoup(response.content, "html.parser").h1
+
+        self.assertEqual(heading.get_text(strip=True), "Usage & quality metrics")
+        self.assertEqual(
+            heading.find_previous_sibling("p").get_text(strip=True), "Reports"
         )
 
     def test_opdiv_viewer_cannot_open_central_only_checker_pages(self):

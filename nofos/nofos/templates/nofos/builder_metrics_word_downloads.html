@@ -28,7 +28,7 @@
 </style>
 {% endblock %}
 {% block content %}
-{% include "includes/page_heading.html" with title="Word downloads" back_text="Back to usage &amp; quality metrics" back_href=metrics_href only %}
+{% include "includes/page_heading.html" with eyebrow="Reports" title="Word downloads" back_text="Back to usage &amp; quality metrics" back_href=metrics_href only %}
 <p class="margin-top-3">These metrics count Word (.docx) download attempts from the NOFO export page, the readability metrics panel and the Readability Checker. A download counts as successful when NOFO Builder returns a Word document. Downloads that fail in the browser after that are not counted.</p>
 <details class="margin-top-2 margin-bottom-3 border-1px border-base-lighter radius-md padding-2">
   <summary class="text-bold">About these metrics</summary>
