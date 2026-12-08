@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,6 +22,7 @@ from django.urls import reverse
 from users.models import BloomUser
 
 from nofos import design_cover_asset as cover
+from nofos import design_handoff_local as handoff_local
 from nofos import design_pilot_host as host
 from nofos import design_pilot_review as review
 from nofos import design_pilot_tools as tools
@@ -33,6 +35,36 @@ from nofos.tests_nofos.test_design_handoff import DesignHandoffTests, v2_package
 from nofos.tests_nofos.test_design_pilot_review import CandidateReviewTests
 
 RECIPIENT = "a" * 32
+
+
+@override_settings(DESIGN_PILOT_HANDOFF_ROLE="issuer", DEBUG=False, IS_PROD=False)
+class PinnedIssuerTests(SimpleTestCase):
+    def test_requires_the_exact_external_identity_without_fallback(self):
+        with TemporaryDirectory() as run, TemporaryDirectory() as issuer:
+            key = Ed25519PrivateKey.generate()
+            public = key.public_key().public_bytes_raw()
+            fingerprint = hashlib.sha256(public).hexdigest()
+            issuer_key = provision(
+                Path(issuer), key.private_bytes_raw(), "handoff-private-key"
+            )
+            # An older scratch-local identity must not become a fallback.
+            provision(Path(run), key.private_bytes_raw(), "handoff-private-key")
+            with self.settings(
+                DESIGN_PILOT_ROOT=run,
+                DESIGN_PILOT_PINNED_ISSUER=(issuer, RECIPIENT, fingerprint),
+            ):
+                recipient, loaded_key, found = handoff_local.trust("issuer")
+                self.assertEqual((recipient, found), (RECIPIENT, fingerprint))
+                self.assertEqual(loaded_key.public_key().public_bytes_raw(), public)
+                issuer_key.write_bytes(Ed25519PrivateKey.generate().private_bytes_raw())
+                with self.assertRaises(ValidationError):
+                    handoff_local.trust("issuer")
+            with self.settings(
+                DESIGN_PILOT_ROOT=run,
+                DESIGN_PILOT_PINNED_ISSUER=(issuer, RECIPIENT, ""),
+            ):
+                with self.assertRaises(ValidationError):
+                    handoff_local.trust("issuer")
 
 
 class LocalReceiverBoundaryTests(SimpleTestCase):
@@ -187,6 +219,129 @@ class LocalReceiverTests(TestCase):
         self.pinned.unlink()
         self.assertEqual(self.confirm(token).status_code, 400)
         self.assertEqual(Nofo.objects.count(), 1)
+
+
+@override_config(HHS_NOFO_DESIGN_HANDOFF_ENABLED=True)
+@override_settings(DESIGN_PILOT_HANDOFF_ROLE="")
+class ConfiguredReceiverTests(TestCase):
+    def setUp(self):
+        DesignHandoffTests.setUp(self)
+        self.key = Ed25519PrivateKey.generate()
+        self.public_hex = self.key.public_key().public_bytes_raw().hex()
+        self.package = v2_package()
+        self.artifact = make_envelope(
+            self.package,
+            recipient=RECIPIENT,
+            transfer_id="b" * 32,
+            candidate_id="c" * 32,
+            evidence="d" * 64,
+            key=self.key,
+        )
+        config = override_settings(
+            DESIGN_HANDOFF_RECEIVER=(RECIPIENT, self.public_hex, "bloom")
+        )
+        config.enable()
+        self.addCleanup(config.disable)
+
+    preview = DesignHandoffTests.preview
+    confirm = DesignHandoffTests.confirm
+
+    def test_verified_preview_creates_one_editable_draft_only_on_confirmation(self):
+        self.assertContains(self.client.get(self.url), "Choose a sealed design JSON")
+        self.assertEqual(self.preview(self.package).status_code, 400)
+        preview = self.preview(self.artifact)
+        self.assertContains(preview, "trusted source sealed this accepted design")
+        self.assertFalse(Nofo.objects.exists())
+        self.assertFalse(DesignHandoffReceipt.objects.exists())
+        first = self.confirm(preview.context["token"])
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(self.confirm(preview.context["token"]).url, first.url)
+        self.assertEqual(
+            self.confirm(self.preview(self.artifact).context["token"]).url, first.url
+        )
+        receipt = DesignHandoffReceipt.objects.get()
+        self.assertEqual(receipt.seal_id.hex, "b" * 32)
+        self.assertEqual(first.url, reverse("nofos:nofo_edit", args=[receipt.nofo_id]))
+        self.assertEqual(Nofo.objects.count(), 1)
+        self.assertEqual(self.client.get(first.url).status_code, 200)
+
+    def test_requires_correct_group_even_with_import_permission(self):
+        token = self.preview(self.artifact).context["token"]
+        self.user.group = "cdc"
+        self.user.save(update_fields=["group"])
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.preview(self.artifact).status_code, 403)
+        self.assertEqual(self.confirm(token).status_code, 403)
+        self.assertNotContains(
+            self.client.get(reverse("nofos:nofo_import")),
+            "Import a Builder design file",
+        )
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_incomplete_configuration_fails_closed(self):
+        with self.settings(DESIGN_HANDOFF_RECEIVER=(RECIPIENT, "", "bloom")):
+            self.assertContains(
+                self.preview(self.package),
+                "receiver is not configured",
+                status_code=400,
+            )
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_rejects_a_different_recipient_or_modified_payload(self):
+        with self.settings(
+            DESIGN_HANDOFF_RECEIVER=("e" * 32, self.public_hex, "bloom")
+        ):
+            self.assertContains(
+                self.preview(self.artifact),
+                "different receiving Builder",
+                status_code=400,
+            )
+        self.package["nofo"]["title"] = "A changed title"
+        self.assertContains(
+            self.preview(self.artifact), "do not match", status_code=400
+        )
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_rechecks_enablement_and_pinned_key_between_preview_and_confirm(self):
+        token = self.preview(self.artifact).context["token"]
+        with override_config(HHS_NOFO_DESIGN_HANDOFF_ENABLED=False):
+            self.assertEqual(self.confirm(token).status_code, 404)
+        rotated = Ed25519PrivateKey.generate().public_key().public_bytes_raw().hex()
+        for trust in [(RECIPIENT, rotated, "bloom"), ("", "", "")]:
+            with self.settings(DESIGN_HANDOFF_RECEIVER=trust):
+                self.assertContains(
+                    self.confirm(token), "trust settings changed", status_code=400
+                )
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_unsigned_preview_cannot_confirm_after_receiver_is_configured(self):
+        with self.settings(DESIGN_HANDOFF_RECEIVER=("", "", "")):
+            token = self.preview(self.package).context["token"]
+        self.assertContains(
+            self.confirm(token), "trust settings changed", status_code=400
+        )
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_valid_signature_does_not_grant_access_or_enable_bundled_covers(self):
+        self.user.user_permissions.clear()
+        self.assertEqual(self.preview(self.artifact).status_code, 403)
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        self.package["version"] = 3
+        self.package["cover_asset"] = {}
+        artifact = make_envelope(
+            self.package,
+            recipient=RECIPIENT,
+            transfer_id="b" * 32,
+            candidate_id="c" * 32,
+            evidence="d" * 64,
+            key=self.key,
+        )
+        self.assertContains(
+            self.preview(artifact), "isolated local pilot", status_code=400
+        )
+        self.assertFalse(Nofo.objects.exists())
 
 
 @override_config(HHS_NOFO_DESIGN_HANDOFF_ENABLED=True)

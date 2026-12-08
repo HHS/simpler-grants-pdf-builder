@@ -10,7 +10,7 @@
       </div>
     {% endif %}
     <p>Check the NOFO and destination group before creating an editable draft. This does not publish anything.</p>
-    {% if trusted_receiver %}<p>Builder verified that the trusted local source sealed this accepted design for this instance.</p>{% endif %}
+    {% if trusted_receiver %}<p>Builder verified that the trusted {% if local_receiver %}local {% endif %}source sealed this accepted design for this instance.</p>{% endif %}
     <dl>
       <dt>Title</dt><dd>{{ proposal.title }}</dd>
       <dt>Opportunity number</dt><dd>{{ proposal.number }}</dd>

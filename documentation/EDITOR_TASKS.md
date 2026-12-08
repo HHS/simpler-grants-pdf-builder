@@ -1118,8 +1118,11 @@ handoff permission. Use synthetic files unless real-document operation has
 been separately approved.
 
 1. Open **Import NOFO**, then choose **Import a Builder design file**.
-2. Choose an image-free Builder design JSON file, then select
-   **Continue**. Builder checks the file without creating a draft.
+2. Choose the type of Builder design JSON shown in the upload instructions,
+   then select **Continue**. In an ordinary Builder configured for trusted
+   imports, choose the sealed image-free file and sign in to the configured
+   destination group. An unsigned design download will not work in that mode.
+   Builder checks the file without creating a draft.
 3. On **Confirm design import**, check the title, opportunity number, and
    destination group. The destination is your current group, not a value from
    the file. Open **Design settings and content** if you need to check the

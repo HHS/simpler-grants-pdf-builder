@@ -1,7 +1,7 @@
 # Reviewed design JSON handoff
 
 First image-free slice of [#1149](https://github.com/HHS/simpler-grants-pdf-builder/issues/1149).
-It does not add production agent access, production transfer, or final PDF
+It does not add production agent access, automatic transfer, or final PDF
 verification. Use an invented fixture in a local test instance first.
 
 ## Download from the isolated pilot
@@ -98,6 +98,17 @@ Never share these scratch directories, use the same directory for both sides,
 or reuse any production keys. The receiving instance refuses to trust a
 directory containing a private key.
 
+For repeated issuer runs, the isolated **source** can use an operator-managed
+signing directory outside its private candidate directory. Set
+`DESIGN_PILOT_ISSUER_ROOT`, `DESIGN_PILOT_ISSUER_RECIPIENT`, and
+`DESIGN_PILOT_ISSUER_PUBLIC_SHA256` together on the source profile. The directory
+holds the same fixed-name recipient and private-key files described above.
+The fingerprint pins the raw Ed25519 public key (SHA-256, lowercase hex). The
+issuer does not copy the key into the candidate directory. It refuses to seal
+if the configured recipient or fingerprint no longer matches, including in a
+run that was already started. This does not revoke a signed file already
+downloaded; manage that trust on the receiving side.
+
 On the receiver only, locally enable the handoff switch and grant the receiver
 operator permission as described below. That profile requires a sealed file
 even if the ordinary image-free importer is enabled. Applications running
@@ -105,6 +116,52 @@ without the explicit receiver profile retain the existing behavior; they
 cannot substitute a plain handoff for a sealed local transfer.
 
 ## Enable, review, and roll back
+
+### Receive signed image-free files in ordinary Builder
+
+An approved receiving deployment can require a sealed design file without
+running the isolated receiver profile. Use the same import screen and manual
+confirmation. Configure all three startup settings for **one trusted source
+and one destination group**:
+
+- `NOFO_DESIGN_HANDOFF_RECIPIENT`: the same 32-character lowercase hex
+  recipient identifier used when the source seals the file.
+- `NOFO_DESIGN_HANDOFF_PUBLIC_KEY_HEX`: the 32-byte Ed25519 public key from
+  the approved issuer, encoded as 64 hex characters. Never copy the signing
+  private key to the receiver.
+- `NOFO_DESIGN_HANDOFF_DESTINATION_GROUP`: the receiving Builder group code.
+  The signed-in operator must belong to this group and have handoff permission.
+
+When any of these values is set, ordinary Builder stops accepting unsigned
+design files; a missing or invalid value does not fall back to the old import
+mode. With none set, the existing unsigned image-free workflow is unchanged.
+The isolated local receiver continues to use its own key files and retains its
+separate bundled-cover rehearsal. Ordinary signed import accepts only
+image-free files. Builder checks recipient, signature, content and current
+operator before showing a preview and again before saving. Confirming the same
+transfer returns its existing draft rather than duplicating it.
+
+This configuration enables a receiving capability, not source authorization.
+**Do not trust an agent-accessible launcher key in shared or production
+Builder.** The current local launcher runs under the same OS identity as the
+agent. File permissions and not copying the key into scratch do not isolate it
+from that agent. A signature proves the configured key signed the file, not
+that a separately authenticated person reviewed it. The local launcher is for
+loopback rehearsal only. Before any shared pairing, use a signing service or OS
+identity inaccessible to the agent and keep reviewer credentials outside the
+agent's reach; that separation is not implemented by this receiver.
+
+Keep the flag off until both the destination and signing-key operator are
+approved. Turn it off to stop imports before removing or changing trust
+configuration, then restart using the new settings. Outstanding signed previews
+cannot be confirmed under different trust settings. Existing drafts and receipts
+are unaffected. Do not strip a signature, switch to unsigned mode, or copy a
+private key to recover from a rejected file.
+
+See the [ordinary receiver browser rehearsal](../review-evidence/1149/README.md#signed-handoff-into-ordinary-builder)
+for local verification and its limits.
+
+### Administrator controls for all handoff modes
 
 Enable **HHS_NOFO_DESIGN_HANDOFF_ENABLED** in Constance and grant selected
 operators **Can import reviewed NOFO design handoffs**. The flag defaults to off
