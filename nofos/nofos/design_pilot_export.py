@@ -1,4 +1,4 @@
-"""Build a validated handoff from the current owned synthetic candidate."""
+"""Build a validated handoff from the current owned local candidate."""
 
 import json
 import uuid
@@ -26,7 +26,7 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
 
     nofo = run.nofo
     if nofo.status != "draft" or nofo.archived or nofo.successor_id:
-        raise ValidationError("Only a current synthetic draft can be downloaded.")
+        raise ValidationError("Only a current local draft can be downloaded.")
     asset = host.snapshot(run).read()["presentation"].get("cover_asset")
     if asset and nofo.inline_css:
         raise ValidationError(

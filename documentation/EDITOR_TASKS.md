@@ -1138,32 +1138,34 @@ the file again. An unsupported file is rejected rather than partially
 imported. See the [handoff guide](design-pilot/DESIGN_HANDOFF.md) for the current
 format and limits.
 
-## Synthetic local design pilot
+<a id="synthetic-local-design-pilot"></a>
 
-These tasks apply only to the isolated synthetic profile, not a deployed Builder
-or an ordinary NOFO. They were checked in local Chrome on October 20, 2026.
+## Local design pilot
+
+These tasks apply only to the isolated local profile, not a deployed Builder
+or an ordinary NOFO.
 See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
 
 <a id="task-design-pilot-import"></a>
 
-### TASK-DESIGN-PILOT-IMPORT: Import an invented Word document
+### TASK-DESIGN-PILOT-IMPORT: Import a Word document for design
 
 **Starting point:** `/design-pilot/` on the separately configured localhost
 instance. The profile must be started with a private scratch database and no
-provider credentials. Sign in with its ordinary synthetic test account.
-This route is unavailable under normal settings. Do not upload real documents.
+provider credentials. Sign in with its local account.
+This route is unavailable under normal settings. Use only documents permitted
+for this workspace and any connected agent client.
 
 **Steps**
 
-1. Under **Synthetic NOFO Word document**, choose one invented `.docx` file,
+1. Under **NOFO Word document**, choose one `.docx` file,
    no larger than 1 MB.
-2. Select **This file contains invented information only.**
-3. Select **Import candidate**.
-4. If an error appears, follow its guidance, choose the corrected file and
+2. Select **Import candidate**.
+3. If an error appears, follow its guidance, choose the corrected file and
    submit again. A retry of the same source checks the existing candidate’s
    integrity and reopens it if valid. If invalid, the upload shows recovery
    guidance without replacing the candidate.
-5. On **Review synthetic candidate**, check the source name, conversion
+4. On **Review design candidate**, check the source name, conversion
    warnings and saved design-change count.
 
 New candidates inherit Builder's standard page breaks before **Eligibility**
@@ -1175,7 +1177,7 @@ changes. Retrying an existing candidate does not add new defaults to it.
 
 ### TASK-DESIGN-PILOT-REVIEW: Change presentation and optionally view HTML
 
-**Starting point:** **Review synthetic candidate** after the local import.
+**Starting point:** **Review design candidate** after the local import.
 
 **Steps**
 
@@ -1207,7 +1209,7 @@ styles and requires a new review if the previous design was accepted.
 If the design also has a bundled cover image, remove the border or return to
 a text-only cover before handing it off. Builder does not drop either silently.
 
-To finish the synthetic design, compare the original Word file with **Imported
+To finish the design, compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
 not acknowledgments of missing evidence. Correct failed checks in the source
@@ -1218,7 +1220,7 @@ or changed checks invalidate it, review the current version, record the two
 comparisons again, and accept again.
 Opening HTML or generating a PDF is not required.
 
-To hand off the current synthetic design, select **Check and download design
+To preview an export of the current design, select **Check and download design
 file** on the review page. Builder checks the file before downloading. If someone
 has changed the candidate, reopen its current review page first. Downloading
 does not approve or transfer the design. Use [Import a reviewed design
@@ -1261,10 +1263,10 @@ database or the source documents it contains.
 
 <a id="task-design-pilot-access"></a>
 
-### TASK-DESIGN-PILOT-ACCESS: Manage access to one synthetic candidate
+### TASK-DESIGN-PILOT-ACCESS: Manage access to one design candidate
 
-**Starting point:** **Review synthetic candidate** on the isolated local pilot,
-signed in as that candidate's owner. Use invented information only. This action
+**Starting point:** **Review design candidate** on the isolated local pilot,
+signed in as that candidate's owner. This action
 does not configure or start an agent runtime.
 
 **Steps**
@@ -1292,11 +1294,11 @@ publish or discard a design. See the [interface protocol and limits](design-pilo
 
 <a id="task-design-pilot-findings"></a>
 
-### TASK-DESIGN-PILOT-FINDINGS: Review findings on a synthetic candidate
+### TASK-DESIGN-PILOT-FINDINGS: Review findings on a design candidate
 
-**Starting point:** **Review synthetic candidate** in the isolated local pilot,
-signed in as the candidate owner. Invented information only. Acceptance, rejection
-and deletion are not available in this slice.
+**Starting point:** **Review design candidate** in the isolated local pilot,
+signed in as the candidate owner. Reviewing a finding is not acceptance,
+rejection or deletion.
 
 **Steps**
 
@@ -1313,7 +1315,7 @@ and deletion are not available in this slice.
    **Acknowledge warning**. Confirm the recorded person, time and reason.
 4. For blocking findings, follow their next step. Acknowledgment cannot clear
    them. Correct missing information, wording or structure in the source and
-   import a fresh synthetic copy; never guess the intended value.
+   import a revised copy; never guess the intended value.
 5. Use the existing theme/table-width controls for presentation corrections.
    Changes invalidate old review evidence. Optionally select **View current HTML
    (opens a new tab)**; **PDF unavailable** is expected and not a blocker.

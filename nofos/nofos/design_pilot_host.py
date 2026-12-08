@@ -1,4 +1,4 @@
-"""Trusted local synthetic host. No agent credentials or production transport."""
+"""Isolated local candidate host. No production credentials or direct transfer."""
 
 import hashlib
 import json
@@ -371,7 +371,7 @@ def _reject_discarded_source(owner, digest):
         owner=owner, source_fingerprint=source_retry_fingerprint(owner, digest)
     ).exists():
         raise DesignRequestError(
-            "This source was already discarded. Use a revised synthetic Word file."
+            "This source was already discarded. Use a revised Word file."
         )
 
 
@@ -382,9 +382,7 @@ def import_candidate(user, upload):
         or not upload.name.lower().endswith(".docx")
         or upload.size > 1024 * 1024
     ):
-        raise ValidationError(
-            "Choose one synthetic NOFO Word file (.docx), no larger than 1 MB."
-        )
+        raise ValidationError("Choose one NOFO Word file (.docx), no larger than 1 MB.")
     data = upload.read(1024 * 1024 + 1)
     if len(data) > 1024 * 1024:
         raise ValidationError("Choose a Word file no larger than 1 MB.")
@@ -414,7 +412,7 @@ def import_candidate(user, upload):
         ) from None
     warnings = []
     html, count = parse_uploaded_file_as_html_string(
-        SimpleUploadedFile("synthetic.docx", data, content_type=WORD_TYPE),
+        SimpleUploadedFile("candidate.docx", data, content_type=WORD_TYPE),
         omit_leading_title=True,
         review_warnings=warnings,
         list_review_warnings=warnings,
@@ -433,7 +431,7 @@ def import_candidate(user, upload):
             owner = current_owner(user)
             _reject_discarded_source(owner, digest)
             nofo = create_nofo(
-                "Synthetic design candidate",
+                "Design candidate",
                 content.sections,
                 suggest_nofo_opdiv(content.soup),
                 group=owner.group,
@@ -446,7 +444,7 @@ def import_candidate(user, upload):
                 first_time_import=True,
                 imported_tagline=content.imported_tagline,
             )
-            nofo.short_name = "Synthetic local design candidate"
+            nofo.short_name = "Local design candidate"
             nofo.cover_image = ""
             nofo.cover = "nofo--cover-page--text"
             nofo.save()

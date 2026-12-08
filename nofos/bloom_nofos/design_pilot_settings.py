@@ -1,4 +1,4 @@
-"""Opt-in synthetic localhost profile; never use for a shared deployment."""
+"""Opt-in isolated localhost profile; never use for a shared deployment."""
 
 import os
 import secrets
@@ -18,7 +18,9 @@ if os.environ.get("IS_PROD") or any(
     )
     for name, value in os.environ.items()
 ):
-    raise ImproperlyConfigured("Start the synthetic profile with a clean environment")
+    raise ImproperlyConfigured(
+        "Start the local design profile with a clean environment"
+    )
 _raw_root = os.environ.get("DESIGN_PILOT_ROOT", "")
 _root = Path(_raw_root)
 if not _raw_root or not _root.is_absolute() or _root.is_symlink() or not _root.is_dir():
@@ -40,7 +42,7 @@ if (
     or _key.stat().st_uid != os.getuid()
     or _key.stat().st_mode & 0o077
 ):
-    raise ImproperlyConfigured("Invalid synthetic session-key file")
+    raise ImproperlyConfigured("Invalid local design session-key file")
 os.environ["SECRET_KEY"] = _key.read_text()
 os.environ["DATABASE_URL"] = "sqlite:///" + str(_root / "candidate.sqlite3")
 os.environ["DEBUG"] = "False"
@@ -91,7 +93,9 @@ FILE_UPLOAD_TEMP_DIR = str(_root)
 
 
 def _deny_connection(*args, **kwargs):
-    raise PermissionError("Outbound connections are disabled in the synthetic profile")
+    raise PermissionError(
+        "Outbound connections are disabled in the local design profile"
+    )
 
 
 # Defense in depth for Python integrations, not an OS/agent sandbox.

@@ -1,7 +1,7 @@
 # Local candidate review and warning acknowledgments
 
 This is a partial implementation of [#1148](https://github.com/HHS/simpler-grants-pdf-builder/issues/1148),
-on the [synthetic local host](DESIGN_PILOT_LOCAL_HOST.md). It adds a current-revision
+on the [isolated local host](DESIGN_PILOT_LOCAL_HOST.md). It adds a current-revision
 report and attributable human warning acknowledgments. It does not implement
 acceptance, deletion, substantive editing, shared hosting or a model runtime.
 
@@ -67,7 +67,7 @@ Presentation edits still use the existing bounded theme/table-width controls.
 Their earlier operation log has reasons and before/after values, but does not
 establish actor/time attribution. Do not represent it as the new human-decision
 audit trail. Correct wording, missing metadata and structural problems in the
-source, then import a fresh synthetic copy. In-app substantive corrections and
+source, then import a revised copy. In-app substantive corrections and
 attribution for all presentation edits remain follow-up work.
 
 ## Limits and follow-through
