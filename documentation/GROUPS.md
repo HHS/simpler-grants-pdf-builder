@@ -10,6 +10,13 @@ Users of a specific group can see all NOFOs assigned to that group, but cannot s
 
 The one exception is the Bloom group, whose users can see all NOFOs across all groups. The NOFO list on the index page defaults to Bloom NOFOs for Bloom users.
 
+The same boundary applies to portfolio reporting. A non-Bloom user granted the
+`nofos.view_builder_metrics` permission can open **Reports**, but its usage,
+import-quality, Word-download, and saved-readability results are locked to that
+user's group. Bloom metrics viewers can select an OpDiv or all OpDivs.
+Readability Checker usage and passive-sentence comparisons have no OpDiv
+attribution and remain Bloom-only.
+
 ## User roles and group permissions
 
 There are three user roles: standard User, OpDiv Admin, and Superuser.

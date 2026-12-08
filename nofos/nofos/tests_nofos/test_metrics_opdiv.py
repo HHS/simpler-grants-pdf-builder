@@ -139,7 +139,7 @@ class MetricsOpdivTests(TestCase):
             )
         self.authorize()
         response = self.client.get(
-            self.url, {"group": "cdc"}, HTTP_ACCEPT="application/json"
+            self.url, {"group": "nih"}, HTTP_ACCEPT="application/json"
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["groupLabel"], "CDC")
@@ -150,13 +150,37 @@ class MetricsOpdivTests(TestCase):
         self.assertContains(html, 'value="cdc" selected')
         self.assertNotContains(html, 'value="bloom"')
         self.assertNotContains(html, 'value="staging"')
+        self.assertNotContains(
+            html,
+            reverse("nofos:builder_metrics_readability_pilot"),
+        )
         self.assertEqual(
             self.client.get(self.url, HTTP_ACCEPT="application/json").json()["group"],
-            "all",
+            "cdc",
+        )
+        self.assertContains(
+            html, 'id="metrics-group" aria-describedby="metrics-filter-hint" disabled'
+        )
+
+    def test_opdiv_viewer_cannot_open_central_only_checker_pages(self):
+        self.authorize()
+
+        self.assertEqual(
+            self.client.get(
+                reverse("nofos:builder_metrics_readability_pilot")
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(reverse("nofos:word_comparisons")).status_code,
+            403,
         )
 
     def test_invalid_or_internal_group_rejected_for_both_formats(self):
-        self.authorize()
+        self.users["bloom"].user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(self.users["bloom"])
         for group in ["bloom", "staging", "bad", "", "<script>"]:
             for accept in ["text/html", "application/json"]:
                 self.assertEqual(

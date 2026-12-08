@@ -3361,7 +3361,7 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
     metrics_since = METRICS_SINCE
 
     def get(self, request, *args, **kwargs):
-        self.selected_group = request.GET.get("group", "all")
+        self.selected_group = self.metrics_group_for_request(request)
         if self.selected_group not in {"all", *dict(opdiv_choices())}:
             return HttpResponseBadRequest("Choose a valid OpDiv group.")
         context = self.get_context_data(**kwargs)
@@ -3383,6 +3383,13 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
         group = self.selected_group
         context["opdiv_choices"] = opdiv_choices()
         context["selected_group"] = group
+        context["metrics_scope_locked"] = self.metrics_scope_is_locked(self.request)
+        context["selected_group_label"] = (
+            "All OpDivs" if group == "all" else group.upper()
+        )
+        context["central_metrics_available"] = not self.metrics_scope_is_locked(
+            self.request
+        )
         label = "All OpDivs" if group == "all" else group.upper()
         context["metrics_data"] = {
             "group": group,
@@ -3436,7 +3443,7 @@ class BuilderMetricsImportErrorsView(MetricsViewerRequiredMixin, TemplateView):
     attempts_per_page = 50
 
     def get(self, request, *args, **kwargs):
-        self.selected_group = request.GET.get("group", "all")
+        self.selected_group = self.metrics_group_for_request(request)
         if self.selected_group not in {"all", *dict(opdiv_choices())}:
             return HttpResponseBadRequest("Choose a valid OpDiv group.")
 
@@ -3467,9 +3474,8 @@ class BuilderMetricsImportErrorsView(MetricsViewerRequiredMixin, TemplateView):
             recent_import_errors(months, group), self.attempts_per_page
         ).get_page(self.request.GET.get("page"))
         for attempt in page:
-            # Metrics viewers see every OpDiv's numbers, but opening a NOFO still
-            # goes through the normal group check - so only link where the link
-            # would actually work.
+            # Opening a NOFO still goes through the normal group check, so only
+            # link where the viewer can open that document.
             attempt.viewer_can_open_nofo = bool(
                 attempt.nofo
                 and has_group_permission_func(self.request.user, attempt.nofo)
@@ -3479,6 +3485,10 @@ class BuilderMetricsImportErrorsView(MetricsViewerRequiredMixin, TemplateView):
             {
                 "opdiv_choices": opdiv_choices(),
                 "selected_group": group,
+                "metrics_scope_locked": self.metrics_scope_is_locked(self.request),
+                "selected_group_label": (
+                    "All OpDivs" if group == "all" else group.upper()
+                ),
                 "group_label": "All OpDivs" if group == "all" else group.upper(),
                 "since_month": months[0][0],
                 "error_summary": summary,

@@ -16,14 +16,16 @@ The dashboard itself has no feature toggle or additional environment variable to
 enable. Only the recorded editing time card has a switch (see
 [Turning the card on and off](#turning-the-card-on-and-off)). Access
 is controlled by the `nofos.view_builder_metrics` permission. Active superusers
-have access automatically.
+have access automatically. Signed-in users with this permission see **Reports**
+in the site Menu, which opens this dashboard.
 
-The dashboard defaults to **All OpDivs**. Selecting an agency updates all six
-metrics without leaving the page. The selected agency is preserved in the URL,
-for example `/nofos/metrics?group=cdc`.
+Bloom users can select **All OpDivs** or an agency; the selected agency is
+preserved in the URL, for example `/nofos/metrics?group=cdc`. A non-Bloom
+metrics viewer is always limited to the group assigned to their account. Their
+visible OpDiv control is locked, and a query string cannot change that scope.
 
-Metrics viewers can see all available OpDiv results. The filter does not restrict
-a viewer to their own agency.
+Bloom metrics viewers can see all available OpDiv results. Other metrics viewers
+can see only their own agency's results.
 
 ## Seeing which import errors are behind the error rate
 

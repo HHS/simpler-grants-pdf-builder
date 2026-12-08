@@ -63,7 +63,9 @@ class ImportErrorDrilldownTestCase(TestCase):
         )
 
     def authorize(self, user=None):
-        viewer = user or self.cdc_user
+        # Most tests exercise the selectable, central reporting experience.
+        # OpDiv-scoped behavior names its viewer explicitly below.
+        viewer = user or self.bloom_user
         viewer.user_permissions.add(
             Permission.objects.get(codename="view_builder_metrics")
         )
@@ -197,13 +199,23 @@ class ImportErrorPageTests(ImportErrorDrilldownTestCase):
         content = self.client.get(self.url).content.decode("utf-8")
         self.assertIn(self.cdc_nofo.get_absolute_url(), content)
 
-        # An NIH viewer sees the row, but not a link they'd only get a 403 from.
+        # An NIH viewer is scoped to NIH data and cannot see the CDC row.
         nih_viewer = self.authorize(self.nih_user)
         content = self.client.get(self.url).content.decode("utf-8")
 
-        self.assertIn("d.docx", content)
+        self.assertNotIn("d.docx", content)
         self.assertNotIn(self.cdc_nofo.get_absolute_url(), content)
         self.assertEqual(nih_viewer.group, "nih")
+
+    def test_opdiv_viewer_cannot_change_the_locked_scope(self):
+        self.authorize(self.cdc_user)
+
+        content = self.client.get(self.url, {"group": "nih"}).content.decode("utf-8")
+
+        self.assertIn('value="cdc" selected', content)
+        self.assertIn("disabled", content)
+        self.assertIn("IMPORT-OPDIV-BLANK", content)
+        self.assertNotIn("IMPORT-NO-SECTIONS", content)
 
     def test_opdiv_filter_narrows_the_page(self):
         self.authorize()
@@ -394,9 +406,9 @@ class MetricsPageLinkTests(TestCase):
             "{}?group=cdc".format(reverse("nofos:builder_metrics_import_errors")),
         )
 
-    def test_drill_down_url_follows_the_all_opdivs_default(self):
+    def test_drill_down_url_follows_the_viewers_locked_opdiv_default(self):
         response = self.client.get(
             reverse("nofos:builder_metrics"), headers={"accept": "application/json"}
         )
 
-        self.assertTrue(response.json()["importErrorsUrl"].endswith("?group=all"))
+        self.assertTrue(response.json()["importErrorsUrl"].endswith("?group=cdc"))

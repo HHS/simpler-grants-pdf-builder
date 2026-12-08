@@ -22,7 +22,7 @@ class ReadabilityOverviewTests(TestCase):
         self.viewer = BloomUser.objects.create_user(
             email="metrics-viewer@example.com",
             password="testpass123",
-            group="hrsa",
+            group="cdc",
             force_password_reset=False,
         )
         self.viewer.user_permissions.add(
@@ -139,6 +139,24 @@ class ReadabilityOverviewTests(TestCase):
         self.assertEqual(readability_overview_page(None)[0].paginator.count, 0)
         Nofo.objects.filter(pk=self.nofo.pk).update(group="cdc")
         self.assertEqual(readability_overview_page(None)[0].paginator.count, 1)
+
+    def test_non_bloom_viewer_only_sees_current_group_and_cannot_override_it(self):
+        self.checkpoint()
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA NOFO",
+            number="TEST-HRSA-001",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa)
+
+        response = self.client.get(self.url(), {"group": "hrsa"})
+
+        self.assertContains(response, "Synthetic CDC NOFO")
+        self.assertNotContains(response, "Synthetic HRSA NOFO")
+        self.assertContains(
+            response, "Your reports are limited to your assigned OpDiv."
+        )
 
     def test_explains_exclusions_and_preservation(self):
         response = self.client.get(self.url())

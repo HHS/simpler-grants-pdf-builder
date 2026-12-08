@@ -6,6 +6,7 @@ from bloom_nofos.version import get_version
 from constance.test import override_config
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
@@ -143,6 +144,21 @@ class SiteMenuTests(TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertIn('<span class="site-header__email">menu@example.com</span>', html)
         self.assertNotIn("<span>Admin</span>", html)
+
+    def test_reports_link_requires_metrics_permission(self):
+        self.login()
+        self.assertNotContains(self.get("nofos:nofo_index"), "<span>Reports</span>")
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        response = self.get("nofos:builder_metrics")
+        self.assertContains(
+            response,
+            menu_link(
+                reverse("nofos:builder_metrics"), "Reports", current=True, page=True
+            ),
+            html=True,
+        )
 
     def test_current_page_and_current_section(self):
         self.login()

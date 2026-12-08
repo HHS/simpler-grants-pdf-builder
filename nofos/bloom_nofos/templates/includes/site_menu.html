@@ -44,6 +44,11 @@
               <a href="{% url 'pdf_readability' %}" class="usa-nav-link{% if SITE_MENU.section == 'checker' %} usa-current{% endif %}"{% if SITE_MENU.current == 'checker' %} aria-current="page"{% endif %}><span>Readability Checker</span></a>
             </li>
           {% endif %}
+          {% if SITE_MENU.reports_available %}
+            <li class="usa-nav__primary-item">
+              <a href="{% url 'nofos:builder_metrics' %}" class="usa-nav-link{% if SITE_MENU.section == 'reports' %} usa-current{% endif %}"{% if SITE_MENU.current == 'reports' %} aria-current="page"{% endif %}><span>Reports</span></a>
+            </li>
+          {% endif %}
         {% endif %}
         {% if user.is_superuser %}
           <li class="usa-nav__primary-item">

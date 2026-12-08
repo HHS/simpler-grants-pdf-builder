@@ -77,7 +77,7 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
     def get(self, request, *args, **kwargs):
         # The OpDiv the reader arrived with. It is kept in the back link, the
         # filter form and pagination even when it doesn't apply to the figures.
-        nav_group = request.GET.get("group", "all")
+        nav_group = self.metrics_group_for_request(request)
         if nav_group not in {"all", *dict(opdiv_choices())}:
             return HttpResponseBadRequest("Choose a valid OpDiv group.")
         source = request.GET.get("source", "all")
@@ -88,8 +88,13 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
             # Every Builder download requires sign-in, so the split only
             # means something for the Readability Checker.
             signed_in = "all"
-        # Checker downloads have no NOFO, and public ones have no group, so the
-        # OpDiv filter doesn't apply to their figures.
+        if self.metrics_scope_is_locked(request) and source == "readability_checker":
+            return HttpResponseBadRequest(
+                "Readability Checker downloads are not available by OpDiv."
+            )
+        # Checker downloads have no NOFO/OpDiv attribution. Central viewers
+        # retain the existing all-Checker report; OpDiv viewers are rejected
+        # above instead of being shown a misleading empty result.
         group = "all" if source == "readability_checker" else nav_group
 
         data, page = self.metrics(request, group, source, signed_in)
@@ -104,6 +109,7 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
                     "opdiv_choices": opdiv_choices(),
                     "source_choices": WordDownloadAttempt.SOURCE_CHOICES,
                     "signed_in_choices": SIGNED_IN_CHOICES,
+                    "metrics_scope_locked": self.metrics_scope_is_locked(request),
                     "metrics_href": "{}?group={}".format(
                         reverse("nofos:builder_metrics"), nav_group
                     ),

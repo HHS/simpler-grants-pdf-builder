@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.messages.storage.base import Message
 from django.core import signing
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import Http404, JsonResponse
@@ -68,6 +69,8 @@ def require_enabled():
 @never_cache
 def save(request):
     require_enabled()
+    if request.user.group != "bloom":
+        raise PermissionDenied("You don’t have permission to view this page.")
     try:
         snapshot = signing.loads(
             request.POST.get("run", ""), salt="word-comparison", max_age=1800
@@ -191,6 +194,8 @@ def difference_trend(records):
 @permission_required("nofos.view_builder_metrics", raise_exception=True)
 @never_cache
 def comparison_list(request):
+    if request.user.group != "bloom":
+        raise PermissionDenied("You don’t have permission to view this page.")
     records = WordComparison.objects.order_by("-saved_at", "-pk")
     page = Paginator(records, 25).get_page(request.GET.get("page"))
     profiles = {

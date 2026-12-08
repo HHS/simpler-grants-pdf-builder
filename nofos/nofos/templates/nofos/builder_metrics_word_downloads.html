@@ -44,7 +44,7 @@
     <span class="usa-hint" id="word-downloads-source-hint">Where the download started.</span>
     <select class="usa-select" id="word-downloads-source" name="source" aria-describedby="word-downloads-source-hint">
       <option value="all" {% if metrics.source == 'all' %}selected{% endif %}>All sources</option>
-      {% for code, label in source_choices %}<option value="{{ code }}" {% if metrics.source == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% for code, label in source_choices %}{% if not metrics_scope_locked or code != 'readability_checker' %}<option value="{{ code }}" {% if metrics.source == code %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
     </select>
   </div>
   {% if metrics.source == 'readability_checker' %}
@@ -62,9 +62,11 @@
   <div class="pilot-source-filter margin-bottom-2">
     <label class="usa-label margin-top-0" for="word-downloads-group">OpDiv group</label>
     <span class="usa-hint" id="word-downloads-group-hint">Signed-in downloads by this OpDiv’s users.</span>
-    <select class="usa-select" id="word-downloads-group" name="group" aria-describedby="word-downloads-group-hint">
+    <select class="usa-select" id="word-downloads-group" name="group" aria-describedby="word-downloads-group-hint"{% if metrics_scope_locked %} disabled{% endif %}>
+      {% if metrics_scope_locked %}<option value="{{ metrics.group }}" selected>{{ metrics.group_label }}</option>{% else %}
       <option value="all" {% if metrics.group == 'all' %}selected{% endif %}>All OpDivs</option>
       {% for value, label in opdiv_choices %}<option value="{{ value }}" {% if metrics.group == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% endif %}
     </select>
   </div>
   {% endif %}

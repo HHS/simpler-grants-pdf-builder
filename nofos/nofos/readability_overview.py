@@ -19,7 +19,7 @@ from .readability_history import (
 )
 
 
-def readability_overview_page(page_number):
+def readability_overview_page(page_number, group="all"):
     """Paginate documents first, then fetch only their latest two checkpoints."""
     nofos = (
         Nofo.objects.annotate(
@@ -33,6 +33,8 @@ def readability_overview_page(page_number):
         .only("id", "title", "short_name", "group", "opdiv", "status", "archived")
         .order_by("-last_saved", "id")
     )
+    if group != "all":
+        nofos = nofos.filter(group=group)
     page = Paginator(nofos, 50).get_page(page_number)
     documents = list(page.object_list)
     recent = defaultdict(list)
@@ -83,8 +85,14 @@ class BuilderReadabilityScoresView(MetricsViewerRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        page, rows = readability_overview_page(self.request.GET.get("page"))
+        group = self.metrics_group_for_request(self.request)
+        page, rows = readability_overview_page(self.request.GET.get("page"), group)
         context.update(
-            scores_page=page, score_rows=rows, metric_columns=DISPLAY_METRICS
+            scores_page=page,
+            score_rows=rows,
+            metric_columns=DISPLAY_METRICS,
+            selected_group=group,
+            selected_group_label="All OpDivs" if group == "all" else group.upper(),
+            metrics_scope_locked=self.metrics_scope_is_locked(self.request),
         )
         return context
