@@ -240,6 +240,7 @@ class ReadabilityOverviewTests(TestCase):
         )
         self.assertIn("Typical word count", response.content.decode())
         self.assertIn("Monthly readability trends", response.content.decode())
+        self.assertIn("Saved readability metrics by NOFO", response.content.decode())
 
     def test_report_respects_the_opdiv_filter_for_summary_and_rows(self):
         self.checkpoint(value=200)
