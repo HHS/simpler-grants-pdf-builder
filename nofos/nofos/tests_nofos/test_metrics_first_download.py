@@ -3,6 +3,7 @@
 import json
 from datetime import datetime
 from io import StringIO
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
@@ -14,6 +15,7 @@ from easyaudit.models import CRUDEvent
 from freezegun import freeze_time
 from users.models import BloomUser
 
+from nofos.management.commands.backfill_metrics_first_download import Command
 from nofos.metrics import (
     month_boundaries,
     time_to_first_download_by_month,
@@ -37,20 +39,25 @@ class FirstDownloadTests(TestCase):
             title=f"Synthetic {number}", number=number, opdiv="CDC", group=group
         )
 
-    def event(self, nofo, fields):
+    def event(self, nofo, fields, user=None):
         return CRUDEvent.objects.create(
             content_type=ContentType.objects.get_for_model(Nofo),
             object_id=str(nofo.pk),
             event_type=CRUDEvent.UPDATE,
-            user=self.user,
+            user=user or self.user,
             changed_fields=json.dumps(fields),
         )
 
-    def print_event(self, nofo, print_mode="live", mode=None):
+    def print_event(self, nofo, print_mode="live", mode=None, user=None):
         fields = {"action": "nofo_print", "print_mode": [print_mode]}
         if mode:
             fields["mode"] = [mode]
-        return self.event(nofo, fields)
+        return self.event(nofo, fields, user=user)
+
+    def internal_user(self, group="bloom"):
+        return BloomUser.objects.create_user(
+            email=f"{group}@example.com", password=None, group=group
+        )
 
     def fact(self, nofo=None):
         return MetricsNofo.objects.get(pk=(nofo or self.nofo).pk)
@@ -109,6 +116,20 @@ class FirstDownloadTests(TestCase):
         self.assertEqual(
             self.fact().first_download_at,
             timezone.make_aware(datetime(2026, 9, 12, 12)),
+        )
+
+    def test_bloomworks_and_staging_downloads_are_not_the_end_point(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment", self.internal_user())
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(
+                self.nofo, "live", "attachment", self.internal_user("staging")
+            )
+        self.assertIsNone(self.fact().first_download_at)
+        with freeze_time("2026-09-13 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        self.assertEqual(
+            time_to_first_download_by_month(self.months), [72.0, None, None]
         )
 
     def test_reimport_does_not_move_the_start(self):
@@ -257,6 +278,139 @@ class FirstDownloadTests(TestCase):
         self.assertIn("Updated first_download_at on 0 NOFOs", first)
         self.assertIn("Updated imported_at on 0 NOFOs", second)
 
+    def bloom_download_stored_as_first(self):
+        """History from before Bloomworks downloads were excluded."""
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment", self.internal_user())
+        bloom_time = timezone.make_aware(datetime(2026, 9, 11, 12))
+        MetricsNofo.objects.filter(pk=self.nofo.pk).update(first_download_at=bloom_time)
+        return bloom_time
+
+    def test_backfill_skips_bloomworks_downloads(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment", self.internal_user())
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        self.clear_facts()
+
+        output = self.run_backfill()
+
+        self.assertEqual(
+            self.fact().first_download_at,
+            timezone.make_aware(datetime(2026, 9, 12, 12)),
+        )
+        self.assertIn(
+            "downloads by Bloomworks or staging accounts, not counted: 1", output
+        )
+
+    def test_backfill_replaces_a_stored_bloomworks_first_download(self):
+        self.bloom_download_stored_as_first()
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+
+        output = self.run_backfill()
+
+        fact = self.fact()
+        eligible = timezone.make_aware(datetime(2026, 9, 12, 12))
+        self.assertEqual(fact.first_download_at, eligible)
+        # Recorded editing time was recalculated for the new window.
+        self.assertEqual(fact.totals_until, eligible)
+        self.assertIn("Replaced a Bloomworks or staging first download on 1", output)
+        self.assertIn(
+            "Replaced a Bloomworks or staging first download on 0",
+            self.run_backfill(),
+        )
+
+    def test_backfill_clears_a_bloomworks_first_download_with_no_eligible_one(self):
+        bloom_time = self.bloom_download_stored_as_first()
+        MetricsNofo.objects.filter(pk=self.nofo.pk).update(
+            staff_seconds=600,
+            totals_from=self.fact().imported_at,
+            totals_until=bloom_time,
+            active_method="saves-v1",
+        )
+
+        dry = self.run_backfill("--dry-run")
+        self.assertIn("Would replace a Bloomworks or staging first download on 1", dry)
+        self.assertEqual(self.fact().first_download_at, bloom_time)
+
+        self.run_backfill()
+
+        fact = self.fact()
+        self.assertIsNone(fact.first_download_at)
+        self.assertIsNone(fact.staff_seconds)
+        self.assertIsNone(fact.totals_until)
+        self.assertEqual(fact.active_method, "")
+
+    def test_backfill_uses_an_eligible_download_recorded_after_its_scan(self):
+        """A download committed between the scan and the correction is kept."""
+        self.bloom_download_stored_as_first()
+        original = Command.replace_excluded_download
+
+        def download_lands_first(command, fact, excluded_time):
+            with freeze_time("2026-09-14 12:00:00"):
+                self.print_event(self.nofo, "live", "attachment")
+            # Live capture kept the earlier, excluded time.
+            self.assertEqual(self.fact().first_download_at, excluded_time)
+            return original(command, fact, excluded_time)
+
+        with mock.patch.object(
+            Command, "replace_excluded_download", download_lands_first
+        ):
+            output = self.run_backfill()
+
+        self.assertIn("Replaced a Bloomworks or staging first download on 1", output)
+        self.assertEqual(
+            self.fact().first_download_at,
+            timezone.make_aware(datetime(2026, 9, 14, 12)),
+        )
+
+    def test_backfill_commits_each_nofo_on_its_own(self):
+        """Row locks end with each NOFO's transaction, not with the whole run.
+
+        A failure on a later NOFO leaves earlier corrections committed, which is
+        only true when each NOFO has its own transaction.
+        """
+        bloom = self.internal_user()
+        nofos = [self.nofo]
+        with freeze_time("2026-09-10 13:00:00"):
+            nofos.append(self.make_nofo("CDC-002"))
+            self.event(nofos[1], {"action": "nofo_import"})
+        bloom_time = timezone.make_aware(datetime(2026, 9, 11, 12))
+        with freeze_time(bloom_time):
+            for nofo in nofos:
+                self.print_event(nofo, "live", "attachment", bloom)
+        MetricsNofo.objects.update(first_download_at=bloom_time)
+        original = Command.replace_excluded_download
+        calls = []
+
+        def fail_on_second(command, fact, excluded_time):
+            calls.append(fact.pk)
+            original(command, fact, excluded_time)
+            if len(calls) == 2:
+                raise RuntimeError("interrupted")
+
+        with mock.patch.object(Command, "replace_excluded_download", fail_on_second):
+            with self.assertRaises(RuntimeError):
+                self.run_backfill()
+
+        first, second = calls
+        self.assertIsNone(self.fact(Nofo(pk=first)).first_download_at)
+        self.assertEqual(self.fact(Nofo(pk=second)).first_download_at, bloom_time)
+
+    def test_backfill_keeps_a_stored_time_that_is_not_a_bloomworks_download(self):
+        with freeze_time("2026-09-11 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment", self.internal_user())
+        with freeze_time("2026-09-12 12:00:00"):
+            self.print_event(self.nofo, "live", "attachment")
+        # Captured from an audit event that has since been deleted.
+        earlier = timezone.make_aware(datetime(2026, 9, 10, 18))
+        MetricsNofo.objects.filter(pk=self.nofo.pk).update(first_download_at=earlier)
+
+        self.run_backfill()
+
+        self.assertEqual(self.fact().first_download_at, earlier)
+
     def test_backfill_skips_malformed_payloads(self):
         for payload in ("null", "[]", "bad-json nofo_print"):
             CRUDEvent.objects.create(
@@ -287,4 +441,7 @@ class FirstDownloadDashboardTests(TestCase):
         self.assertContains(response, "Import → first PDF download: elapsed time")
         self.assertContains(response, "first time someone selects Download PDF")
         self.assertContains(response, "Preview PDFs and copies of NOFOs don")
+        self.assertContains(
+            response, "neither do downloads by internal and staging accounts"
+        )
         self.assertNotContains(response, "Import → first live PDF")
