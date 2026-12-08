@@ -158,6 +158,41 @@ class ReadabilityOverviewTests(TestCase):
             response, "Your reports are limited to your assigned OpDiv."
         )
 
+    def test_central_viewer_pagination_preserves_the_selected_group(self):
+        self.checkpoint()
+        for index in range(50):
+            nofo = Nofo.objects.create(
+                title=f"Synthetic CDC {index}",
+                number=f"TEST-PAGE-CDC-{index}",
+                opdiv="CDC",
+                group="cdc",
+            )
+            self.checkpoint(nofo)
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA outside the filter",
+            number="TEST-PAGE-HRSA",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa)
+        bloom_viewer = BloomUser.objects.create_user(
+            email="bloom-metrics-viewer@example.com",
+            password="testpass123",
+            group="bloom",
+            force_password_reset=False,
+        )
+        bloom_viewer.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(bloom_viewer)
+
+        first = self.client.get(self.url(), {"group": "cdc"})
+
+        self.assertContains(first, "?group=cdc&amp;page=2")
+        second = self.client.get(self.url(), {"group": "cdc", "page": 2})
+        self.assertContains(second, "Synthetic CDC NOFO")
+        self.assertNotContains(second, "Synthetic HRSA outside the filter")
+
     def test_explains_exclusions_and_preservation(self):
         response = self.client.get(self.url())
         self.assertContains(

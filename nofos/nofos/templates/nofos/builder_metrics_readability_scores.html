@@ -59,9 +59,9 @@
 </div>
 {% if scores_page.has_other_pages %}
 <nav class="scores-pagination margin-top-2" aria-label="Saved readability metrics pages">
-  {% if scores_page.has_previous %}<a href="?page={{ scores_page.previous_page_number }}">Previous</a>{% endif %}
+  {% if scores_page.has_previous %}<a href="?group={{ selected_group }}&amp;page={{ scores_page.previous_page_number }}">Previous</a>{% endif %}
   Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}
-  {% if scores_page.has_next %}<a href="?page={{ scores_page.next_page_number }}">Next</a>{% endif %}
+  {% if scores_page.has_next %}<a href="?group={{ selected_group }}&amp;page={{ scores_page.next_page_number }}">Next</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

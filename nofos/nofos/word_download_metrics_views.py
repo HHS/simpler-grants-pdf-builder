@@ -97,7 +97,13 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
         # above instead of being shown a misleading empty result.
         group = "all" if source == "readability_checker" else nav_group
 
-        data, page = self.metrics(request, group, source, signed_in)
+        data, page = self.metrics(
+            request,
+            group,
+            source,
+            signed_in,
+            exclude_checker=self.metrics_scope_is_locked(request),
+        )
         data["nav_group"] = nav_group
         if request.headers.get("Accept") == "application/json":
             response = JsonResponse(data)
@@ -119,10 +125,12 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
         response["Vary"] = "Accept, Cookie"
         return response
 
-    def metrics(self, request, group, source, signed_in):
+    def metrics(self, request, group, source, signed_in, exclude_checker=False):
         scoped = eligible_word_downloads()
         if group != "all":
             scoped = scoped.filter(metrics_group=group)
+        if exclude_checker:
+            scoped = scoped.exclude(source="readability_checker")
 
         attempts = scoped
         if source != "all":
@@ -148,6 +156,8 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
 
         by_source = []
         for code, label in WordDownloadAttempt.SOURCE_CHOICES:
+            if exclude_checker and code == "readability_checker":
+                continue
             rows = source_rows(code)
             row_total = rows.count()
             row_success = rows.filter(outcome="success").count()
