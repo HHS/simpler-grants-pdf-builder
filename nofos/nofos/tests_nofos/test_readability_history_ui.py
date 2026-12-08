@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 from users.models import BloomUser
 
 from nofos.models import Nofo, NofoReadabilityCheckpoint, NofoReadabilityScore
@@ -22,7 +23,10 @@ from nofos.readability_history_views import NofoReadabilityHistoryView
 class ReadabilityHistoryUiTests(TestCase):
     def setUp(self):
         self.user = BloomUser.objects.create_user(
-            email="history@example.com", password="synthetic", group="cdc"
+            email="history@example.com",
+            password="synthetic",
+            group="cdc",
+            force_password_reset=False,
         )
         self.nofo = Nofo.objects.create(
             title="History test", opdiv="CDC", group="cdc", status="draft"
@@ -209,8 +213,11 @@ class ReadabilityHistoryUiTests(TestCase):
         self.assertIsNotNone(soup.select_one("table td details summary"))
 
     @override_config(HHS_NOFO_METRICS_ENABLED=True)
-    def test_history_always_returns_to_metrics_and_links_to_builder_when_allowed(self):
+    def test_metrics_viewer_history_returns_to_metrics_and_links_to_builder(self):
         self.checkpoint(user=self.user)
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
         context, _ = self.get_context()
 
         html = render_to_string("nofos/nofo_readability_history.html", context)
@@ -221,3 +228,22 @@ class ReadabilityHistoryUiTests(TestCase):
             "Back to saved readability metrics",
         )
         self.assertIn("View NOFO in Builder", soup.get_text())
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_editor_history_returns_to_an_accessible_nofo(self):
+        self.checkpoint(user=self.user)
+        context, _ = self.get_context()
+
+        html = render_to_string("nofos/nofo_readability_history.html", context)
+        soup = BeautifulSoup(html, "html.parser")
+
+        self.assertEqual(
+            soup.select_one(".back-link").get_text(strip=True), "Back to NOFO"
+        )
+        self.assertEqual(
+            soup.select_one(".back-link a")["href"],
+            reverse("nofos:nofo_edit", args=[self.nofo.pk]),
+        )
+        self.client.force_login(self.user)
+        destination = self.client.get(soup.select_one(".back-link a")["href"])
+        self.assertEqual(destination.status_code, 200)

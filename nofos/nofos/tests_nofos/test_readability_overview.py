@@ -13,7 +13,7 @@ from users.models import BloomUser
 
 from nofos.models import Nofo, NofoReadabilityCheckpoint, NofoReadabilityScore
 from nofos.readability import INPUT_CONTRACT_VERSION, PROFILE_REFERENCE
-from nofos.readability_overview import readability_overview_page
+from nofos.readability_overview import SUMMARY_METRIC_IDS, readability_overview_page
 
 
 @override_config(HHS_NOFO_METRICS_ENABLED=True)
@@ -113,6 +113,16 @@ class ReadabilityOverviewTests(TestCase):
         self.assertEqual(rows[0]["count"], 3)
         self.assertFalse(rows[0]["latest"]["is_complete"])
         self.assertEqual(rows[0]["latest"]["metrics"][0]["display"], "Unavailable")
+
+    def test_portfolio_summary_has_the_four_requested_cards(self):
+        self.assertSetEqual(
+            SUMMARY_METRIC_IDS,
+            {
+                "word_count",
+                "flesch_kincaid_grade_level",
+                "passive_sentence_percentage",
+            },
+        )
 
     def test_bloomworks_and_staging_nofos_are_excluded(self):
         self.checkpoint()
@@ -223,7 +233,11 @@ class ReadabilityOverviewTests(TestCase):
 
         self.assertEqual(soup.select_one("#metrics-group").get("name"), "group")
         self.assertIn("Fiscal year:", response.content.decode())
-        self.assertIn("FY 2027 portfolio summary", response.content.decode())
+        now = timezone.now()
+        expected_fiscal_year = now.year + (now.month >= 10)
+        self.assertIn(
+            f"FY {expected_fiscal_year} portfolio summary", response.content.decode()
+        )
         self.assertIn("Typical word count", response.content.decode())
         self.assertIn("Monthly readability trends", response.content.decode())
 

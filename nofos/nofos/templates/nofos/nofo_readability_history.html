@@ -16,8 +16,11 @@
 </style>
 {% endblock %}
 {% block content %}
-{% url 'nofos:builder_metrics_readability_scores' as back_href %}
-{% include "includes/page_heading.html" with title="Saved readability snapshots" back_text="Back to saved readability metrics" back_href=back_href only %}
+{% if back_text == "Back to saved readability metrics" %}
+  {% include "includes/page_heading.html" with title="Saved readability snapshots" back_text=back_text back_href=back_href|add:'?group='|add:back_group only %}
+{% else %}
+  {% include "includes/page_heading.html" with title="Saved readability snapshots" back_text=back_text back_href=back_href only %}
+{% endif %}
 <div class="usa-prose">
   <h2>{{ nofo|nofo_name }}</h2>
   {% if can_edit_nofo %}<p><a href="{% url 'nofos:nofo_edit' nofo.id %}">View NOFO in Builder</a></p>{% endif %}

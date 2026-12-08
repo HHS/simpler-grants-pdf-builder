@@ -27,6 +27,36 @@ visible OpDiv control is locked, and a query string cannot change that scope.
 Bloom metrics viewers can see all available OpDiv results. Other metrics viewers
 can see only their own agency's results.
 
+## Saved readability reporting
+
+**Saved readability metrics** is a related report at
+`/nofos/metrics/readability-scores`. It uses the same
+`nofos.view_builder_metrics` permission and OpDiv rules as the dashboard. The
+Menu's **Reports** link opens the dashboard; from there, open **Saved readability
+metrics**.
+
+The report shows only checkpoints saved in the current federal fiscal-year
+reporting period, beginning October 1. It does not infer a fiscal year from a
+NOFO opportunity number. It excludes Bloomworks and staging NOFOs. The summary
+uses the latest saved checkpoint per NOFO in that period and shows the count of
+NOFOs with results plus typical word count, Flesch-Kincaid grade level, and
+passive sentences. Monthly trend tables use the latest saved checkpoint per
+NOFO/month, so repeated saves in a month do not overweight a NOFO.
+
+Select a row to open **Saved readability snapshots** for that NOFO. The return
+link always goes back to saved readability metrics; for a central viewer who
+selected an OpDiv, it preserves that selected OpDiv. A separate **View NOFO in
+Builder** link appears only when the ordinary NOFO access rules permit it.
+
+As with the other reports, a non-Bloom metrics viewer sees a visible but locked
+OpDiv control. A Bloom viewer can select All OpDivs or an agency. The report
+filters saved checkpoints by the NOFO's current group; moving a NOFO changes the
+reporting group for all of its checkpoints. The detailed preservation note on
+the page explains this behavior.
+
+Before-and-after local evidence with synthetic NOFOs is in the [#1442 review
+record](review-evidence/1442/README.md).
+
 ## Seeing which import errors are behind the error rate
 
 The "Blocking import errors" card links to **Review import errors**, at

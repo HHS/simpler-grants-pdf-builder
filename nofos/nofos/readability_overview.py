@@ -19,8 +19,15 @@ from .models import Nofo
 from .readability_history import (
     DISPLAY_METRICS,
     checkpoint_queryset,
+    metric_value,
     project_checkpoint,
 )
+
+SUMMARY_METRIC_IDS = {
+    "word_count",
+    "flesch_kincaid_grade_level",
+    "passive_sentence_percentage",
+}
 
 
 def fiscal_year_start(now=None):
@@ -59,11 +66,12 @@ def reporting_summary_and_trends(group, start):
     latest_rows = list(latest)
     summary = []
     for metric_id, label in DISPLAY_METRICS:
+        if metric_id not in SUMMARY_METRIC_IDS:
+            continue
         values = [
-            row[metric_id + "_value"]
+            value
             for row in latest_rows
-            if row.get(metric_id + "_status") == "calculated"
-            and isinstance(row.get(metric_id + "_value"), (int, float))
+            if (value := metric_value(row, metric_id)) is not None
         ]
         if values:
             value = median(values)
@@ -103,10 +111,9 @@ def reporting_summary_and_trends(group, start):
         points = []
         for month, rows in grouped.items():
             values = [
-                row[metric_id + "_value"]
+                value
                 for row in rows
-                if row.get(metric_id + "_status") == "calculated"
-                and isinstance(row.get(metric_id + "_value"), (int, float))
+                if (value := metric_value(row, metric_id)) is not None
             ]
             if values:
                 points.append(
