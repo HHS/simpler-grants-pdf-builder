@@ -30,7 +30,12 @@ from nofos.design_candidate import DesignRequestError
 from nofos.design_handoff_seal import make_envelope, verify_envelope
 from nofos.design_pilot_export import export_design
 from nofos.design_pilot_views import LocalReceiverBoundary
-from nofos.models import DesignHandoffReceipt, DesignPilotSeal, Nofo
+from nofos.models import (
+    DesignHandoffReceipt,
+    DesignPilotCandidate,
+    DesignPilotSeal,
+    Nofo,
+)
 from nofos.tests_nofos.test_design_handoff import DesignHandoffTests, v2_package
 from nofos.tests_nofos.test_design_pilot_review import CandidateReviewTests
 
@@ -105,6 +110,157 @@ class LocalIssuerTests(TestCase):
     acknowledgment = CandidateReviewTests.acknowledgment
     verify_comparisons = CandidateReviewTests.verify_comparisons
     command = CandidateReviewTests.command
+
+    @override_config(
+        HHS_NOFO_DESIGN_HANDOFF_ENABLED=True, HHS_NOFO_ASSISTANCE_LISTING_ENABLED=True
+    )
+    def test_full_fy27_agent_revision_round_trips_to_one_ordinary_draft(self):
+        self.source = (
+            Path(__file__).resolve().parents[1]
+            / "fixtures/design_pilot/full_fy27_review.docx"
+        ).read_bytes()
+        start = self.client.post(
+            reverse("design_pilot:index"),
+            {"synthetic": "yes", "source": self.upload()},
+        )
+        self.assertEqual(start.status_code, 302)
+        run = DesignPilotCandidate.objects.get()
+        original = run.content_json
+        funding = run.nofo.sections.get(subsections__name="Funding details")
+        checklist = run.nofo.sections.get(subsections__name="Application checklist")
+        token, _ = tools.issue_access(self.user, run.pk)
+        agent = Client(enforce_csrf_checks=True)
+
+        def propose(changes):
+            proposal = {
+                "version": 1,
+                "expected_revision": host.review_artifact(run)[0],
+                "changes": [
+                    {
+                        "operation": "set_table_width",
+                        "section_id": str(section.pk),
+                        "value": wide,
+                        "reason": "Check the table width in this synthetic trial.",
+                    }
+                    for section, wide in changes
+                ],
+            }
+
+            def send(action, data):
+                return agent.post(
+                    reverse(f"design_pilot:tool_{action}", args=[run.pk]),
+                    json.dumps(data),
+                    content_type="application/json",
+                    HTTP_AUTHORIZATION=f"Bearer {token}",
+                )
+
+            preview = send("preflight", proposal)
+            self.assertEqual(preview.status_code, 200, preview.content[:260])
+            result = send(
+                "apply",
+                {
+                    "proposal": proposal,
+                    "preview_digest": preview.json()["preview_digest"],
+                },
+            )
+            self.assertEqual(result.status_code, 200, result.content[:260])
+            run.refresh_from_db()
+            self.assertEqual(host.review_artifact(run)[1], preview.json()["html"])
+            self.assertEqual(run.content_json, original)
+
+        propose([(funding, True), (checklist, True)])
+        propose([(checklist, False)])
+        self.verify_comparisons(run)
+        for item in review.report(run)["findings"]:
+            if item["severity"] == "warning" and not item["decision"]:
+                self.assertEqual(
+                    self.client.post(
+                        reverse("design_pilot:acknowledge", args=[run.pk]),
+                        self.acknowledgment(run, item["id"]),
+                    ).status_code,
+                    302,
+                )
+        accepted = self.acceptance(run)
+        self.assertEqual(
+            self.client.post(
+                reverse("design_pilot:accept", args=[run.pk]), accepted
+            ).status_code,
+            302,
+        )
+        key = Ed25519PrivateKey.generate()
+        provision(
+            Path(self.directory.name), key.private_bytes_raw(), "handoff-private-key"
+        )
+        sealed = self.client.post(
+            reverse("design_pilot:sealed_file", args=[run.pk]),
+            {"expected_revision": accepted["expected_revision"], "confirm": "seal"},
+        )
+        self.assertEqual(sealed.status_code, 200, sealed.content[:260])
+
+        receiver = BloomUser.objects.create_user(
+            email="roundtrip-receiver@example.test",
+            password=None,
+            group=self.user.group,
+            force_password_reset=False,
+        )
+        receiver.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        client = Client()
+        client.force_login(receiver)
+        url = reverse("nofos:nofo_design_handoff")
+        with self.settings(
+            DESIGN_PILOT_ENABLED=False,
+            DESIGN_PILOT_HANDOFF_ROLE=None,
+            DESIGN_HANDOFF_RECEIVER=(
+                RECIPIENT,
+                key.public_key().public_bytes_raw().hex(),
+                receiver.group,
+            ),
+        ):
+            self.assertEqual(Nofo.objects.count(), 1)
+            destinations = []
+            for expected_nofo_count in (1, 2):
+                preview = client.post(
+                    url,
+                    {
+                        "action": "preview",
+                        "handoff": SimpleUploadedFile("design.json", sealed.content),
+                    },
+                )
+                self.assertEqual(preview.status_code, 200, preview.content[:260])
+                self.assertEqual(Nofo.objects.count(), expected_nofo_count)
+                confirmed = client.post(
+                    url,
+                    {"action": "confirm", "preview_token": preview.context["token"]},
+                )
+                self.assertEqual(confirmed.status_code, 302, confirmed.content[:260])
+                destinations.append(confirmed.url)
+            draft = DesignHandoffReceipt.objects.get().nofo
+            self.assertEqual(Nofo.objects.count(), 2)
+            self.assertEqual(draft.status, "draft")
+            self.assertEqual(draft.assistance_listing_number, "93.123")
+            destination = reverse("nofos:nofo_edit", args=[draft.pk])
+            self.assertEqual(destinations, [destination, destination])
+            self.assertEqual(client.get(destination).status_code, 200)
+            self.assertEqual(
+                list(
+                    draft.sections.filter(
+                        html_class__contains=host.WIDTH_CLASS
+                    ).values_list("name", flat=True)
+                ),
+                [funding.name],
+            )
+            self.assertEqual(
+                [
+                    list(s.subsections.values_list("name", "body"))
+                    for s in draft.sections.all()
+                ],
+                [
+                    list(s.subsections.values_list("name", "body"))
+                    for s in run.nofo.sections.all()
+                ],
+            )
 
     def test_stale_or_unaccepted_fails_then_fresh_seal_freezes_and_retries(self):
         key = Ed25519PrivateKey.generate()
