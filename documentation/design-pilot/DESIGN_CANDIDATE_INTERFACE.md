@@ -1,8 +1,8 @@
 # Candidate-only local interface
 
-This extends the [isolated synthetic host](DESIGN_PILOT_LOCAL_HOST.md) under
+This extends the [isolated local host](DESIGN_PILOT_LOCAL_HOST.md) under
 [#1147](https://github.com/HHS/simpler-grants-pdf-builder/issues/1147).
-It is an HTTP authorization boundary for invented local candidates, not an agent
+It is an HTTP authorization boundary for local candidates, not an agent
 runner, OS sandbox or approval to process real documents. There is no model call
 or provider integration in this slice. Do not give a client broad Builder cookies,
 the existing global API token, provider credentials or a shell to replace this
@@ -12,7 +12,7 @@ to do before an actual agent runs against anything beyond synthetic test data.
 
 ## Human control
 
-On **Review synthetic candidate**, **Create or replace agent access** is a
+On **Review design candidate**, **Create or replace agent access** is a
 CSRF-protected, owner-only POST. It generates 256 random bits, shows the key in
 that response only, and stores only its SHA-256 digest. It replaces the previous
 key immediately. Do not put a key in a screenshot, URL, issue, chat, command-line

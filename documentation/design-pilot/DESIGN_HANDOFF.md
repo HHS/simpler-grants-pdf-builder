@@ -47,7 +47,7 @@ it was accepted never qualifies for the trusted path.
   promise. Receiver confirmation uses a unique transfer identity in its own
   database and read-back validation; an exact retry returns its one existing
   authorized draft, not a duplicate or an overwrite.
-- **Discard and recovery.** Only unaccepted, unsealed synthetic candidates can
+- **Discard and recovery.** Only unaccepted, unsealed local candidates can
   be discarded, with explicit confirmation and a stale-revision check. Cancel
   writes nothing. Confirm removes only the candidate and its owned draft from
   the source database. Verify transaction races with acceptance/sealing. Do not

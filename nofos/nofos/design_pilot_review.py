@@ -1,4 +1,4 @@
-"""Revision-bound review and human decisions for the isolated synthetic pilot."""
+"""Revision-bound review and human decisions for isolated local design."""
 
 import hashlib
 import json
@@ -170,7 +170,7 @@ def report(run):
                     "blocking",
                     name.capitalize(),
                     "The existing diagnostic could not assess this saved structure.",
-                    "Correct the source structure and import a fresh synthetic copy; this is not a pass.",
+                    "Correct the source structure and import a revised copy; this is not a pass.",
                 )
             )
             continue

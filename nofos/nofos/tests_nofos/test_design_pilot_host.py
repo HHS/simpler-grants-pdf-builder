@@ -437,11 +437,19 @@ class ConnectedDesignPilotTests(TestCase):
 
         from nofos.design_pilot_views import LocalPilotBoundary
 
-        response = self.client.post(
-            reverse("design_pilot:index"), {"synthetic": "yes", "source": self.upload()}
-        )
+        upload_url = reverse("design_pilot:index")
+        page = self.client.get(upload_url)
+        self.assertContains(page, "Upload Word")
+        self.assertNotContains(page, 'name="synthetic"')
+        missing = self.client.post(upload_url)
+        self.assertContains(missing, "Choose one NOFO Word file", status_code=400)
+        self.assertContains(missing, 'aria-invalid="true"', status_code=400)
+        self.assertFalse(Nofo.objects.exists())
+        response = self.client.post(upload_url, {"source": self.upload()})
         self.assertEqual(response.status_code, 302)
         run = DesignPilotCandidate.objects.get()
+        self.assertEqual(run.nofo.short_name, "Local design candidate")
+        self.assertContains(self.client.get(response.url), "Review design candidate")
         command = self.command(run)
         command["value"] = "true"
         self.assertEqual(

@@ -1,6 +1,6 @@
 {% extends 'nofos/design_pilot_base.html' %}
 {% block pilot_content %}
-<h1 class="font-heading-xl text-bold">Review synthetic candidate</h1>
+<h1 class="font-heading-xl text-bold">Review design candidate</h1>
 {% if review_error %}
 <div class="usa-alert usa-alert--warning margin-y-2" role="alert">
   <div class="usa-alert__body">
@@ -22,7 +22,7 @@
 <h2 class="usa-alert__heading text-bold">{% if seal %}Sealed for local handoff{% else %}{{ report.status }}{% endif %}</h2>
 <p class="usa-alert__text">Import processing is complete. This candidate is in private local staging, not a production NOFO. No model has run.</p>
 {% if seal %}
-<p class="usa-alert__text">The exact accepted snapshot is frozen. To make further changes, import a revised synthetic Word source as a new candidate.</p>
+<p class="usa-alert__text">The exact accepted snapshot is frozen. To make further changes, import a revised Word source as a new candidate.</p>
 {% elif report.acceptance %}
 <p class="usa-alert__text">Accepted by {{ report.acceptance.actor.email }} on {{ report.acceptance.created }} This records a local design decision only. Nothing was transferred or published.</p>
 {% else %}
@@ -101,7 +101,7 @@
 {% endif %}
 {% endif %}
 <h2 class="font-heading-lg text-bold margin-top-4">Imported content for review</h2>
-<p>Saved content is shown as read-only text. To correct wording, metadata or structure, return to the Word source and import a fresh synthetic copy. Theme and table-width controls below remain available.</p>
+<p>Saved content is shown as read-only text. To correct wording, metadata or structure, return to the Word source and import a revised copy. Theme and table-width controls below remain available.</p>
 <details class="margin-y-2"><summary>Saved metadata</summary>
 <dl>{% for label, value in review_metadata %}<dt class="text-bold">{{ label }}</dt><dd>{{ value|default:"Not set" }}</dd>{% endfor %}</dl>
 </details>

@@ -1,4 +1,4 @@
-"""Human-only UI for the isolated synthetic profile, not an agent transport."""
+"""Human-only UI for the isolated local profile, not an agent transport."""
 
 from functools import wraps
 
@@ -111,18 +111,15 @@ def error(request, message, status=400, *, acknowledgment_reason=""):
 def index(request):
     message = ""
     if request.method == "POST":
-        if request.POST.get("synthetic") != "yes":
-            message = "Confirm that the file contains invented information only."
-        else:
-            try:
-                run = host.import_candidate(request.user, request.FILES.get("source"))
-                return redirect("design_pilot:review", candidate_id=run.pk)
-            except ValidationError as exc:
-                message = " ".join(exc.messages)
-            except DesignRequestError as exc:
-                message = str(exc)
-            except OperationalError:
-                message = "The local database is busy. Choose the file and try again."
+        try:
+            run = host.import_candidate(request.user, request.FILES.get("source"))
+            return redirect("design_pilot:review", candidate_id=run.pk)
+        except ValidationError as exc:
+            message = " ".join(exc.messages)
+        except DesignRequestError as exc:
+            message = str(exc)
+        except OperationalError:
+            message = "The local database is busy. Choose the file and try again."
     return render(
         request,
         "nofos/design_pilot_upload.html",
