@@ -153,7 +153,7 @@ class Command(BaseCommand):
                     # eligible download, or clear it if there's none yet.
                     updates["excluded"] += 1
                     if not dry_run:
-                        self.replace_excluded_download(fact, when)
+                        self.replace_excluded_download(fact, fact.first_download_at)
 
         prefix = "Would update" if dry_run else "Updated"
         for label, count in counts.items():
@@ -167,22 +167,51 @@ class Command(BaseCommand):
             f"first download on {updates['excluded']} NOFOs"
         )
 
-    def replace_excluded_download(self, fact, when):
-        """Move an excluded first download to ``when``, the first eligible one.
+    def replace_excluded_download(self, fact, excluded_time):
+        """Replace an excluded first download with the first eligible one.
 
-        Only if the row still holds the excluded time, so a download captured
-        live in the meantime is kept. With no eligible download the end point is
-        cleared, along with the totals built for the old window: the NOFO waits
-        for its first Download PDF like any other.
+        Runs under the fact row's lock, which live capture also takes for every
+        eligible download. The audit log is reread under the lock, so a download
+        recorded after the scan is used instead of being lost; one still being
+        recorded waits for this to commit and then applies to the new value.
+        With no eligible download the end point is cleared, along with the totals
+        built for the old window: the NOFO waits for its first Download PDF like
+        any other.
         """
-        facts = MetricsNofo.objects.filter(
-            pk=fact.pk, first_download_at=fact.first_download_at
-        )
-        if when is not None:
-            if facts.update(first_download_at=when):
+        with transaction.atomic():
+            locked = MetricsNofo.objects.select_for_update().filter(pk=fact.pk).first()
+            if locked is None or locked.first_download_at != excluded_time:
+                return  # Changed since the scan; leave it.
+            when = first_eligible_download(locked)
+            facts = MetricsNofo.objects.filter(pk=fact.pk)
+            if when is not None:
+                facts.update(first_download_at=when)
                 active.recalculate(fact.pk)
-            return
-        cleared = {
-            field: None for field in (*active.STORED_FIELDS, *active.WINDOW_FIELDS)
-        }
-        facts.update(first_download_at=None, active_method="", **cleared)
+                return
+            cleared = {
+                field: None for field in (*active.STORED_FIELDS, *active.WINDOW_FIELDS)
+            }
+            facts.update(first_download_at=None, active_method="", **cleared)
+
+
+def first_eligible_download(fact):
+    """The NOFO's earliest download, on or after its creation, that counts."""
+    downloads = []
+    for changed_fields, when, user_id in CRUDEvent.objects.filter(
+        content_type=ContentType.objects.get_for_model(Nofo),
+        event_type=CRUDEvent.UPDATE,
+        object_id=str(fact.pk),
+        datetime__gte=fact.created_at,
+        changed_fields__contains="nofo_print",
+    ).values_list("changed_fields", "datetime", "user_id"):
+        try:
+            fields = json.loads(changed_fields)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(fields, dict) and is_download(fields):
+            downloads.append((when, user_id))
+    excluded = excluded_user_ids({user_id for _, user_id in downloads})
+    return min(
+        (when for when, user_id in downloads if user_id not in excluded),
+        default=None,
+    )

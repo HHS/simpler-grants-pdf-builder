@@ -3,6 +3,7 @@
 import json
 from datetime import datetime
 from io import StringIO
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
@@ -14,6 +15,7 @@ from easyaudit.models import CRUDEvent
 from freezegun import freeze_time
 from users.models import BloomUser
 
+from nofos.management.commands.backfill_metrics_first_download import Command
 from nofos.metrics import (
     month_boundaries,
     time_to_first_download_by_month,
@@ -339,6 +341,29 @@ class FirstDownloadTests(TestCase):
         self.assertIsNone(fact.staff_seconds)
         self.assertIsNone(fact.totals_until)
         self.assertEqual(fact.active_method, "")
+
+    def test_backfill_uses_an_eligible_download_recorded_after_its_scan(self):
+        """A download committed between the scan and the correction is kept."""
+        self.bloom_download_stored_as_first()
+        original = Command.replace_excluded_download
+
+        def download_lands_first(command, fact, excluded_time):
+            with freeze_time("2026-09-14 12:00:00"):
+                self.print_event(self.nofo, "live", "attachment")
+            # Live capture kept the earlier, excluded time.
+            self.assertEqual(self.fact().first_download_at, excluded_time)
+            return original(command, fact, excluded_time)
+
+        with mock.patch.object(
+            Command, "replace_excluded_download", download_lands_first
+        ):
+            output = self.run_backfill()
+
+        self.assertIn("Replaced a Bloomworks or staging first download on 1", output)
+        self.assertEqual(
+            self.fact().first_download_at,
+            timezone.make_aware(datetime(2026, 9, 14, 12)),
+        )
 
     def test_backfill_keeps_a_stored_time_that_is_not_a_bloomworks_download(self):
         with freeze_time("2026-09-11 12:00:00"):

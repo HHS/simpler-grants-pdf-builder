@@ -27,6 +27,9 @@ couldn't correct it.
   matches an excluded download in the audit log: to the first other download, or
   to empty (clearing that NOFO's recorded editing time totals) when there isn't
   one. Any other stored time is kept, so deleted audit records lose nothing.
+- Make live capture lock the NOFO's fact row for every counted download, and have
+  the backfill reread that NOFO's downloads under the same lock before replacing
+  or clearing, so a download recorded during the backfill is never lost.
 
 **Alternatives considered:** judging downloads by monthly `MetricsActivity`
 eligibility, like saves (the account's group gives the same answer for live

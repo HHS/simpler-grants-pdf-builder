@@ -7,6 +7,7 @@ populate the metric facts, as the baseline migration does.
 import json
 from uuid import UUID
 
+from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
@@ -168,9 +169,17 @@ def record_nofo_milestones(nofo_id, fields, when, using="default", user_id=None)
     if is_live_print(fields):
         keep_earliest(facts.filter(created_at__lte=when), "first_live_at", when)
     if is_download(fields) and not excluded_user_ids([user_id], using):
-        moved |= bool(
-            keep_earliest(facts.filter(created_at__lte=when), "first_download_at", when)
-        )
+        with transaction.atomic(using=using):
+            # Lock the row even when this download is later than the stored one.
+            # The backfill holds the same lock while it rereads the audit log
+            # and replaces an excluded first download, so it either sees this
+            # event or this update sees its replacement.
+            facts.select_for_update().first()
+            moved |= bool(
+                keep_earliest(
+                    facts.filter(created_at__lte=when), "first_download_at", when
+                )
+            )
     if moved:
         # The window changed: recalculate recorded editing time once this
         # transaction commits, so it sees every event committed by then (#1448).

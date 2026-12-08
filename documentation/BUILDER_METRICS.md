@@ -382,8 +382,10 @@ excluded, one could be stored as a NOFO's first download. Run the command again
 *later* only when the stored time matches a Bloomworks or staging download in the
 audit log: to that NOFO's first other download, recalculating its recorded editing
 time, or, if there isn't one yet, to empty, clearing the editing-time totals built
-for the old window. Any other stored time is kept, including one whose audit event
-was deleted. The output reports how many NOFOs it replaced. Recent import months
+for the old window. It rereads that NOFO's downloads under the same row lock that
+live capture takes for every counted download, so a download recorded while the
+command runs is used rather than cleared. Any other stored time is kept, including
+one whose audit event was deleted. The output reports how many NOFOs it replaced. Recent import months
 on both cards can change as a result.
 
 ## OpDiv filtering (#886)
