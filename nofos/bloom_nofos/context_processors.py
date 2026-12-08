@@ -59,6 +59,11 @@ SITE_MENU_SECTIONS = {
     "index": "home",
     "pdf_readability": "checker",
     "builder_metrics": "reports",
+    "builder_metrics_import_errors": "reports",
+    "builder_metrics_readability_pilot": "reports",
+    "builder_metrics_readability_scores": "reports",
+    "builder_metrics_word_downloads": "reports",
+    "word_comparisons": "reports",
 }
 
 # The URL name that is each menu item's own page: aria-current="page" goes
