@@ -22,7 +22,7 @@ class ReadabilityOverviewTests(TestCase):
         self.viewer = BloomUser.objects.create_user(
             email="metrics-viewer@example.com",
             password="testpass123",
-            group="hrsa",
+            group="cdc",
             force_password_reset=False,
         )
         self.viewer.user_permissions.add(
@@ -140,6 +140,59 @@ class ReadabilityOverviewTests(TestCase):
         Nofo.objects.filter(pk=self.nofo.pk).update(group="cdc")
         self.assertEqual(readability_overview_page(None)[0].paginator.count, 1)
 
+    def test_non_bloom_viewer_only_sees_current_group_and_cannot_override_it(self):
+        self.checkpoint()
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA NOFO",
+            number="TEST-HRSA-001",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa)
+
+        response = self.client.get(self.url(), {"group": "hrsa"})
+
+        self.assertContains(response, "Synthetic CDC NOFO")
+        self.assertNotContains(response, "Synthetic HRSA NOFO")
+        self.assertContains(
+            response, "Your reports are limited to your assigned OpDiv."
+        )
+
+    def test_central_viewer_pagination_preserves_the_selected_group(self):
+        self.checkpoint()
+        for index in range(50):
+            nofo = Nofo.objects.create(
+                title=f"Synthetic CDC {index}",
+                number=f"TEST-PAGE-CDC-{index}",
+                opdiv="CDC",
+                group="cdc",
+            )
+            self.checkpoint(nofo)
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA outside the filter",
+            number="TEST-PAGE-HRSA",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa)
+        bloom_viewer = BloomUser.objects.create_user(
+            email="bloom-metrics-viewer@example.com",
+            password="testpass123",
+            group="bloom",
+            force_password_reset=False,
+        )
+        bloom_viewer.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(bloom_viewer)
+
+        first = self.client.get(self.url(), {"group": "cdc"})
+
+        self.assertContains(first, "?group=cdc&amp;page=2")
+        second = self.client.get(self.url(), {"group": "cdc", "page": 2})
+        self.assertContains(second, "Synthetic CDC NOFO")
+        self.assertNotContains(second, "Synthetic HRSA outside the filter")
+
     def test_explains_exclusions_and_preservation(self):
         response = self.client.get(self.url())
         self.assertContains(
@@ -147,6 +200,18 @@ class ReadabilityOverviewTests(TestCase):
             "NOFOs in the Bloomworks or staging group are excluded",
         )
         self.assertContains(response, "How saved readability metrics are preserved")
+
+    def test_reports_eyebrow_follows_the_back_link(self):
+        response = self.client.get(self.url())
+        heading = BeautifulSoup(response.content, "html.parser").h1
+        eyebrow = heading.find_previous_sibling("p")
+
+        self.assertEqual(heading.get_text(strip=True), "Saved readability metrics")
+        self.assertEqual(eyebrow.get_text(strip=True), "Reports")
+        self.assertEqual(
+            eyebrow.find_previous_sibling("div").a.get_text(strip=True),
+            "Back to usage & quality metrics",
+        )
 
     def test_permissions_and_private_response(self):
         self.checkpoint()

@@ -58,6 +58,12 @@ SITE_MENU_SECTIONS = {
     "users": "account",
     "index": "home",
     "pdf_readability": "checker",
+    "builder_metrics": "reports",
+    "builder_metrics_import_errors": "reports",
+    "builder_metrics_readability_pilot": "reports",
+    "builder_metrics_readability_scores": "reports",
+    "builder_metrics_word_downloads": "reports",
+    "word_comparisons": "reports",
 }
 
 # The URL name that is each menu item's own page: aria-current="page" goes
@@ -68,6 +74,7 @@ SITE_MENU_PAGES = {
     "home": {"nofo_index", "index"},
     "compare": {"compare_index"},
     "checker": {"pdf_readability"},
+    "reports": {"builder_metrics"},
     "account": {"user_view"},
     "account_signed_out": {"login"},
 }
@@ -78,7 +85,7 @@ def get_site_menu(request):
     Returns the site menu state for includes/site_menu.html (#1453).
 
     - section: the menu item that owns the current page ("home", "compare",
-      "checker", "account" or None). It gets the USWDS usa-current class.
+      "checker", "reports", "account" or None). It gets the USWDS usa-current class.
     - current: the same key, but only when the page is that item's own page
       (aria-current="page").
     - checker_available: whether the Readability Checker link would open the
@@ -91,7 +98,10 @@ def get_site_menu(request):
     match = getattr(request, "resolver_match", None)
     namespace = getattr(match, "namespace", "") or ""
     url_name = getattr(match, "url_name", "") or ""
-    section = SITE_MENU_SECTIONS.get(namespace or url_name)
+    # Most NOFO routes belong to the "nofos" namespace. Prefer an explicit
+    # URL-name mapping where one exists so that the Reports landing page can
+    # own its menu item without changing the rest of that namespace.
+    section = SITE_MENU_SECTIONS.get(url_name) or SITE_MENU_SECTIONS.get(namespace)
     user = getattr(request, "user", None)
     signed_in = bool(getattr(user, "is_authenticated", False))
     pages_key = (
@@ -107,6 +117,7 @@ def get_site_menu(request):
         "section": section,
         "current": current,
         "checker_available": checker_available,
+        "reports_available": signed_in and user.has_perm("nofos.view_builder_metrics"),
     }
 
 

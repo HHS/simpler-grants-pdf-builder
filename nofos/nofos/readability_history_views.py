@@ -22,7 +22,14 @@ class NofoReadabilityHistoryView(View):
             raise Http404
         nofo = get_object_or_404(Nofo, pk=pk)
         can_edit = has_group_permission_func(request.user, nofo)
-        if not can_edit and not request.user.has_perm("nofos.view_builder_metrics"):
+        # A metrics viewer may inspect saved history without edit access, but
+        # a non-Bloom viewer remains limited to the NOFO's current group. This
+        # also permits their own archived NOFOs, which normal edit access does
+        # not allow.
+        can_view_metrics_history = request.user.has_perm(
+            "nofos.view_builder_metrics"
+        ) and (request.user.group == "bloom" or request.user.group == nofo.group)
+        if not can_edit and not can_view_metrics_history:
             raise PermissionDenied("You don't have permission to view this NOFO.")
         context = {"nofo": nofo, "can_edit_nofo": can_edit}
         if request.GET.get("fragment") in {"1", "panel"}:

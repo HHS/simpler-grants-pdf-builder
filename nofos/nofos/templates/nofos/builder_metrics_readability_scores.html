@@ -14,8 +14,9 @@
 {% endblock %}
 {% block content %}
 {% url 'nofos:builder_metrics' as metrics_href %}
-{% include 'includes/page_heading.html' with title='Saved readability metrics' back_text='Back to usage & quality metrics' back_href=metrics_href only %}
+{% include 'includes/page_heading.html' with eyebrow='Reports' title='Saved readability metrics' back_text='Back to usage & quality metrics' back_href=metrics_href only %}
 <div class="usa-prose">
+  {% if metrics_scope_locked %}<p><span class="text-bold">OpDiv group:</span> {{ selected_group_label }}. Your reports are limited to your assigned OpDiv.</p>{% endif %}
   <p>Review checkpoints saved by NOFO editors, plus ones saved automatically when a NOFO is imported or re-imported, or its PDF is downloaded. Each action saves once for the current NOFO. Calculations that have not been saved are not listed.
     NOFOs in the Bloomworks or staging group are excluded, matching the usage &amp; quality metrics.</p>
   <p>Each row shows the latest saved results, which may differ from the current NOFO. Changes compare the latest two saved records using the current targets. Unavailable values are not compared.</p>
@@ -58,9 +59,9 @@
 </div>
 {% if scores_page.has_other_pages %}
 <nav class="scores-pagination margin-top-2" aria-label="Saved readability metrics pages">
-  {% if scores_page.has_previous %}<a href="?page={{ scores_page.previous_page_number }}">Previous</a>{% endif %}
+  {% if scores_page.has_previous %}<a href="?group={{ selected_group }}&amp;page={{ scores_page.previous_page_number }}">Previous</a>{% endif %}
   Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}
-  {% if scores_page.has_next %}<a href="?page={{ scores_page.next_page_number }}">Next</a>{% endif %}
+  {% if scores_page.has_next %}<a href="?group={{ selected_group }}&amp;page={{ scores_page.next_page_number }}">Next</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

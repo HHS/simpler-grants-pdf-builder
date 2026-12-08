@@ -870,6 +870,14 @@ It supplies the existing blue back-arrow link, body-sized navigation text,
 spacing and page-title typography. Use a named destination rather than browser
 history so direct links behave consistently.
 
+**Reports** is the site-menu category for Usage & quality metrics and its
+subpages. On the report landing page, render it as the plain body-sized eyebrow
+directly above the H1. On a report subpage, pass `eyebrow="Reports"` to the
+shared heading include with `only`: it renders after the back-arrow link and
+before the H1. This mirrors the Readability Checker's contextual label without
+adding a redundant link. Do not add this eyebrow to the standalone Readability
+Checker; it is not a Reports page.
+
 The Readability Checker usage page links back to **Usage & quality metrics**.
 Below its heading, show one bold text navigation link, **Passive sentence
 comparisons**, using
@@ -886,7 +894,8 @@ quality metrics**. All three carry the selected OpDiv (`?group=`), and the
 main page's script updates the row link when the OpDiv filter changes. The
 Word downloads page has no related-links row of its own.
 
-Pass the title, back_text and back_href to the shared include with **only**.
+Pass the title, back_text and back_href to the shared include with **only**;
+report subpages also pass `eyebrow="Reports"`.
 For example, resolve nofos:builder_metrics into metrics_href and use
 back_text="Back to usage &amp; quality metrics". Check the arrow, link focus,
 title spacing and wrapping on desktop and narrow layouts.
