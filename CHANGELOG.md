@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.70.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.69.0...nofos-v3.70.0) (2026-12-08)
+
+
+### Features
+
+* preserve a bundled cover image in local design handoffs ([#1477](https://github.com/HHS/simpler-grants-pdf-builder/issues/1477)) ([b06fce0](https://github.com/HHS/simpler-grants-pdf-builder/commit/b06fce0f50d0dd73f4010088f1a1aeee99205be8))
+* preview and apply local NOFO design proposals ([#1474](https://github.com/HHS/simpler-grants-pdf-builder/issues/1474)) ([e8fa461](https://github.com/HHS/simpler-grants-pdf-builder/commit/e8fa461d3c08651af212ab43032daf385efd39d4))
+* preview and review a scoped table border on local candidates ([#1478](https://github.com/HHS/simpler-grants-pdf-builder/issues/1478)) ([2634253](https://github.com/HHS/simpler-grants-pdf-builder/commit/2634253b8786ee6b5cd28836e6a5790df6a32a2c))
+
+
+### Bug Fixes
+
+* avoid locks during active-time dry runs ([#1476](https://github.com/HHS/simpler-grants-pdf-builder/issues/1476)) ([2f58830](https://github.com/HHS/simpler-grants-pdf-builder/commit/2f58830796632c89b33f6c971d8fcb4153ce7c3e))
+* clarify recorded editing time context ([#1482](https://github.com/HHS/simpler-grants-pdf-builder/issues/1482)) ([fa7d918](https://github.com/HHS/simpler-grants-pdf-builder/commit/fa7d9187f63a6cb2ad8db61ff6db3a8a48a960bb))
+* distinguish FDA help callouts ([#1479](https://github.com/HHS/simpler-grants-pdf-builder/issues/1479)) ([ec0df47](https://github.com/HHS/simpler-grants-pdf-builder/commit/ec0df47c78085fdc78aed35be7ec276cd3b57af3))
+* exclude Bloomworks and staging downloads from the first-download end point ([#1483](https://github.com/HHS/simpler-grants-pdf-builder/issues/1483)) ([23b09df](https://github.com/HHS/simpler-grants-pdf-builder/commit/23b09dfd793a0ff15c06b23d8c0eeea3ef65d28a))
+* preserve section styles when toggling full-width tables ([#1473](https://github.com/HHS/simpler-grants-pdf-builder/issues/1473)) ([31f0cb1](https://github.com/HHS/simpler-grants-pdf-builder/commit/31f0cb118e1e2ea3a8930c40efc0efea4740aa24))
+
+
+### Documentation
+
+* record literal bullet pilot evidence ([#1472](https://github.com/HHS/simpler-grants-pdf-builder/issues/1472)) ([f462e53](https://github.com/HHS/simpler-grants-pdf-builder/commit/f462e53771e28be748f34a632fdfe0f54ecdd74d))
+
 ## [3.69.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.68.0...nofos-v3.69.0) (2026-12-06)
 
 
