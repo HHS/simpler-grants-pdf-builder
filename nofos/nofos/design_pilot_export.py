@@ -27,7 +27,9 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
     nofo = run.nofo
     if nofo.status != "draft" or nofo.archived or nofo.successor_id:
         raise ValidationError("Only a current local draft can be downloaded.")
-    asset = host.snapshot(run).read()["presentation"].get("cover_asset")
+    presentation = host.snapshot(run).read()["presentation"]
+    asset = presentation.get("cover_asset")
+    layout = presentation.get("layout_stylesheet")
     if asset and nofo.inline_css:
         raise ValidationError(
             "A bundled cover and a section table border cannot be handed off together. "
@@ -36,6 +38,10 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
     if asset and not for_seal:
         raise ValidationError(
             "Accept and seal this design to hand off its bundled cover image."
+        )
+    if layout and not for_seal:
+        raise ValidationError(
+            "Accept and seal this design to hand off its layout stylesheet."
         )
     if (
         not asset and (nofo.cover_image or nofo.cover_image_alt_text)
@@ -75,7 +81,13 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
     package = {"version": handoff.V2, "source_revision": revision, "nofo": document}
     if asset:
         package.update(version=handoff.ASSET_VERSION, cover_asset=asset)
-    handoff.validate(package, user, allow_cover_asset=for_seal)
+    if layout:
+        package.update(
+            version=handoff.STYLESHEET_VERSION, layout_stylesheet=layout["rules"]
+        )
+    handoff.validate(
+        package, user, allow_cover_asset=for_seal, allow_stylesheet=for_seal
+    )
     payload = (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if len(payload) > handoff.MAX_BYTES:
         raise ValidationError(

@@ -125,8 +125,9 @@ from `proposal.cover_assets` and non-empty `alt_text` (at most 511 characters).
 The bundled synthetic image selects the Standard image cover. Use `set_cover`
 with `nofo--cover-page--text` to clear the image and its alt text; this is a
 no-op on a new candidate. Don't send both cover operations in one proposal.
-Paths, URLs, uploads, and arbitrary CSS are not supported. The
-[bounded table border](#bounded-table-border) is the only CSS proposal.
+Paths, URLs, arbitrary uploads, and raw CSS are not supported. Use a
+[layout stylesheet](#layout-stylesheet) for multiple scoped layout rules or the
+existing [bounded table border](#bounded-table-border).
 Send 1–12 changes, each with a reason, without repeating a setting on the same
 target. The request limit is 8,192 bytes.
 
@@ -167,6 +168,38 @@ border can be previewed and saved together, but cannot be handed off together.
 Remove the border or return to a text-only cover, then review the changed
 revision before handing it off. This verifies HTML only, not PDF appearance.
 [Browser rehearsal](../review-evidence/1148/table-border.md).
+
+#### Layout stylesheet
+
+`set_layout_stylesheet` replaces one candidate-owned stylesheet in a single batch
+change. Get the allowed roots, targets, property types and bounds from
+`proposal.layout_stylesheet`. For example:
+
+```json
+{
+  "operation": "set_layout_stylesheet",
+  "value": [
+    {
+      "root": "section--toc",
+      "target": ".toc--subsection-name",
+      "declarations": {"margin-block-start": 2}
+    }
+  ],
+  "reason": "Reduce spacing between Contents entries."
+}
+```
+
+Each selector must resolve inside one rendered Contents or body section.
+Builder compiles at most 12 rules, up to six declarations each and 2,000
+CSS bytes total. Supply numbers without units for numeric properties; the
+catalog declares the unit. A rule cannot contain CSS text, remote resources,
+arbitrary selectors, or content-hiding properties. Existing custom CSS, the
+legacy section table border, and bundled covers are not combined with this
+stylesheet. Use `value: []` or **Remove layout stylesheet** to remove it.
+
+The saved styles are shown to the reviewer. Changing or removing them requires
+fresh acceptance. Transfer uses the [signed version 4 handoff](DESIGN_HANDOFF.md#layout-stylesheet-handoff);
+local previews do not prove final PDF pagination.
 
 ## Evidence and limits
 

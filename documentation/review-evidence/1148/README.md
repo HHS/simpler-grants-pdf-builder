@@ -22,3 +22,7 @@ For current operator steps, see the [local pilot guide](../../design-pilot/DESIG
 ## Local section table border
 
 See the [bounded CSS rehearsal](table-border.md).
+
+## Local layout stylesheet
+
+See the [multi-rule stylesheet rehearsal](layout-stylesheet.md).

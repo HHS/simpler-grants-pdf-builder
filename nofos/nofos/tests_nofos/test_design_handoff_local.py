@@ -22,6 +22,7 @@ from django.urls import reverse
 from users.models import BloomUser
 
 from nofos import design_cover_asset as cover
+from nofos import design_handoff
 from nofos import design_handoff_local as handoff_local
 from nofos import design_pilot_host as host
 from nofos import design_pilot_review as review
@@ -111,17 +112,23 @@ class LocalIssuerTests(TestCase):
     verify_comparisons = CandidateReviewTests.verify_comparisons
     command = CandidateReviewTests.command
 
+    def test_full_fy27_agent_revision_round_trips_to_one_ordinary_draft(self):
+        self.full_fy27_round_trip(with_stylesheet=False)
+
+    def test_scoped_stylesheet_round_trips_to_one_ordinary_draft(self):
+        self.full_fy27_round_trip(with_stylesheet=True)
+
     @override_config(
         HHS_NOFO_DESIGN_HANDOFF_ENABLED=True, HHS_NOFO_ASSISTANCE_LISTING_ENABLED=True
     )
-    def test_full_fy27_agent_revision_round_trips_to_one_ordinary_draft(self):
+    def full_fy27_round_trip(self, *, with_stylesheet):
         self.source = (
             Path(__file__).resolve().parents[1]
             / "fixtures/design_pilot/full_fy27_review.docx"
         ).read_bytes()
         start = self.client.post(
             reverse("design_pilot:index"),
-            {"synthetic": "yes", "source": self.upload()},
+            {"source": self.upload()},
         )
         self.assertEqual(start.status_code, 302)
         run = DesignPilotCandidate.objects.get()
@@ -131,7 +138,25 @@ class LocalIssuerTests(TestCase):
         token, _ = tools.issue_access(self.user, run.pk)
         agent = Client(enforce_csrf_checks=True)
 
-        def propose(changes):
+        rules = [
+            {
+                "root": "section--toc",
+                "target": ".toc--subsection-name",
+                "declarations": {"margin-block-start": 1},
+            },
+            {
+                "root": f"section--{funding.html_id}",
+                "target": "td:last-child",
+                "declarations": {"white-space": "nowrap", "padding-inline-start": 12},
+            },
+            {
+                "root": f"section--{funding.html_id}",
+                "target": "tr",
+                "declarations": {"break-inside": "avoid"},
+            },
+        ]
+
+        def propose(changes, *, add_stylesheet=False):
             proposal = {
                 "version": 1,
                 "expected_revision": host.review_artifact(run)[0],
@@ -145,6 +170,14 @@ class LocalIssuerTests(TestCase):
                     for section, wide in changes
                 ],
             }
+            if add_stylesheet:
+                proposal["changes"].append(
+                    {
+                        "operation": "set_layout_stylesheet",
+                        "value": rules,
+                        "reason": "Fit contents entries and improve the funding table layout.",
+                    }
+                )
 
             def send(action, data):
                 return agent.post(
@@ -168,8 +201,16 @@ class LocalIssuerTests(TestCase):
             self.assertEqual(host.review_artifact(run)[1], preview.json()["html"])
             self.assertEqual(run.content_json, original)
 
-        propose([(funding, True), (checklist, True)])
+        propose([(funding, True), (checklist, True)], add_stylesheet=with_stylesheet)
         propose([(checklist, False)])
+        css = run.nofo.inline_css
+        if with_stylesheet:
+            preview = BeautifulSoup(host.review_artifact(run)[1], "html.parser")
+            self.assertEqual(
+                preview.select_one("style[data-design-layout-stylesheet]").string, css
+            )
+            with self.assertRaisesMessage(ValidationError, "Accept and seal"):
+                export_design(self.user, run.pk, host.review_artifact(run)[0])
         self.verify_comparisons(run)
         for item in review.report(run)["findings"]:
             if item["severity"] == "warning" and not item["decision"]:
@@ -196,6 +237,11 @@ class LocalIssuerTests(TestCase):
             {"expected_revision": accepted["expected_revision"], "confirm": "seal"},
         )
         self.assertEqual(sealed.status_code, 200, sealed.content[:260])
+        payload = json.loads(sealed.content)["payload"]
+        if with_stylesheet:
+            self.assertEqual(payload["version"], design_handoff.STYLESHEET_VERSION)
+            self.assertEqual(payload["layout_stylesheet"], rules)
+            self.assertEqual(payload["nofo"]["inline_css"], css)
 
         receiver = BloomUser.objects.create_user(
             email="roundtrip-receiver@example.test",
@@ -243,6 +289,14 @@ class LocalIssuerTests(TestCase):
             destination = reverse("nofos:nofo_edit", args=[draft.pk])
             self.assertEqual(destinations, [destination, destination])
             self.assertEqual(client.get(destination).status_code, 200)
+            if with_stylesheet:
+                self.assertEqual(draft.inline_css, css)
+                rendered = client.get(reverse("nofos:nofo_view", args=[draft.pk]))
+                self.assertEqual(rendered.status_code, 200)
+                styles = BeautifulSoup(rendered.content, "html.parser").find_all(
+                    "style"
+                )
+                self.assertIn(css, [style.string for style in styles])
             self.assertEqual(
                 list(
                     draft.sections.filter(
@@ -401,6 +455,41 @@ class ConfiguredReceiverTests(TestCase):
 
     preview = DesignHandoffTests.preview
     confirm = DesignHandoffTests.confirm
+
+    def test_signed_stylesheet_must_match_rules_before_model_validation(self):
+        payload = v2_package()
+        payload["version"] = design_handoff.STYLESHEET_VERSION
+        payload["layout_stylesheet"] = [
+            {
+                "root": "section--toc",
+                "target": "li",
+                "declarations": {"margin-block-start": 2},
+            }
+        ]
+        payload["nofo"][
+            "inline_css"
+        ] = '[id="section--toc"] li { margin-block-start: 3px; }'
+        with self.assertRaisesMessage(ValidationError, "requires a signed handoff"):
+            design_handoff.validate(payload, self.user)
+        artifact = make_envelope(
+            payload,
+            recipient=RECIPIENT,
+            transfer_id="b" * 32,
+            candidate_id="c" * 32,
+            evidence="d" * 64,
+            key=self.key,
+        )
+        with patch(
+            "nofos.models.cssutils.CSSParser",
+            side_effect=AssertionError("unexpected CSS parse"),
+        ):
+            self.assertContains(
+                self.preview(artifact),
+                "does not match its validated rules",
+                status_code=400,
+            )
+        self.assertFalse(DesignHandoffReceipt.objects.exists())
+        self.assertFalse(Nofo.objects.exists())
 
     def test_verified_preview_creates_one_editable_draft_only_on_confirmation(self):
         self.assertContains(self.client.get(self.url), "Choose a sealed design JSON")

@@ -117,6 +117,7 @@ def handoff(request):
                 package,
                 request.user,
                 allow_cover_asset=claims is not None and local.receiver_mode(),
+                allow_stylesheet=claims is not None,
             )
         except ValidationError as exc:
             return _page(request, error=exc.messages[0], status=400)

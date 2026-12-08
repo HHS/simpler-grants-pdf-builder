@@ -60,6 +60,8 @@
 {% else %}
 <p>Review the image and its alt text. To hand it off, accept and seal this version; the image-free download cannot include it.</p>
 {% endif %}
+{% elif report.layout_stylesheet %}
+<p>To transfer this stylesheet, accept and seal the current design. The unsigned download cannot carry it.</p>
 {% else %}
 <form method="post" action="{% url 'design_pilot:design_file' run.pk %}">
 {% csrf_token %}<input type="hidden" name="expected_revision" value="{{ revision }}">
@@ -99,6 +101,21 @@
   <button class="usa-button usa-button--outline" type="submit">Remove section table border</button>
 </form>
 {% endif %}
+{% endif %}
+{% if report.layout_stylesheet %}
+<section aria-labelledby="layout-stylesheet-heading">
+<h3 id="layout-stylesheet-heading" class="font-heading-md text-bold">Layout stylesheet</h3>
+<p>Review these scoped rules in the current HTML. Local preview does not verify final PDF pagination.</p>
+<pre class="text-pre-wrap"><code>{{ report.layout_stylesheet.css }}</code></pre>
+{% if not seal %}
+<form method="post" action="{% url 'design_pilot:operation' run.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="operation" value="remove_layout_stylesheet">
+  <input type="hidden" name="expected_revision" value="{{ revision }}">
+  <button class="usa-button usa-button--outline" type="submit">Remove layout stylesheet</button>
+</form>
+{% endif %}
+</section>
 {% endif %}
 <h2 class="font-heading-lg text-bold margin-top-4">Imported content for review</h2>
 <p>Saved content is shown as read-only text. To correct wording, metadata or structure, return to the Word source and import a revised copy. Theme and table-width controls below remain available.</p>

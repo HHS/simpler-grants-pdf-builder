@@ -295,19 +295,30 @@ def operation(request, candidate_id):
             return error(request, "Choose a table width.")
         command["value"] = command["value"] == "true"
     try:
-        if command.get("operation") == "remove_table_top_border":
-            if set(command) != {"operation", "section_id", "expected_revision"}:
+        if command.get("operation") in {
+            "remove_table_top_border",
+            "remove_layout_stylesheet",
+        }:
+            border = command["operation"] == "remove_table_top_border"
+            fields = {"operation", "expected_revision"}
+            if border:
+                fields.add("section_id")
+            if set(command) != fields:
                 raise DesignRequestError(
-                    "Return to the current candidate before removing the border."
+                    "Return to the current candidate before removing the design style."
                 )
             proposal = {
                 "version": design_proposal.VERSION,
                 "expected_revision": command["expected_revision"],
                 "changes": [
                     {
-                        "operation": "set_table_top_border",
-                        "section_id": command["section_id"],
-                        "value": None,
+                        "operation": (
+                            "set_table_top_border"
+                            if border
+                            else "set_layout_stylesheet"
+                        ),
+                        **({"section_id": command["section_id"]} if border else {}),
+                        "value": None if border else [],
                         "reason": "Removed by the reviewer.",
                     }
                 ],

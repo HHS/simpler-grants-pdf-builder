@@ -293,6 +293,7 @@ def report(run):
         acceptance_available=ready and not acceptance,
         changes=saved_design["changes"],
         table_border=saved_design["presentation"].get("table_top_border"),
+        layout_stylesheet=saved_design["presentation"].get("layout_stylesheet"),
     )
 
 

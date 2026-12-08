@@ -19,6 +19,7 @@ from django.utils.crypto import salted_hmac
 from users.models import BloomUser
 
 from . import design_cover_asset as pilot_cover
+from . import design_layout_stylesheet as stylesheet
 from .design_candidate import (
     DesignCandidate,
     DesignRequestError,
@@ -134,12 +135,19 @@ def _values(record, excluded=()):
 
 
 def content_snapshot(
-    nofo, *, baseline=None, subsection_design=None, table_border=None, cover_asset=None
+    nofo,
+    *,
+    baseline=None,
+    subsection_design=None,
+    table_border=None,
+    cover_asset=None,
+    layout=None,
 ):
     data = {"nofo": _values(nofo, ("theme", "cover")), "sections": []}
-    if table_border is not None:
-        if nofo.inline_css != table_border["css"]:
-            raise DesignRequestError("The table border changed outside this workflow")
+    applied_css = layout or table_border
+    if applied_css is not None:
+        if nofo.inline_css != applied_css["css"]:
+            raise DesignRequestError("The stylesheet changed outside this workflow")
         data["nofo"]["inline_css"] = baseline["nofo"]["inline_css"]
     if cover_asset is not None:
         if (
@@ -188,18 +196,20 @@ def snapshot(run):
     presentation = json.loads(run.presentation_json)
     subsection_design = presentation.get("subsection_design")
     table_border = presentation.get("table_top_border")
+    layout = presentation.get("layout_stylesheet")
     cover_asset = presentation.get("cover_asset")
     if (
         content_snapshot(
             run.nofo,
             baseline=(
                 json.loads(run.content_json)
-                if subsection_design or table_border or cover_asset
+                if subsection_design or table_border or cover_asset or layout
                 else None
             ),
             subsection_design=subsection_design,
             table_border=table_border,
             cover_asset=cover_asset,
+            layout=layout,
         )
         != run.content_json
     ):
@@ -232,15 +242,26 @@ def snapshot(run):
     return candidate
 
 
-def _safe_document(nofo):
+def _safe_document(nofo, *, layout=None):
     local_asset = (
         nofo.cover_image == pilot_cover.MARKER
         and nofo.cover == pilot_cover.IMAGE
         and pilot_cover.profile_allows("issuer")
     )
     # Never invoke S3 or external cover resolution for a pilot candidate.
+    if layout is not None:
+        css = stylesheet.compile_rules(
+            layout["rules"],
+            allowed_roots=stylesheet.roots(
+                s.html_id for s in nofo.sections.all() if not s.is_introduction
+            ),
+        )
+        if local_asset or css != layout["css"] or css != nofo.inline_css:
+            raise DesignRequestError(
+                "The layout stylesheet no longer matches the document."
+            )
     if (nofo.cover_image and not local_asset) or (
-        nofo.inline_css and not CSS_RULE.fullmatch(nofo.inline_css)
+        layout is None and nofo.inline_css and not CSS_RULE.fullmatch(nofo.inline_css)
     ):
         raise DesignRequestError(
             "External cover assets and custom CSS are unsupported in this local slice"
@@ -290,7 +311,9 @@ def _safe_document(nofo):
             or "@import" in str(node.get("style", "")).lower()
         ):
             del node["style"]
-    if nofo.inline_css:
+    if layout is not None:
+        stylesheet.retain_stylesheet(soup, css, layout["rules"])
+    elif nofo.inline_css:
         retain_rule(soup, nofo.inline_css)
     return str(soup)
 
@@ -342,7 +365,9 @@ def review_artifact(run):
         raise DesignRequestError(
             "Metadata trace failed its source/destination binding check"
         ) from None
-    html = _safe_document(run.nofo)
+    html = _safe_document(
+        run.nofo, layout=candidate.read()["presentation"].get("layout_stylesheet")
+    )
     return render_revision(run, candidate, html, _render_inputs()), html
 
 

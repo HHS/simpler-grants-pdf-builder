@@ -64,6 +64,20 @@ snapshot. It is not clearance, a production approval, or general-purpose operato
 identity federation. Product review should verify that the source freeze is clear
 before the irreversible local seal action.
 
+### Layout stylesheet handoff
+
+A candidate with a scoped layout stylesheet uses handoff payload version 4.
+The owner must accept its current revision and seal it; the unsigned
+check-and-download flow cannot carry these styles. The receiving Builder must
+support version 4 and be configured for signed import. Before saving, it
+recompiles the signed layout rules for the document's valid section anchors
+and checks that the compiled CSS exactly matches the reviewed stylesheet.
+The result remains an editable draft. Nothing is published automatically.
+
+Versions 1–3 retain their existing CSS and cover restrictions. A version 4
+handoff is image-free. Remove the stylesheet, then review again, if you need
+to switch to a bundled cover or send a design to an older receiver.
+
 ### Bundled synthetic cover image
 
 A candidate that selects the single bundled synthetic image uses a sealed
