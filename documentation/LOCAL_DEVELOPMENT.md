@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Install Python 3.14 and Poetry to run NOFO Builder locally. The [Dockerfile](../Dockerfile) records the Python version used in the container. Install Docker if you want to build and run the container.
+Install Python 3.15 and Poetry to run NOFO Builder locally. The [Dockerfile](../Dockerfile) records the Python version used in the container. Install Docker if you want to build and run the container.
 
 ## Run with Poetry
 
