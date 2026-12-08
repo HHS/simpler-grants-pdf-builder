@@ -440,6 +440,15 @@ class ConnectedDesignPilotTests(TestCase):
         upload_url = reverse("design_pilot:index")
         page = self.client.get(upload_url)
         self.assertContains(page, "Upload Word")
+        form = BeautifulSoup(page.content, "html.parser")
+        source = form.select_one('input[type="file"][name="source"][id="source"]')
+        self.assertIsNotNone(source)
+        self.assertEqual(source.get("accept"), ".docx")
+        self.assertIn("source--hint", source.get("aria-describedby", "").split())
+        self.assertEqual(
+            form.select_one("#source--hint").get_text(strip=True),
+            "Choose a .docx file, no larger than 1 MB.",
+        )
         self.assertNotContains(page, 'name="synthetic"')
         missing = self.client.post(upload_url)
         self.assertContains(missing, "Choose one NOFO Word file", status_code=400)

@@ -9,6 +9,11 @@ screen used the `cc92e10c` application code. Both use the shared file input.
 | --- | --- |
 | ![Word upload with the invented-information checkbox](word-upload-before.png) | ![Word upload without the checkbox](word-upload-after.png) |
 
+The after image was recaptured after Chrome confirmed the file chooser, the
+`.docx` / 1 MB hint, and the submit button were all visible within the viewport.
+The [upload controls close-up](word-upload-controls.png) shows all three at
+their original scale rather than shrinking them with the full-page image.
+
 At 390px there was no horizontal overflow. Submitting without a file showed
 the inline field error; choosing the committed Word fixture then reopened its
 candidate without the old form field. A fresh launcher run imported that
