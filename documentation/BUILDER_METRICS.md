@@ -43,10 +43,16 @@ NOFOs with results plus typical word count, Flesch-Kincaid grade level, and
 passive sentences. Monthly trend tables use the latest saved checkpoint per
 NOFO/month, so repeated saves in a month do not overweight a NOFO.
 
-Select a row to open **Saved readability snapshots** for that NOFO. The return
-link always goes back to saved readability metrics; for a central viewer who
-selected an OpDiv, it preserves that selected OpDiv. A separate **View NOFO in
-Builder** link appears only when the ordinary NOFO access rules permit it.
+Select a row to open **Saved readability snapshots** for that NOFO. For a
+reporting-capable viewer, the return link goes back to saved readability metrics
+and, for a central viewer, preserves the selected OpDiv. A separate **View NOFO
+in Builder** link appears only when the ordinary NOFO access rules permit it.
+
+An editor can also open saved snapshots from the NOFO's own **Readability
+metrics** panel without reporting permission. In that flow, the snapshot page
+keeps **Back to NOFO** rather than linking to a report they cannot open. This is
+a navigation choice, not an additional permission: it preserves the existing
+editor path and avoids sending that editor to a 403 page.
 
 As with the other reports, a non-Bloom metrics viewer sees a visible but locked
 OpDiv control. A Bloom viewer can select All OpDivs or an agency. The report

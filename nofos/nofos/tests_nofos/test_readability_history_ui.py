@@ -112,6 +112,18 @@ class ReadabilityHistoryUiTests(TestCase):
         )
 
     @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_history_pagination_preserves_metrics_group(self):
+        for index in range(51):
+            self.checkpoint(index)
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        context, _ = self.get_context("?group=cdc")
+        html = render_to_string("nofos/nofo_readability_history.html", context)
+
+        self.assertIn("?group=cdc&amp;page=2", html)
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
     def test_metrics_viewer_can_read_same_group_archive_without_edit_access(self):
         viewer = BloomUser.objects.create_user(
             email="viewer@example.com", password="synthetic", group="cdc"

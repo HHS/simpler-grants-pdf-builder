@@ -75,7 +75,7 @@ class ReadabilityOverviewTests(TestCase):
             (
                 self.url(),
                 "How saved readability metrics are preserved",
-                ".scores-scroll",
+                "#metrics-filter",
                 None,
             ),
         ):
@@ -116,7 +116,7 @@ class ReadabilityOverviewTests(TestCase):
 
     def test_portfolio_summary_has_the_four_requested_cards(self):
         self.assertSetEqual(
-            SUMMARY_METRIC_IDS,
+            set(SUMMARY_METRIC_IDS),
             {
                 "word_count",
                 "flesch_kincaid_grade_level",

@@ -45,9 +45,9 @@
 </div>
 {% if history_page.has_other_pages %}
 <nav class="readability-history-pagination margin-top-2" aria-label="Saved readability history pages">
-  {% if history_page.has_previous %}<a href="?page={{ history_page.previous_page_number }}">Previous</a>{% endif %}
+  {% if history_page.has_previous %}<a href="?group={{ back_group }}&amp;page={{ history_page.previous_page_number }}">Previous</a>{% endif %}
   Page {{ history_page.number }} of {{ history_page.paginator.num_pages }}
-  {% if history_page.has_next %}<a href="?page={{ history_page.next_page_number }}">Next</a>{% endif %}
+  {% if history_page.has_next %}<a href="?group={{ back_group }}&amp;page={{ history_page.next_page_number }}">Next</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

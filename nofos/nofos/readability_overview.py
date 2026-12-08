@@ -23,8 +23,12 @@ from .readability_history import (
     project_checkpoint,
 )
 
-SUMMARY_METRIC_IDS = {
+SUMMARY_METRIC_IDS = (
+    "flesch_kincaid_grade_level",
+    "passive_sentence_percentage",
     "word_count",
+)
+TREND_METRIC_IDS = {
     "flesch_kincaid_grade_level",
     "passive_sentence_percentage",
 }
@@ -65,9 +69,9 @@ def reporting_summary_and_trends(group, start):
     )
     latest_rows = list(latest)
     summary = []
-    for metric_id, label in DISPLAY_METRICS:
-        if metric_id not in SUMMARY_METRIC_IDS:
-            continue
+    display_labels = dict(DISPLAY_METRICS)
+    for metric_id in SUMMARY_METRIC_IDS:
+        label = display_labels[metric_id]
         values = [
             value
             for row in latest_rows
@@ -108,6 +112,8 @@ def reporting_summary_and_trends(group, start):
         grouped[row["month"]].append(row)
     trends = []
     for metric_id, label in DISPLAY_METRICS:
+        if metric_id not in TREND_METRIC_IDS:
+            continue
         points = []
         for month, rows in grouped.items():
             values = [

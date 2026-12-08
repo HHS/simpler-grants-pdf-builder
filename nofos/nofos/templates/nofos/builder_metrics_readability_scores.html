@@ -9,9 +9,19 @@
   .metrics-filter .usa-select { max-width: 100%; }
   .metrics-filter-control { width: 24rem; max-width: 100%; }
   .readability-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
-  .readability-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
-  .readability-trend { border: 1px solid #dfe1e2; border-radius: .25rem; padding: 1rem; }
-  .readability-trend table { width: 100%; }
+  .readability-summary-card { display: flex; flex-direction: column; min-height: 10.5rem; }
+  .readability-summary-card__label { min-height: 3rem; }
+  .readability-summary-card__value { margin-top: auto; }
+  .metrics-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+  .metrics-chart-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+  .metrics-chart-card h3 { font-size: .95rem; font-weight: 700; margin: 0; }
+  .metrics-chart-card svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .metrics-grid-line { stroke: var(--color--light-grey); stroke-width: 1; }
+  .metrics-axis-label { fill: var(--color--text-grey); font-size: 9.5px; }
+  .metrics-hit-target { fill: transparent; cursor: crosshair; }
+  .metrics-data-table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
+  .metrics-data-table caption { text-align: left; font-weight: 700; }
+  .metrics-data-table th, .metrics-data-table td { text-align: left; padding: .25rem; }
   @media print {
     .scores-scroll { overflow: visible; }
     .scores-pagination, .metrics-report-print, .back-link, header.usa-header, footer.usa-footer { display: none !important; }
@@ -26,24 +36,8 @@
   <p><span class="text-bold">Fiscal year:</span> FY {{ fiscal_year }} reporting period ({{ fiscal_year_start|date:"F j, Y" }}–present).</p>
   <p>Review checkpoints saved by NOFO editors, plus ones saved automatically when a NOFO is imported or re-imported, or its PDF is downloaded. Each action saves once for the current NOFO. Calculations that have not been saved are not listed.
     NOFOs in the Bloomworks or staging group are excluded, matching the usage &amp; quality metrics.</p>
-  <p>Each row shows the latest saved results, which may differ from the current NOFO. Changes compare the latest two saved records using the current targets. Unavailable values are not compared.</p>
-  <p>{{ scores_page.paginator.count }} NOFO{{ scores_page.paginator.count|pluralize }} with saved results during this fiscal year. Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}.</p>
+  <p class="margin-bottom-3">Each row shows the latest saved results, which may differ from the current NOFO. Changes compare the latest two saved records using the current targets. Unavailable values are not compared.</p>
 </div>
-{% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group selected_group_label=selected_group_label metrics_scope_locked=metrics_scope_locked only %}
-<section class="margin-y-4">
-  <h2>FY {{ fiscal_year }} portfolio summary</h2>
-  <div class="readability-summary">
-    <div class="border-1px border-base-lighter radius-md padding-2"><div class="text-bold">NOFOs with saved results</div><div class="font-heading-lg">{{ scores_page.paginator.count }}</div><div class="font-sans-xs">In the selected OpDiv scope</div></div>
-    {% for item in portfolio_summary %}<div class="border-1px border-base-lighter radius-md padding-2"><div class="text-bold">{{ item.label }}</div><div class="font-heading-lg">{{ item.value }}</div><div class="font-sans-xs">Latest saved value · {{ item.count }} NOFO{{ item.count|pluralize }}</div></div>{% endfor %}
-  </div>
-</section>
-<section class="margin-y-4">
-  <h2>Monthly readability trends</h2>
-  <p>Each value is the monthly average of one latest saved checkpoint per NOFO. A metric is omitted from a month when its result was unavailable.</p>
-  <div class="readability-trends">
-  {% for trend in monthly_trends %}<section class="readability-trend"><h3>{{ trend.label }}</h3><table class="usa-table"><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>{% for point in trend.points %}<tr><td>{{ point.month|date:"M Y" }}</td><td>{{ point.value|floatformat:1 }}{% if trend.id == "passive_sentence_percentage" %}%{% endif %}</td><td>{{ point.count }}</td></tr>{% empty %}<tr><td colspan="3">No saved results yet.</td></tr>{% endfor %}</tbody></table></section>{% endfor %}
-  </div>
-</section>
 <details class="margin-y-3 border-1px border-base-lighter radius-md padding-2">
   <summary class="text-bold">How saved readability metrics are preserved</summary>
   <p>Saved checkpoints stay listed when a NOFO is archived, and when the person
@@ -57,6 +51,20 @@
     This history is separate from application logs and database backups.</p>
 </details>
 {% include "nofos/includes/metrics_print_button.html" only %}
+{% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group selected_group_label=selected_group_label metrics_scope_locked=metrics_scope_locked hint="Selecting an OpDiv reloads this page with that group's saved readability results." only %}
+<section class="margin-y-4">
+  <h2>FY {{ fiscal_year }} portfolio summary</h2>
+  <div class="readability-summary">
+    <div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">NOFOs with saved results</div><div class="readability-summary-card__value font-heading-lg">{{ scores_page.paginator.count }}</div><div class="font-sans-xs">In the selected OpDiv scope</div></div>
+    {% for item in portfolio_summary %}<div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">{{ item.label }}</div><div class="readability-summary-card__value font-heading-lg">{{ item.value }}</div><div class="font-sans-xs">Latest saved value · {{ item.count }} NOFO{{ item.count|pluralize }}</div></div>{% endfor %}
+  </div>
+</section>
+<section class="margin-y-4">
+  <h2>Monthly readability trends</h2>
+  <p>Each value is the monthly average of one latest saved checkpoint per NOFO. A metric is omitted from a month when its result was unavailable.</p>
+  <div class="metrics-chart-grid" id="readability-chart-grid"></div>
+</section>
+<p class="margin-top-4 margin-bottom-1">{{ scores_page.paginator.count }} NOFO{{ scores_page.paginator.count|pluralize }} with saved results during this fiscal year. Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}.</p>
 <div class="scores-scroll" tabindex="0" role="region" aria-label="Saved readability metrics table">
   <table class="usa-table scores-table">
     <caption>Latest saved readability metrics by NOFO</caption>
@@ -86,6 +94,7 @@
   {% if scores_page.has_next %}<a href="?group={{ selected_group }}&amp;page={{ scores_page.next_page_number }}">Next</a>{% endif %}
 </nav>
 {% endif %}
+{{ monthly_trends|json_script:"readability-trends-data" }}
 <script>
   (function () {
     var group = document.getElementById("metrics-group");
@@ -95,6 +104,32 @@
       url.searchParams.set("group", group.value);
       url.searchParams.delete("page");
       window.location.assign(url);
+    });
+
+    var data = JSON.parse(document.getElementById("readability-trends-data").textContent);
+    var grid = document.getElementById("readability-chart-grid");
+    var W = 460, H = 190, PAD = { top: 14, right: 12, bottom: 24, left: 8 };
+    var plotW = W - PAD.left - PAD.right, plotH = H - PAD.top - PAD.bottom;
+    function x(index, length) { return length <= 1 ? PAD.left : PAD.left + (index / (length - 1)) * plotW; }
+    function y(value, maximum) { return PAD.top + plotH - (value / maximum) * plotH; }
+    function format(trend, value) { return value.toFixed(1) + (trend.id === "passive_sentence_percentage" ? "%" : ""); }
+    function monthLabel(month, short) { return new Intl.DateTimeFormat("en-US", { month: "short", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" }).format(new Date(month)); }
+    data.forEach(function (trend) {
+      var values = trend.points.map(function (point) { return point.value; });
+      var maximum = values.length ? Math.max.apply(null, values) * 1.18 : 1;
+      if (!maximum) maximum = 1;
+      var path = "";
+      trend.points.forEach(function (point, index) { path += (index ? "L" : "M") + x(index, trend.points.length) + "," + y(point.value, maximum) + " "; });
+      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + trend.label + ' by month">';
+      for (var line = 0; line <= 2; line++) { var gy = PAD.top + (plotH / 2) * line; svg += '<line class="metrics-grid-line" x1="' + PAD.left + '" x2="' + (W - PAD.right) + '" y1="' + gy + '" y2="' + gy + '" />'; }
+      svg += '<path d="' + path.trim() + '" fill="none" stroke="var(--color--usa-link)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+      trend.points.forEach(function (point, index) { svg += '<circle cx="' + x(index, trend.points.length) + '" cy="' + y(point.value, maximum) + '" r="3.5" fill="var(--color--usa-link)"/><text class="metrics-axis-label" x="' + x(index, trend.points.length) + '" y="' + (H - 6) + '" text-anchor="middle">' + monthLabel(point.month, true) + '</text>'; });
+      svg += '</svg>';
+      var table = trend.points.map(function (point) { return '<tr><th scope="row">' + monthLabel(point.month) + '</th><td>' + format(trend, point.value) + '</td><td>' + point.count + '</td></tr>'; }).join("") || '<tr><td colspan="3">No saved results yet.</td></tr>';
+      var card = document.createElement("div");
+      card.className = "metrics-chart-card border-1px border-base-lighter radius-md padding-2";
+      card.innerHTML = '<header><h3>' + trend.label + '</h3><span class="font-sans-2xs">monthly average</span></header><p class="font-sans-2xs text-italic margin-y-05">Latest saved checkpoint per NOFO</p>' + svg + '<details class="metrics-data-details margin-top-2 font-sans-2xs"><summary>View monthly data<span class="usa-sr-only"> for ' + trend.label + '</span></summary><table class="metrics-data-table"><caption>' + trend.label + ' monthly values</caption><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>' + table + '</tbody></table></details>';
+      grid.appendChild(card);
     });
   }());
 </script>
