@@ -384,8 +384,11 @@ audit log: to that NOFO's first other download, recalculating its recorded editi
 time, or, if there isn't one yet, to empty, clearing the editing-time totals built
 for the old window. It rereads that NOFO's downloads under the same row lock that
 live capture takes for every counted download, so a download recorded while the
-command runs is used rather than cleared. Any other stored time is kept, including
-one whose audit event was deleted. The output reports how many NOFOs it replaced. Recent import months
+command runs is used rather than cleared. Each NOFO is committed on its own, so a
+download waits at most for that one NOFO's update, not for the rest of the run; if
+the command stops partway, NOFOs already processed keep their changes and a rerun
+finishes the rest. Any other stored time is kept, including one whose audit event
+was deleted. The output reports how many NOFOs it replaced. Recent import months
 on both cards can change as a result.
 
 ## OpDiv filtering (#886)

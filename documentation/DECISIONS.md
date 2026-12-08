@@ -29,7 +29,9 @@ couldn't correct it.
   one. Any other stored time is kept, so deleted audit records lose nothing.
 - Make live capture lock the NOFO's fact row for every counted download, and have
   the backfill reread that NOFO's downloads under the same lock before replacing
-  or clearing, so a download recorded during the backfill is never lost.
+  or clearing, so a download recorded during the backfill is never lost. The
+  backfill commits each NOFO separately, so that lock never outlasts one NOFO's
+  update.
 
 **Alternatives considered:** judging downloads by monthly `MetricsActivity`
 eligibility, like saves (the account's group gives the same answer for live

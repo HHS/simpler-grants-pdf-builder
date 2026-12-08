@@ -365,6 +365,39 @@ class FirstDownloadTests(TestCase):
             timezone.make_aware(datetime(2026, 9, 14, 12)),
         )
 
+    def test_backfill_commits_each_nofo_on_its_own(self):
+        """Row locks end with each NOFO's transaction, not with the whole run.
+
+        A failure on a later NOFO leaves earlier corrections committed, which is
+        only true when each NOFO has its own transaction.
+        """
+        bloom = self.internal_user()
+        nofos = [self.nofo]
+        with freeze_time("2026-09-10 13:00:00"):
+            nofos.append(self.make_nofo("CDC-002"))
+            self.event(nofos[1], {"action": "nofo_import"})
+        bloom_time = timezone.make_aware(datetime(2026, 9, 11, 12))
+        with freeze_time(bloom_time):
+            for nofo in nofos:
+                self.print_event(nofo, "live", "attachment", bloom)
+        MetricsNofo.objects.update(first_download_at=bloom_time)
+        original = Command.replace_excluded_download
+        calls = []
+
+        def fail_on_second(command, fact, excluded_time):
+            calls.append(fact.pk)
+            original(command, fact, excluded_time)
+            if len(calls) == 2:
+                raise RuntimeError("interrupted")
+
+        with mock.patch.object(Command, "replace_excluded_download", fail_on_second):
+            with self.assertRaises(RuntimeError):
+                self.run_backfill()
+
+        first, second = calls
+        self.assertIsNone(self.fact(Nofo(pk=first)).first_download_at)
+        self.assertEqual(self.fact(Nofo(pk=second)).first_download_at, bloom_time)
+
     def test_backfill_keeps_a_stored_time_that_is_not_a_bloomworks_download(self):
         with freeze_time("2026-09-11 12:00:00"):
             self.print_event(self.nofo, "live", "attachment", self.internal_user())

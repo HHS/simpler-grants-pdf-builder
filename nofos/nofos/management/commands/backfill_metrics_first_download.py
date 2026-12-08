@@ -115,10 +115,14 @@ class Command(BaseCommand):
                 downloaded.setdefault(nofo_id, []).append(when)
 
         updates = {"imported_at": 0, "first_download_at": 0, "excluded": 0}
-        with transaction.atomic():
-            for fact in MetricsNofo.objects.filter(
-                id__in=set(imported) | set(downloaded) | set(excluded_downloads)
-            ).only("id", "created_at", "imported_at", "first_download_at"):
+        for fact in MetricsNofo.objects.filter(
+            id__in=set(imported) | set(downloaded) | set(excluded_downloads)
+        ).only("id", "created_at", "imported_at", "first_download_at"):
+            # One transaction per NOFO, so a row lock taken here (by the
+            # correction or the editing-time recalculation) is released as soon
+            # as that NOFO is done. Live capture takes the same lock for every
+            # counted download, and must not wait for the rest of the run.
+            with transaction.atomic():
                 facts = MetricsNofo.objects.filter(pk=fact.pk)
                 when = imported.get(fact.pk)
                 if options["since"] and (when is None or when < options["since"]):
