@@ -8,6 +8,29 @@ the shared [ADR template](template.md), and link the record here when relevant.
 
 ---
 
+## 2026-12-09 — Focus the dashboard overview on the six metrics OpDivs review
+
+**Context:** **This month at a glance** showed seven cards, including an
+**Error rate** summary. OpDiv reviewers need the non-blocking **Warnings per
+import** signal in the overview, but the Error rate tile duplicated the more
+useful **Blocking import errors** monthly trend and its **Review import errors**
+drill-down.
+
+**Decision:**
+
+- Remove only the **Error rate** card from the overview for every reports
+  viewer, leaving six cards when recorded editing time is off.
+- Keep **Warnings per import** in the overview.
+- Keep the error-rate data, **Blocking import errors** monthly trend, and
+  **Review import errors** page unchanged so viewers can investigate failures.
+
+**Alternatives considered:** removing the error-rate calculation or import-errors
+page (would remove the trend and investigation path needed to understand
+blocking failures); removing Warnings per import instead (would hide the
+non-blocking document-quality signal OpDiv reviewers need at a glance).
+
+---
+
 ## 2026-12-08 — Leave Bloomworks and staging downloads out of the first-download end point
 
 **Context:** Both "Import → first PDF download" cards end at
