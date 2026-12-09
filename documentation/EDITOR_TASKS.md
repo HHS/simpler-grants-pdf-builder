@@ -1146,6 +1146,20 @@ These tasks apply only to the isolated local profile, not a deployed Builder
 or an ordinary NOFO.
 See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
 
+### TASK-DESIGN-PILOT-FROM-WORD: Ask an agent to design a Word document
+
+In an up-to-date Builder checkout with development dependencies installed,
+open Codex or Claude Code, attach a permitted Word document, and ask:
+**“Design my NOFO.”** You can add layout preferences, but don't need to start
+with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
+for a first try.
+
+Open the local review link returned by the agent. If Builder asks you to sign
+in, use the local account details in the login note. You have up to one hour to
+review before the local server stops. No live NOFO is edited or created. The
+link is for HTML review, not a PDF proof or a transfer to another Builder.
+See [chat-first setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#start-from-word-in-codex-or-claude-code).
+
 <a id="task-design-pilot-import"></a>
 
 ### TASK-DESIGN-PILOT-IMPORT: Import a Word document for design

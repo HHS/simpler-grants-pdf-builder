@@ -26,6 +26,22 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
+    def test_launcher_discovery_shows_current_start_command(self):
+        repo = Path(__file__).resolve().parents[3]
+        result = subprocess.run(
+            [sys.executable, "scripts/design_nofo.py"],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        self.assertIn(
+            "python3 scripts/design_nofo.py start --source <file.docx>",
+            result.stdout,
+        )
+        self.assertNotIn("local_builder.py", result.stdout)
+
     def run_profile(self, root, **environment):
         return subprocess.run(
             [sys.executable, "-c", "import django; django.setup()"],
