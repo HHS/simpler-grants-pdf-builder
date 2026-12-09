@@ -19,10 +19,10 @@
   .metrics-data-table caption { text-align: left; font-weight: 700; }
   .metrics-data-table th, .metrics-data-table td { text-align: left; padding: .25rem; }
   #readability-metrics-tooltip {
-    position: fixed; pointer-events: none; z-index: 50;
+    position: fixed; pointer-events: auto; z-index: 50;
     background: var(--color--usa-link-hover); color: #fff;
     font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.6rem; border-radius: 4px;
-    opacity: 0; transform: translate(-50%, calc(-100% - 8px)); transition: opacity 0.08s ease;
+    opacity: 0; transform: translate(-50%, -100%); transition: opacity 0.08s ease;
     white-space: nowrap;
   }
   #readability-metrics-tooltip.show { opacity: 1; }
@@ -139,14 +139,25 @@
     function format(trend, value) { return value.toFixed(1) + (trend.id === "passive_sentence_percentage" ? "%" : ""); }
     function monthLabel(month, short) { return new Intl.DateTimeFormat("en-US", { month: "short", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" }).format(new Date(month)); }
     var tooltip = document.getElementById("readability-metrics-tooltip");
+    var tooltipHideTimer = null;
+    function keepTipVisible() {
+      window.clearTimeout(tooltipHideTimer);
+      tooltipHideTimer = null;
+    }
     function showTip(event, title, detail) {
+      keepTipVisible();
       tooltip.querySelector(".main").textContent = title;
       tooltip.querySelector(".sub").textContent = detail;
       tooltip.style.left = event.clientX + "px";
       tooltip.style.top = event.clientY + "px";
       tooltip.classList.add("show");
     }
-    function hideTip() { tooltip.classList.remove("show"); }
+    function scheduleTipHide() {
+      keepTipVisible();
+      tooltipHideTimer = window.setTimeout(function () {
+        tooltip.classList.remove("show");
+      }, 250);
+    }
     data.forEach(function (trend) {
       var values = trend.points.map(function (point) { return point.value; });
       var minimum = values.length ? Math.min.apply(null, values) : 0;
@@ -181,8 +192,10 @@
           point.dataset.value + " monthly average · " + point.dataset.count + " NOFO" + (point.dataset.count === "1" ? "" : "s")
         );
       });
-      point.addEventListener("mouseleave", hideTip);
+      point.addEventListener("mouseleave", scheduleTipHide);
     });
+    tooltip.addEventListener("mouseenter", keepTipVisible);
+    tooltip.addEventListener("mouseleave", scheduleTipHide);
     var printedDetails = null;
     window.addEventListener("beforeprint", function () {
       if (printedDetails !== null) return;

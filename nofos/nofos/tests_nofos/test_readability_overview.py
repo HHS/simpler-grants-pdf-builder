@@ -372,11 +372,16 @@ class ReadabilityOverviewTests(TestCase):
         self.assertIn("Monthly readability trends", response.content.decode())
         self.assertIn("Saved readability metrics by NOFO", response.content.decode())
         self.assertIn("readability-metrics-tooltip", response.content.decode())
+        self.assertIn("pointer-events: auto", response.content.decode())
         self.assertIn(
             "#readability-metrics-tooltip { display: none !important; }",
             response.content.decode(),
         )
         self.assertIn('class="metrics-hit-target"', response.content.decode())
+        self.assertIn(
+            'tooltip.addEventListener("mouseenter", keepTipVisible)',
+            response.content.decode(),
+        )
         self.assertIn("<summary><span>View monthly data", response.content.decode())
         summary_cards = soup.select(".grid-row.grid-gap-2 .height-full")
         self.assertEqual(len(summary_cards), 4)
