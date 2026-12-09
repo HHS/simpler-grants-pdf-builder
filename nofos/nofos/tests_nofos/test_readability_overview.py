@@ -365,9 +365,17 @@ class ReadabilityOverviewTests(TestCase):
             f"FY {expected_fiscal_year} portfolio summary", response.content.decode()
         )
         self.assertIn("Typical word count", response.content.decode())
+        self.assertIn("Typical Flesch-Kincaid Grade Level", response.content.decode())
+        self.assertIn(
+            '"label": "Flesch-Kincaid Grade Level"', response.content.decode()
+        )
         self.assertIn("Monthly readability trends", response.content.decode())
         self.assertIn("Saved readability metrics by NOFO", response.content.decode())
         self.assertIn("readability-metrics-tooltip", response.content.decode())
+        self.assertIn(
+            "#readability-metrics-tooltip { display: none !important; }",
+            response.content.decode(),
+        )
         self.assertIn('class="metrics-hit-target"', response.content.decode())
         self.assertIn("<summary><span>View monthly data", response.content.decode())
         summary_cards = soup.select(".grid-row.grid-gap-2 .height-full")
@@ -482,6 +490,7 @@ class ReadabilityOverviewTests(TestCase):
         self.assertNotIn("Current status", headers)
         self.assertNotIn("Flesch Reading Ease", headers)
         self.assertIn("Change from previous save", headers)
+        self.assertIn("Flesch-Kincaid Grade Level", headers)
         self.assertNotIn(
             "Some metrics unavailable", soup.select_one("tbody th").get_text()
         )

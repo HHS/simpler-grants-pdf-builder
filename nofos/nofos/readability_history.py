@@ -18,7 +18,7 @@ DISPLAY_METRICS = (
     ("word_count", "Word count"),
     ("words_per_sentence", "Words per sentence"),
     ("sentences_per_paragraph", "Sentences per paragraph"),
-    ("flesch_kincaid_grade_level", "Flesch-Kincaid grade level"),
+    ("flesch_kincaid_grade_level", "Flesch-Kincaid Grade Level"),
     ("passive_sentence_percentage", "Passive sentences"),
 )
 CONTRACT_FIELDS = (
