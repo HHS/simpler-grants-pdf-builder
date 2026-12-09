@@ -47,17 +47,21 @@ class SharedThemeHeadingSpacingTests(SimpleTestCase):
         with open(css_path, encoding="utf-8") as css_file:
             css = css_file.read()
 
+        def declarations_for_selector(selector):
+            selector_match = re.search(rf"(?m)^{re.escape(selector)},?$", css)
+            self.assertIsNotNone(selector_match, f"No exact {selector} selector found")
+            rule_start = css.index("{", selector_match.end())
+            return css[rule_start + 1 : css.index("}", rule_start)]
+
         selector = ".callout-box--contents > h4:first-child"
-        rule_start = css.index(selector)
-        rule = css[rule_start : css.index("}", rule_start)]
+        rule = declarations_for_selector(selector)
 
-        self.assertIn("margin-top: 0", rule)
+        self.assertRegex(rule, r"(?m)^\s*margin-top:\s*0;\s*$")
         icon_selector = '.callout-box--icon .callout-box--contents > svg[aria-hidden="true"]:first-child + h4'
-        icon_rule_start = css.index(icon_selector)
-        icon_rule = css[icon_rule_start : css.index("}", icon_rule_start)]
+        icon_rule = declarations_for_selector(icon_selector)
 
-        self.assertIn("margin-top: 0", icon_rule)
-        self.assertIn("align-self: flex-start", icon_rule)
+        self.assertRegex(icon_rule, r"(?m)^\s*margin-top:\s*0;\s*$")
+        self.assertRegex(icon_rule, r"(?m)^\s*align-self:\s*flex-start;\s*$")
 
 
 class BasicInformationSpacingTests(TestCase):
