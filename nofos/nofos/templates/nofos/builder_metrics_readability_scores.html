@@ -19,13 +19,13 @@
   .metrics-data-table caption { text-align: left; font-weight: 700; }
   .metrics-data-table th, .metrics-data-table td { text-align: left; padding: .25rem; }
   #readability-metrics-tooltip {
-    position: fixed; pointer-events: auto; z-index: 50;
+    position: fixed; pointer-events: none; z-index: 50;
     background: var(--color--usa-link-hover); color: #fff;
     font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.6rem; border-radius: 4px;
     opacity: 0; transform: translate(-50%, -100%); transition: opacity 0.08s ease;
     white-space: nowrap;
   }
-  #readability-metrics-tooltip.show { opacity: 1; }
+  #readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }
   #readability-metrics-tooltip .sub { display: block; font-weight: 500; opacity: 0.85; font-size: 0.7rem; }
   @media print {
     .scores-scroll { overflow: visible; }

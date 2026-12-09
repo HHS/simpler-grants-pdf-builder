@@ -372,7 +372,11 @@ class ReadabilityOverviewTests(TestCase):
         self.assertIn("Monthly readability trends", response.content.decode())
         self.assertIn("Saved readability metrics by NOFO", response.content.decode())
         self.assertIn("readability-metrics-tooltip", response.content.decode())
-        self.assertIn("pointer-events: auto", response.content.decode())
+        self.assertIn("pointer-events: none", response.content.decode())
+        self.assertIn(
+            "#readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }",
+            response.content.decode(),
+        )
         self.assertIn(
             "#readability-metrics-tooltip { display: none !important; }",
             response.content.decode(),
