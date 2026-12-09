@@ -180,14 +180,16 @@
         good: "down", data: raw.avgWarnings, fmt: fmtWarnings,
         def: "Average number of non-blocking formatting warnings shown on successful imports. The import still goes through, but the flagged content may need manual cleanup."
       },
-      wordDownloads: {
-        title: "Word downloads", unit: "successful per month", type: "bar", color: "var(--color--usa-link)",
-        good: "up", data: raw.wordDownloads, fmt: fmtCount,
-        def: "Word documents returned from the NOFO export page, the readability metrics panel and the Readability Checker. Months with no recorded download attempts show “No data.” An OpDiv filter counts only signed-in downloads by that OpDiv’s users.",
-        link: raw.wordDownloadsUrl
-          ? { href: raw.wordDownloadsUrl, text: "Review Word downloads" }
-          : null
-      }
+      wordDownloads: raw.wordDownloads
+        ? {
+            title: "Word downloads", unit: "successful per month", type: "bar", color: "var(--color--usa-link)",
+            good: "up", data: raw.wordDownloads, fmt: fmtCount,
+            def: "Word documents returned from the NOFO export page, the readability metrics panel and the Readability Checker. Months with no recorded download attempts show “No data.”",
+            link: raw.wordDownloadsUrl
+              ? { href: raw.wordDownloadsUrl, text: "Review Word downloads" }
+              : null
+          }
+        : null
     };
 
     // Recorded editing time (#1448), shown only while its Constance switch is on.

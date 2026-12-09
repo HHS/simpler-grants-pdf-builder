@@ -249,27 +249,20 @@ class ScopedWordDownloadMetricsTests(TestCase):
         )
         self.client.force_login(user)
 
-    def test_scoped_reports_exclude_checker_attempts_and_breakdown(self):
+    def test_scoped_viewers_cannot_open_or_find_word_download_reports(self):
         attempt(source="nofo_export", metrics_group="cdc")
         attempt(source="readability_checker", metrics_group="cdc")
 
-        response = self.client.get(self.url, HTTP_ACCEPT="application/json")
-
-        self.assertEqual(response.json()["total_attempts"], 1)
-        self.assertNotIn(
-            "readability_checker",
-            [row["code"] for row in response.json()["by_source"]],
-        )
-        page = self.client.get(self.url)
-        self.assertNotContains(page, "Readability Checker downloads: signed in")
+        self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertEqual(
-            self.client.get(self.url, {"source": "readability_checker"}).status_code,
-            400,
+            self.client.get(self.url, HTTP_ACCEPT="application/json").status_code, 403
         )
-        dashboard = self.client.get(
-            reverse("nofos:builder_metrics"), HTTP_ACCEPT="application/json"
+        dashboard = self.client.get(reverse("nofos:builder_metrics"))
+        self.assertNotIn("wordDownloads", dashboard.context["metrics_data"])
+        navigation = BeautifulSoup(dashboard.content, "html.parser").select_one(
+            "nav.metrics-other-pages"
         )
-        self.assertEqual(dashboard.json()["wordDownloads"][-1], 1)
+        self.assertIsNone(navigation)
 
 
 @override_config(HHS_NOFO_METRICS_ENABLED=True)

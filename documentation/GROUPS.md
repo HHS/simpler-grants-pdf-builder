@@ -12,10 +12,9 @@ The one exception is the Bloom group, whose users can see all NOFOs across all g
 
 The same boundary applies to portfolio reporting. A non-Bloom user granted the
 `nofos.view_builder_metrics` permission can open **Reports**, but its usage,
-import-quality, Word-download, and saved-readability results are locked to that
-user's group. Bloom metrics viewers can select an OpDiv or all OpDivs.
-Readability Checker usage and passive-sentence comparisons have no OpDiv
-attribution and remain Bloom-only.
+import-quality, and saved-readability results are locked to that user's group.
+Bloom metrics viewers can select an OpDiv or all OpDivs. Word-download reporting,
+Readability Checker usage, and passive-sentence comparisons remain Bloom-only.
 
 ## User roles and group permissions
 
