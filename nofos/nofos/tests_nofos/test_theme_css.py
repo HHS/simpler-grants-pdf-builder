@@ -47,21 +47,50 @@ class SharedThemeHeadingSpacingTests(SimpleTestCase):
         with open(css_path, encoding="utf-8") as css_file:
             css = css_file.read()
 
+        uncommented_css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+
         def declarations_for_selector(selector):
-            selector_match = re.search(rf"(?m)^{re.escape(selector)},?$", css)
-            self.assertIsNotNone(selector_match, f"No exact {selector} selector found")
-            rule_start = css.index("{", selector_match.end())
-            return css[rule_start + 1 : css.index("}", rule_start)]
+            for rule_match in re.finditer(r"([^{}]+)\{([^{}]*)\}", uncommented_css):
+                selectors = {item.strip() for item in rule_match.group(1).split(",")}
+                if selector in selectors:
+                    return rule_match.group(2)
+            self.fail(f"No exact uncommented {selector} selector found")
 
-        selector = ".callout-box--contents > h4:first-child"
-        rule = declarations_for_selector(selector)
+        body_heading_selectors = (
+            "h1:first-child",
+            "h2:first-child",
+            "h3:first-child",
+            "h4:first-child",
+            "h5:first-child",
+            "h6:first-child",
+            'div[role="heading"]:first-child',
+        )
+        icon_heading_selectors = (
+            "h1",
+            "h2",
+            "h3",
+            "h4",
+            "h5",
+            "h6",
+            'div[role="heading"]',
+        )
 
-        self.assertRegex(rule, r"(?m)^\s*margin-top:\s*0;\s*$")
-        icon_selector = '.callout-box--icon .callout-box--contents > svg[aria-hidden="true"]:first-child + h4'
-        icon_rule = declarations_for_selector(icon_selector)
+        for heading_selector in body_heading_selectors:
+            with self.subTest(selector=heading_selector):
+                rule = declarations_for_selector(
+                    f".callout-box--contents > {heading_selector}"
+                )
+                self.assertRegex(rule, r"(?m)^\s*margin-top:\s*0;\s*$")
 
-        self.assertRegex(icon_rule, r"(?m)^\s*margin-top:\s*0;\s*$")
-        self.assertRegex(icon_rule, r"(?m)^\s*align-self:\s*flex-start;\s*$")
+        icon_prefix = (
+            ".callout-box--icon .callout-box--contents > "
+            'svg[aria-hidden="true"]:first-child + '
+        )
+        for heading_selector in icon_heading_selectors:
+            with self.subTest(selector=heading_selector):
+                rule = declarations_for_selector(icon_prefix + heading_selector)
+                self.assertRegex(rule, r"(?m)^\s*margin-top:\s*0;\s*$")
+                self.assertRegex(rule, r"(?m)^\s*align-self:\s*flex-start;\s*$")
 
 
 class BasicInformationSpacingTests(TestCase):
