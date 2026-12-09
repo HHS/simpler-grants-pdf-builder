@@ -174,7 +174,7 @@ class ComposerImportViewTests(TestCase):
         self.assertEqual(follow_response.status_code, 200)
         self.assertContains(follow_response, "Error: Oops! No fos uploaded.")
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     @patch("composer.views.create_content_guide_document")
     def test_creation_validation_error_uses_safe_blocking_page(
         self, create_document, parse_file

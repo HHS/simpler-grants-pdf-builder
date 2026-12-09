@@ -1137,7 +1137,7 @@ class TestBlockingImportErrorPages(TestCase):
             "BaseNofoImportView:ValidationError:IMPORT-STRICT-FORMATTING",
         )
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     def test_unexpected_import_error_returns_sanitized_500(self, parse_file):
         parse_file.side_effect = RuntimeError("private implementation detail")
         uploaded_file = SimpleUploadedFile(
@@ -1154,7 +1154,7 @@ class TestBlockingImportErrorPages(TestCase):
         self.assertIn("simplerNOFOs@agile6.com", content)
         self.assertNotIn("private implementation detail", content)
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     def test_blocked_reimport_uses_shared_page_and_returns_to_nofo(self, parse_file):
         parse_file.return_value = (
             "<p>Opportunity number: TEST-001</p>"
@@ -1252,7 +1252,7 @@ class TestImportAttemptLogging(TestCase):
         self.assertEqual(attempt.error_code, "")
         self.assertGreater(attempt.warning_count, 0)
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     def test_new_import_parsing_failure_logs_attempt_with_no_nofo(self, parse_file):
         parse_file.side_effect = ValidationError("boom", code="docx_conversion")
         uploaded_file = SimpleUploadedFile(
@@ -1270,7 +1270,7 @@ class TestImportAttemptLogging(TestCase):
         self.assertIsNone(attempt.nofo)
         self.assertEqual(attempt.filename, "broken.docx")
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     def test_unexpected_new_import_error_logs_attempt(self, parse_file):
         parse_file.side_effect = RuntimeError("private implementation detail")
         uploaded_file = SimpleUploadedFile(
@@ -1529,7 +1529,7 @@ class TestSpecificImportErrorCodes(TestCase):
             "IMPORT-NO-SECTIONS",
         )
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     def test_uncatalogued_validation_failure_still_shows_a_code(self, parse_file):
         """
         The catch-all used to exit through a flash message, which left the user

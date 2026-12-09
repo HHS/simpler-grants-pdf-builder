@@ -64,10 +64,7 @@ from .audits import (
     get_audit_events_page,
     safe_get_changed_fields,
 )
-from .document_processing import (
-    get_sections_and_subsections_from_soup,
-    process_document_content,
-)
+from .document_processing import get_sections_and_subsections_from_soup
 from .email_link_warnings import find_email_link_warnings
 from .forms import (
     NIH_ALLOWED_CHOICES,
@@ -99,6 +96,7 @@ from .forms import (
     SubsectionEditForm,
 )
 from .link_destination import body_revision, render_link_body, replace_link_destination
+from .import_preparation import prepare_upload
 from .metrics import (
     METRICS_SINCE,
     active_users_by_month,
@@ -166,7 +164,6 @@ from .nofo import (
     nofo_has_end_notes_section,
     normalize_fy27_key_facts_spacing,
     overwrite_nofo,
-    parse_uploaded_file_as_html_string,
     preserve_subsection_metadata,
     remove_cover_image_from_s3,
     remove_page_breaks_from_subsection,
@@ -952,26 +949,19 @@ class BaseNofoImportView(View):
         word_import = (
             getattr(uploaded_file, "content_type", "") == WORD_DOCUMENT_CONTENT_TYPE
         )
-        try:
-            # 2. Parse string to HTML
-            review_warnings = []
-            list_review_warnings = []
-            file_content, warning_count = parse_uploaded_file_as_html_string(
-                uploaded_file,
-                omit_leading_title=self.track_import_metrics,
-                remove_instruction_boxes=self.remove_word_instruction_boxes,
-                review_warnings=review_warnings,
-                list_review_warnings=list_review_warnings,
-                preserve_empty_paragraphs=self.extract_scoped_tagline,
-            )
+
+        def report_conversion_warnings(review_warnings, list_review_warnings):
             for warning in review_warnings:
                 messages.warning(request, warning, extra_tags="word-import-review")
             for warning in list_review_warnings:
                 messages.warning(request, warning, extra_tags="word-list-review")
 
-            # 3–4. Shared content processing, independent of the uploaded file.
-            content = process_document_content(
-                file_content,
+        try:
+            # 2–4. Shared upload conversion and section preparation.
+            prepared = prepare_upload(
+                uploaded_file,
+                omit_leading_title=self.track_import_metrics,
+                remove_instruction_boxes=self.remove_word_instruction_boxes,
                 section_parser=self.get_sections_and_subsections_from_soup,
                 builder_import=isinstance(
                     self, (NofosImportNewView, NofosImportOverwriteView)
@@ -989,7 +979,9 @@ class BaseNofoImportView(View):
                         else "generated"
                     )
                 ),
+                report_conversion_warnings=report_conversion_warnings,
             )
+            content = prepared.content
             soup = content.soup
             sections = content.sections
             imported_tagline = content.imported_tagline
@@ -1088,7 +1080,7 @@ class BaseNofoImportView(View):
             sections,
             filename,
             *args,
-            warning_count=warning_count,
+            warning_count=prepared.warning_count,
             imported_tagline=imported_tagline,
             word_import=word_import,
             **kwargs,

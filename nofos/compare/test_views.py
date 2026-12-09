@@ -386,7 +386,7 @@ class CompareImportViewTests(TestCase):
         self.assertNotIn("COMPARE-IMPORT-INVALID", content)
         self.assertEqual(CompareDocument.objects.count(), 0)
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     @patch("compare.views.create_compare_document")
     def test_unexpected_creation_error_uses_safe_500_page(
         self, create_document, parse_file
@@ -408,7 +408,7 @@ class CompareImportViewTests(TestCase):
         self.assertIn(f'href="{self.url}"', content)
         self.assertNotIn("private comparison detail", content)
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     @patch("compare.views.create_nofo")
     def test_import_to_existing_document_uses_safe_500_page(
         self, create_document, parse_file
