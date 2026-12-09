@@ -52,6 +52,10 @@ class SharedThemeHeadingSpacingTests(SimpleTestCase):
         rule = css[rule_start : css.index("}", rule_start)]
 
         self.assertIn("margin-top: 0", rule)
+        self.assertIn(
+            '.callout-box--icon .callout-box--contents > svg[aria-hidden="true"]:first-child + h4',
+            css,
+        )
 
 
 class BasicInformationSpacingTests(TestCase):
@@ -96,6 +100,14 @@ class BasicInformationSpacingTests(TestCase):
             callout_box=True,
             order=3,
         )
+        self.icon_callout = Subsection.objects.create(
+            section=section,
+            name="Questions",
+            tag="h4",
+            body="#### Questions?\n\nContact the program team.",
+            callout_box=True,
+            order=4,
+        )
         self.url = reverse("nofos:nofo_view", kwargs={"pk": self.nofo.pk})
 
     def test_empty_tagline_adds_intro_spacing_class(self):
@@ -136,3 +148,19 @@ class BasicInformationSpacingTests(TestCase):
             body_heading.get_text(strip=True),
             "Callout body heading",
         )
+
+    def test_icon_callout_body_heading_immediately_follows_the_icon(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.content, "html.parser")
+        contents = next(
+            content
+            for content in soup.select(".callout-box--icon .callout-box--contents")
+            if "Contact the program team." in content.get_text()
+        )
+        children = [child for child in contents.children if child.name]
+
+        self.assertEqual(children[0].name, "svg")
+        self.assertEqual(children[1].name, "h4")
+        self.assertEqual(children[1].get_text(strip=True), self.icon_callout.name + "?")
