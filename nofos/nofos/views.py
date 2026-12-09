@@ -3414,15 +3414,16 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
                 if config.BUILDER_METRICS_ACTIVE_TIME_ENABLED
                 else None
             ),
-            "wordDownloads": word_downloads_by_month(
-                months,
-                group,
-                exclude_checker=self.metrics_scope_is_locked(self.request),
-            ),
-            "wordDownloadsUrl": "{}?group={}".format(
-                reverse("nofos:builder_metrics_word_downloads"), group
-            ),
         }
+        if context["central_metrics_available"]:
+            context["metrics_data"].update(
+                {
+                    "wordDownloads": word_downloads_by_month(months, group),
+                    "wordDownloadsUrl": "{}?group={}".format(
+                        reverse("nofos:builder_metrics_word_downloads"), group
+                    ),
+                }
+            )
         return context
 
 
