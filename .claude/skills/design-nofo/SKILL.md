@@ -1,6 +1,6 @@
 ---
 name: design-nofo
-description: Turn a Word NOFO into a local Builder design candidate for human review, with or without a layout brief.
+description: Design a Word NOFO and return a Builder design file with an optional local preview, with or without a layout brief.
 ---
 
 From the Builder checkout root, read and follow
