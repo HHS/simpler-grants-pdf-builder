@@ -37,7 +37,7 @@
             {{ report.pages_analyzed }} of {{ report.pages_total }} page{{ report.pages_total|pluralize }} processed.
             {% endif %}
           </p>
-          <p id="readability-scope-method">{% if source_word %}We measure recovered Word text and skip recognized covers, tables of contents and template instructions. Other instructions and draft options may still count. This is not a saved Builder import or a PDF conversion.{% elif report.profile == 'generic' %}Text was reconstructed from page layout because usable PDF tags were unavailable.{% else %}Text was extracted using the PDF’s usable structure tags.{% endif %}</p>
+          <p id="readability-scope-method">{% if source_word %}We measure recovered Word text and skip recognized covers, tables of contents and template instructions. Other recovered text may count, including text inside ordinary content controls. This is not a saved Builder import or a PDF conversion.{% elif report.profile == 'generic' %}Text was reconstructed from page layout because usable PDF tags were unavailable.{% else %}Text was extracted using the PDF’s usable structure tags.{% endif %}</p>
           {% if source_word %}
             <div id="readability-word-exclusions">
               <p><strong>Not counted (recognized content)</strong></p>
@@ -49,6 +49,17 @@
               </ul>
               <p><strong>How this compares to NOFO Builder:</strong> Builder’s metrics panel includes the designed introduction, which its Word download may omit. A Word upload can therefore give different results.</p>
             </div>
+            {% if report.content_controls.detected %}
+              <div class="usa-alert usa-alert--warning margin-y-3" role="note" id="readability-content-controls">
+                <div class="usa-alert__body">
+                  <h3 class="usa-alert__heading">Word content controls detected</h3>
+                  <div class="usa-alert__text">
+                    <p>This document has {{ report.content_controls.detected }} content control{{ report.content_controls.detected|pluralize }}{% if report.content_controls.locked %}, including {{ report.content_controls.locked }} with an editing restriction{% endif %}. Content controls can wrap ordinary document text. This report cannot verify whether all text inside them was recovered or how each control affected the measures.</p>
+                    <p>A content control or editing restriction is not treated as a template instruction and is not automatically removed. To compare revisions, use a review copy after confirming the intended content is present.</p>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
           {% endif %}
           {% if not source_word %}
           <p id="readability-draft-scope">Writer instructions and placeholders left in your PDF may be included in these measures. The checker does not automatically separate them from applicant-facing content. For a check of applicant-facing writing, remove writer-only notes and template prompts from a copy before exporting it. Keep instructions that applicants need.</p>
@@ -63,7 +74,7 @@
             </p>
           {% endif %}
           {% if source_word %}
-            <p id="readability-word-guidance"><strong>Why “Estimated”?</strong> These measures describe text recovered from your Word document. Missing or changed text can affect the results. The tool may miss text in text boxes, headers, and footers, and cannot read text in images. Keep important text in the main document body. Remove other writer notes and unused draft options from the copy you upload. If the report shows 0 cover page words but your document has a cover page, delete the cover from the copy you upload.</p>
+            <p id="readability-word-guidance"><strong>Why “Estimated”?</strong> These measures describe text recovered from your Word document. Missing or changed text can affect the results. The tool may miss text in text boxes, headers, and footers, and cannot read text in images. It checks ordinary content controls in the main document body, but does not verify recovery of the text inside them. Keep important text in the main document body. Remove other writer notes and unused draft options from a review copy, but keep applicant-facing content inside controls. If the report shows 0 cover page words but your document has a cover page, delete the cover from the copy you upload.</p>
           {% endif %}
           {% if source_word and not report.reliability %}
             <p id="readability-reliability">This analysis does not check how completely the Word document was converted, so it does not assign a reliability rating. This does not mean a problem was detected in your upload. Any conversion warnings appear in Calculation notes.</p>
@@ -168,7 +179,7 @@
           <p>Use a text-based HHS NOFO PDF. Keep the agency name, opportunity number, Assistance Listing number, and Grants.gov reference in the first five pages when possible.</p>
           <p>You can check an in-progress draft; it does not need to be designed for publication. Export a copy containing the writing you want to measure. Writer-only notes and template prompts may affect the results. Blank templates without identifying details may not be recognized.</p>
           <p>Scanned or image-only pages need OCR before analysis. Untagged PDFs can receive a report, but their estimates have lower reliability.</p>
-          <p>For Word, use an unlocked .docx file with NOFO details near the beginning. HHS NOFO templates can use placeholder identifiers if they identify the agency, identify themselves as a NOFO template or notice of funding opportunity, and reference Grants.gov. Legacy .doc and macro-enabled files are not supported. The checker skips covers marked with Word’s Cover Pages gallery, recognized tables of contents, and recognized template instructions. Word conversion can omit headers, footers, text boxes and images. Other writer notes and draft options may count.</p>
+          <p>For Word, use a .docx file with NOFO details near the beginning. HHS NOFO templates can use placeholder identifiers if they identify the agency, identify themselves as a NOFO template or notice of funding opportunity, and reference Grants.gov. Legacy .doc and macro-enabled files are not supported. The checker skips covers marked with Word’s Cover Pages gallery, recognized tables of contents, and recognized template instructions. It identifies ordinary content controls in the main document body, including editing restrictions, but does not verify whether all text inside them was recovered. Word conversion can omit headers, footers, text boxes and images. Other recovered text may count.</p>
         </div>
         </details>
       <p class="margin-top-3"><strong>Need help?</strong> Contact your agency’s grants policy office first, or submit a request through the <a class="usa-link usa-link--external" href="https://forms.office.com/r/KH4icQuZ0S" target="_blank" rel="nofollow noopener noreferrer">NOFO Builder Feedback Form<span class="usa-sr-only"> (opens in a new tab)</span></a>.</p>

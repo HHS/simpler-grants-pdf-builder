@@ -20,8 +20,8 @@ history. Browser **Print / save as PDF** saves a local copy, not server-side his
 
 ## Word uploads (#1111)
 
-The checker accepts unlocked Word (`.docx`) files and PDFs for everyone who can
-use it. Legacy `.doc`, macro-enabled documents and other file types are
+The checker accepts Word (`.docx`) files and PDFs for everyone who can use it.
+Legacy `.doc`, macro-enabled documents and other file types are
 unsupported.
 
 The existing isolated worker validates the ZIP container before using the
@@ -32,8 +32,11 @@ root officeDocument relationship to select the validated canonical
 `word/document.xml` part with the normal DOCX main content type. Unusual packages
 with a noncanonical main-part path are deliberately rejected in this first slice.
 External file access and embedded style maps are disabled, and images are not
-loaded. The existing pure Word table transform is reused; the saved-NOFO import
-workflow, its custom style map and instruction-box cleanup are not invoked.
+loaded. The existing pure Word table transform is reused. The Checker is an
+ephemeral direct conversion, not the saved-NOFO import workflow: it does not use
+that workflow's custom style map, persistence, list/note handling, or import
+review warnings. It does reuse the narrow instruction-box helper in marking mode
+to exclude only verified HHS instruction boxes from the Checker calculation.
 
 Word recognition reuses the PDF recognition signals over the first
 50,000 characters of converted text. For unfilled templates, one additional
@@ -50,12 +53,18 @@ pinned metrics package and corrected passive classifier. No intermediate
 PDF, saved NOFO or report-history record is created.
 
 Reports identify the Word source and explain that conversion may omit headers,
-footers, text boxes and images. Template instructions and draft options that
-convert to text are included. Paragraphs, lists, tables and notes are measured
-according to the existing HTML profile. Word, PDF and NOFO Builder draft scores can
-differ because they measure different recovered content. Public output contains
-only the existing safe metric projection, fixed warnings and scope counts, never
-converted document text. Conversion messages are reduced to a fixed warning.
+footers, text boxes and images. The Checker detects `w:sdt` content controls in
+the main document part and reports aggregate control and editing-restriction
+counts when present. It does not remove ordinary controls, infer that controlled
+text is writer-only, or verify whether all controlled text reached the converted
+HTML; those controls are not scope exclusions. Headers, footers, and other parts
+are outside that detector. Template instructions and draft options that convert
+to text are included unless they meet a separately documented recognized
+exclusion. Paragraphs, lists, tables and notes are measured according to the
+existing HTML profile. Word, PDF and NOFO Builder draft scores can differ because
+they measure different recovered content. Public output contains only the safe
+metric projection, fixed warnings, scope counts, and aggregate control counts—
+never converted document text. Conversion messages are reduced to a fixed warning.
 When the engine supplies no reliability rating, reports and metric cards say
 that reliability has not been assessed. Missing evidence is not converted into
 low (or high) confidence, nor inherited from a different metric. Supplied PDF

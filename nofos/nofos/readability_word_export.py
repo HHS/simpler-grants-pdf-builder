@@ -26,7 +26,8 @@ SCOPE_NOTES = {
     "word": (
         "Word count uses recovered Word text after skipping recognized covers, "
         "tables of contents, template instructions, and Builder metadata. Other draft material may count. "
-        "Text in headers, footers, text boxes, and images may be missed."
+        "Text in headers, footers, text boxes, and images may be missed. The checker identifies "
+        "content controls in the main document body, but cannot verify whether all controlled text was recovered."
     ),
     "generic": (
         "Word count uses text recovered from the PDF page layout. Some text may be "
@@ -187,6 +188,14 @@ def checker_scope_details(payload, scope):
         details["no_exclusions"] = len(excluded) == len(WORD_EXCLUSIONS) and not any(
             excluded.values()
         )
+        controls = payload.get("content_controls") or {}
+        detected = controls.get("detected")
+        locked = controls.get("locked")
+        if type(detected) is int and detected > 0:
+            details["content_controls"] = {
+                "detected": detected,
+                "locked": locked if type(locked) is int and locked > 0 else 0,
+            }
     else:
         details.update(
             scope_counts(payload, ("pages_analyzed", "pages_with_text", "pages_total"))

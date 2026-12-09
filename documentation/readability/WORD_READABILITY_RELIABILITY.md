@@ -17,6 +17,28 @@ Investigation for #1169, against Builder's pinned `hhs-nofo-metrics` 0.6.0.
 This changes report presentation, not formulas, source recognition, permissions
 or upload handling.
 
+## Content controls
+
+For a direct Word upload, the Checker inspects `word/document.xml` for generic
+`w:sdt` content controls and records only the aggregate number found and the
+number with a direct `w:lock` editing restriction. This includes controls around
+ordinary fields, paragraphs, multiple paragraphs, and table cells. It does not
+inspect headers, footers, or other DOCX parts for this finding. A lock controls
+editing in Word; it is not evidence about conversion or whether the text is a
+template instruction.
+
+Detected controls remain in the temporary conversion copy and are not exclusion
+boundaries. The report therefore says that their text may have been recovered and
+counted, missed, or changed, and that recovery cannot be verified control by
+control. It does not tell people to unlock or remove controls. This is a
+Checker-only source observation: normal Word-to-NOFO import and Builder's
+rendered-HTML metrics panel do not gain DOCX control provenance.
+
+The result page puts a detected-control finding in a visible warning and carries
+the same aggregate finding into **Copy metrics**, browser print, and the
+standalone Word report. No controls means only that none were detected in the
+main document part; it is not a conversion-completeness finding.
+
 ## Why no rating is returned
 
 `analyze_word` converts the Word body with Mammoth, then calls the package's

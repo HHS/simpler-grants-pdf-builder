@@ -25,12 +25,41 @@ DOCX_CONTENT_TYPE = (
 )
 
 
+def content_control_summary(document) -> dict:
+    """Return content-free facts about body controls in ``word/document.xml``.
+
+    Word content controls (``w:sdt``) can wrap ordinary applicant-facing text.
+    Their presence, including a ``w:lock`` editing restriction, does not prove
+    that their text is an instruction or that Mammoth recovered it completely.
+    The Checker therefore reports only aggregate source facts and deliberately
+    does not use these controls as a scope exclusion.
+    """
+    controls = document.getElementsByTagNameNS(_WORD_NS, "sdt")
+    locked = 0
+    for control in controls:
+        properties = next(
+            (
+                child
+                for child in control.childNodes
+                if child.namespaceURI == _WORD_NS and child.localName == "sdtPr"
+            ),
+            None,
+        )
+        if properties and any(
+            child.namespaceURI == _WORD_NS and child.localName == "lock"
+            for child in properties.childNodes
+        ):
+            locked += 1
+    return {"detected": len(controls), "locked": locked}
+
+
 def word_html(
     path: Path,
     *,
     require_nofo_recognition=True,
     scope_boundaries=None,
     recognition=None,
+    content_controls=None,
 ) -> tuple[str, bool]:
     """Validate the container before the installed converter reads any members.
 
@@ -110,6 +139,8 @@ def word_html(
                 with ZipFile(converted_copy) as archive:
                     source_xml = archive.read("word/document.xml")
                     document = _word_xml(source_xml)
+                    if content_controls is not None:
+                        content_controls.update(content_control_summary(document))
                     paragraphs = document.getElementsByTagNameNS(_WORD_NS, "p")
                     marked_paragraphs = tuple(
                         i
@@ -138,6 +169,13 @@ def word_html(
                                     ),
                                 )
                         marked.seek(0)
+        if content_controls is not None and scope_boundaries is None:
+            with ZipFile(path) as archive:
+                content_controls.update(
+                    content_control_summary(
+                        _word_xml(archive.read("word/document.xml"))
+                    )
+                )
         with marked if marked is not None else path.open("rb") as stream:
             converted = mammoth.convert_to_html(
                 stream,

@@ -73,6 +73,7 @@
       text("readability-scope-pages"),
       text("readability-scope-method"),
       text("readability-word-exclusions"),
+      text("readability-content-controls"),
       text("readability-draft-scope"),
       text("readability-draft-readiness"),
       text("readability-coverage"),
