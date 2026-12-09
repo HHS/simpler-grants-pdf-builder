@@ -1,12 +1,12 @@
 # CHANGED: add an alias so we can copy from this stage later
-FROM python:3.14-slim AS builder
+FROM python:3.14.11-slim AS builder
 
 # set work directory
 WORKDIR /app
 
 # Install system dependencies (Debian-based)
 # The --only-upgrade line patches fixable vulnerabilities in packages shipped by
-# python:3.14-slim before the base image is rebuilt. Upgrading is preferred over
+# python:3.14.11-slim before the base image is rebuilt. Upgrading is preferred over
 # adding .grype.yml entries because Debian fixes are available.
 # Remove packages from this line once the base image includes the fixed versions.
 # Last checked: 11/25/2026
