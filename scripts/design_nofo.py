@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start a review-only local NOFO design from Word and use its candidate tools."""
+"""Design a NOFO locally from Word and export a Builder design file."""
 
 import argparse
 import http.client
@@ -165,6 +165,28 @@ for filename, value in [
 ]:
     with os.fdopen(os.open(root / filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as f:
         f.write(value)
+"""
+
+EXPORT = """
+import os, sys
+from contextlib import redirect_stdout
+
+with redirect_stdout(sys.stderr):
+    import django
+    django.setup()
+    from django.core.exceptions import ValidationError
+    from nofos.design_candidate import DesignRequestError
+    from nofos.design_pilot_export import export_design
+    from users.models import BloomUser
+
+    owner = BloomUser.objects.get(email=os.environ["BUILDER_LOCAL_ACCOUNT"])
+    try:
+        payload = export_design(owner, *sys.argv[1:])
+    except DesignRequestError:
+        sys.exit(3)
+    except ValidationError:
+        sys.exit(4)
+sys.stdout.buffer.write(payload)
 """
 
 
@@ -396,6 +418,56 @@ def input_json(path):
     return json.loads(payload)
 
 
+def save_design_file(args, root, data):
+    out = args.out.absolute()
+    if out.suffix.lower() != ".json" or not out.parent.is_dir():
+        raise Done(
+            "Choose a .json file in an existing local folder.",
+            "Pass a new --out path in the approved folder for this design.",
+            2,
+        )
+    if os.path.lexists(out):
+        raise Done("Output already exists.", "Choose a new --out path.", 2)
+
+    # Reuse the ordinary exporter in the clean scratch profile, not the HTTP
+    # tools, reviewer login, or signing path. No connection to a receiver.
+    python = find_builder_python(args.python)
+    try:
+        result = subprocess.run(
+            [str(python), "-c", EXPORT, data["candidate"], args.revision],
+            cwd=REPO / "nofos",
+            env={**clean_env(root), "BUILDER_LOCAL_ACCOUNT": ACCOUNT},
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        raise Done(
+            "Could not run Builder's local export.",
+            "Keep the preview and check the local development Python.",
+        ) from None
+    if result.returncode == 3:
+        raise Done(
+            "Builder refused the requested revision.",
+            "Read the current candidate and verify its design before exporting again.",
+        )
+    if result.returncode == 4:
+        raise Done(
+            "This design could not be exported as an ordinary Builder file.",
+            "Keep the preview. Check the review page for unsupported assets, styles, or file limits.",
+        )
+    if result.returncode != 0:
+        raise Done(
+            "Builder could not read the local design for export.",
+            "Check the run and local development Python.",
+        )
+    try:
+        private_write(out, result.stdout)
+    except FileExistsError:
+        raise Done("Output already exists.", "Choose a new --out path.", 2) from None
+    output(status="design file ready", design_file=str(out))
+
+
 def main():
     if sys.argv[1:] in (["--version"], ["-v"], ["-V"]):
         print(VERSION)
@@ -410,7 +482,15 @@ def main():
         "--python", type=Path, help="Override automatic development Python discovery"
     )
     init.add_argument("--source", type=Path, required=True)
-    for command in ("read", "capabilities", "html", "preflight", "apply", "stop"):
+    for command in (
+        "read",
+        "capabilities",
+        "html",
+        "preflight",
+        "apply",
+        "export",
+        "stop",
+    ):
         child = sub.add_parser(command)
         child.add_argument("--run", type=Path, required=True)
         if command != "stop":
@@ -424,8 +504,14 @@ def main():
             child.add_argument("--proposal", type=Path, required=True)
         if command == "apply":
             child.add_argument("--preview", type=Path, required=True)
-        if command == "html":
+        if command in ("html", "export"):
             child.add_argument("--revision", required=True)
+        if command == "export":
+            child.add_argument(
+                "--python",
+                type=Path,
+                help="Override automatic development Python discovery",
+            )
     args = parser.parse_args()
     if not args.command:
         output(
@@ -443,6 +529,17 @@ def main():
     if args.command == "stop":
         stop_run(data, root)
         return
+    if args.command in ("html", "export") and not re.fullmatch(
+        r"[0-9a-f]{64}", args.revision
+    ):
+        raise Done(
+            "Expected a revision from read or apply.",
+            "Copy the exact revision returned by Builder.",
+            2,
+        )
+    if args.command == "export":
+        save_design_file(args, root, data)
+        return
     if args.out.parent.resolve() != root.resolve():
         raise Done(
             "Output must be inside this run directory.",
@@ -451,12 +548,6 @@ def main():
         )
     route, payload = args.command, None
     if route == "html":
-        if not re.fullmatch(r"[0-9a-f]{64}", args.revision):
-            raise Done(
-                "Expected a revision from read or apply.",
-                "Copy the exact revision returned by Builder.",
-                2,
-            )
         route += "?revision=" + args.revision
     if args.command in ("preflight", "apply"):
         payload = input_json(args.proposal)

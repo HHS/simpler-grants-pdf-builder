@@ -47,8 +47,15 @@ contain application dotenv files; use the
 The launcher looks for an existing Python
 environment; it doesn't install dependencies.
 
-Open the returned localhost review link and sign in using the local login
-note. The server stops after an hour, or on `python3 scripts/design_nofo.py
+For an exportable design, the skill saves the ordinary design file in a local
+output folder and separately returns the localhost HTML review link. The file
+uses the same validation as **Check and download design file** and survives
+stopping the preview server. Upload it yourself to a Builder that accepts
+ordinary design files and confirm [creation of an editable draft](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
+An unsupported design still has a local preview, but no ordinary design file.
+
+To use the optional preview, sign in using the local login note if prompted.
+The server stops after an hour, or on `python3 scripts/design_nofo.py
 stop --run <run>`. Candidate access can expire earlier. Stopping does not
 erase source bytes or other scratch files; the operator owns their cleanup.
 No signing identity or destination is configured by this launcher. Review is
