@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from bs4 import BeautifulSoup
@@ -42,7 +42,9 @@ class ReadabilityOverviewTests(TestCase):
             group="cdc",
         )
 
-    def checkpoint(self, nofo=None, value=100, complete=True, saved=True, offset=0):
+    def checkpoint(
+        self, nofo=None, value=100, complete=True, saved=True, offset=0, metrics=None
+    ):
         nofo = nofo or self.nofo
         score = NofoReadabilityScore.objects.create(
             nofo=nofo,
@@ -52,7 +54,8 @@ class ReadabilityOverviewTests(TestCase):
             input_contract_version=INPUT_CONTRACT_VERSION,
             is_complete=complete,
             result={
-                "metrics": {
+                "metrics": metrics
+                or {
                     "word_count": {
                         "status": "calculated" if complete else "unavailable",
                         "value": value if complete else None,
@@ -158,6 +161,77 @@ class ReadabilityOverviewTests(TestCase):
         self.assertEqual(by_id["flesch_kincaid_grade_level"]["value"], "Unavailable")
         self.assertEqual(
             by_id["passive_sentence_percentage"]["detail"], "No saved value"
+        )
+
+    def test_monthly_trends_use_one_latest_saved_result_per_nofo(self):
+        start = timezone.make_aware(datetime(2026, 10, 1))
+        offsets = iter(range(8))
+
+        def metrics(grade, passive):
+            def value(metric):
+                return {
+                    "status": "calculated" if metric is not None else "unavailable",
+                    "value": metric,
+                }
+
+            return {
+                "flesch_kincaid_grade_level": value(grade),
+                "passive_sentence_percentage": value(passive),
+            }
+
+        def save(nofo, saved_at, grade, passive):
+            checkpoint = self.checkpoint(
+                nofo, metrics=metrics(grade, passive), offset=next(offsets)
+            )
+            NofoReadabilityCheckpoint.objects.filter(pk=checkpoint.pk).update(
+                saved_at=saved_at
+            )
+
+        second_cdc_nofo = Nofo.objects.create(
+            title="Second synthetic CDC NOFO",
+            number="TEST-CDC-002",
+            opdiv="CDC",
+            group="cdc",
+        )
+        hrsa_nofo = Nofo.objects.create(
+            title="Synthetic HRSA NOFO",
+            number="TEST-HRSA-001",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        internal_nofo = Nofo.objects.create(
+            title="Synthetic internal NOFO",
+            number="TEST-BLOOM-001",
+            opdiv="CDC",
+            group="bloom",
+        )
+        october_early = timezone.make_aware(datetime(2026, 10, 5))
+        october_late = timezone.make_aware(datetime(2026, 10, 20))
+        november = timezone.make_aware(datetime(2026, 11, 5))
+
+        save(self.nofo, start - timedelta(seconds=1), 99, 99)
+        save(self.nofo, october_early, 8, 10)
+        save(self.nofo, october_late, 10, 20)
+        save(second_cdc_nofo, timezone.make_aware(datetime(2026, 10, 15)), 14, None)
+        save(self.nofo, november, 12, 30)
+        save(second_cdc_nofo, timezone.make_aware(datetime(2026, 11, 15)), 16, 40)
+        save(hrsa_nofo, october_late, 50, 50)
+        save(internal_nofo, october_late, 60, 60)
+
+        _summary, trends = reporting_summary_and_trends("cdc", start)
+        trend_points = {
+            trend["id"]: [
+                (point["month"].month, point["value"], point["count"])
+                for point in trend["points"]
+            ]
+            for trend in trends
+        }
+
+        self.assertEqual(
+            trend_points["flesch_kincaid_grade_level"], [(10, 12, 2), (11, 14, 2)]
+        )
+        self.assertEqual(
+            trend_points["passive_sentence_percentage"], [(10, 20, 1), (11, 35, 2)]
         )
 
     def test_bloomworks_and_staging_nofos_are_excluded(self):
