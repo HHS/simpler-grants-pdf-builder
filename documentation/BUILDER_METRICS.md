@@ -506,7 +506,7 @@ With a retention window set, delete older rows with
 
 ### Word downloads page
 
-Metrics viewers open it from **Word downloads** in the link row under the
+Bloom metrics viewers open it from **Word downloads** in the link row under the
 Usage & quality metrics title, or from **Review Word downloads** on the Word
 downloads card in Monthly trends (successful downloads per month). Both links
 and the page's **Back to usage & quality metrics** link keep the OpDiv filter.
@@ -527,5 +527,6 @@ form and pagination, so switching back to another source restores it. The
 by-source table's selected row and the Checker signed-in/public counts use the
 same filters as the totals above them. Bloomworks and staging
 downloads are excluded everywhere, as on the dashboard. Add
-`Accept: application/json` for the same figures as JSON. Screenshots:
+`Accept: application/json` for the same figures as JSON. This page and its
+dashboard card are unavailable to non-Bloom metrics viewers. Screenshots:
 [review evidence for #1432](review-evidence/1432/README.md).
