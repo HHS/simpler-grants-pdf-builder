@@ -162,6 +162,11 @@ class MetricsOpdivTests(TestCase):
         self.assertContains(
             html, 'id="metrics-group" aria-describedby="metrics-filter-hint" disabled'
         )
+        # Error-rate data still powers the Blocking import errors trend and
+        # drill-down; it is intentionally absent from the at-a-glance cards.
+        self.assertContains(html, 'title: "Blocking import errors"')
+        self.assertContains(html, '"errorRatePct": [50.0]')
+        self.assertNotContains(html, '["errorRate", "Error rate"]')
 
     def test_reports_eyebrow_precedes_the_dashboard_heading(self):
         self.authorize()
