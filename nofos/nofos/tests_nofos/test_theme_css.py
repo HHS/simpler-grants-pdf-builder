@@ -49,12 +49,31 @@ class SharedThemeHeadingSpacingTests(SimpleTestCase):
 
         uncommented_css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
 
+        def top_level_rules():
+            rule_start = 0
+            block_start = None
+            depth = 0
+
+            for index, char in enumerate(uncommented_css):
+                if char == ";" and depth == 0:
+                    rule_start = index + 1
+                elif char == "{":
+                    if depth == 0:
+                        selector = uncommented_css[rule_start:index].strip()
+                        block_start = index + 1
+                    depth += 1
+                elif char == "}":
+                    depth -= 1
+                    if depth == 0:
+                        yield selector, uncommented_css[block_start:index]
+                        rule_start = index + 1
+
         def declarations_for_selector(selector):
-            for rule_match in re.finditer(r"([^{}]+)\{([^{}]*)\}", uncommented_css):
-                selectors = {item.strip() for item in rule_match.group(1).split(",")}
+            for rule_selector, declarations in top_level_rules():
+                selectors = {item.strip() for item in rule_selector.split(",")}
                 if selector in selectors:
-                    return rule_match.group(2)
-            self.fail(f"No exact uncommented {selector} selector found")
+                    return declarations
+            self.fail(f"No exact shared {selector} selector found")
 
         body_heading_selectors = (
             "h1:first-child",
