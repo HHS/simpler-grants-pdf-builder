@@ -1154,10 +1154,12 @@ open Codex or Claude Code, attach a permitted Word document, and ask:
 with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
 for a first try.
 
-Open the local review link returned by the agent. If Builder asks you to sign
-in, use the local account details in the login note. You have up to one hour to
-review before the local server stops. No live NOFO is edited or created. The
-link is for HTML review, not a PDF proof or a transfer to another Builder.
+The agent returns a Builder design file when the design can be exported.
+[Import it as an editable draft](#task-design-handoff--import-a-reviewed-design-file)
+in a Builder that accepts ordinary design files. Nothing is uploaded by the
+agent. You can also open the optional local HTML preview and use the local
+login note if asked to sign in. The preview ends when the local server stops;
+the exported file stays where it was saved. The preview is not a PDF proof.
 See [chat-first setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#start-from-word-in-codex-or-claude-code).
 
 <a id="task-design-pilot-import"></a>

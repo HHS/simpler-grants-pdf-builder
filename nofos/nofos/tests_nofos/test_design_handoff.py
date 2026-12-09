@@ -1,7 +1,13 @@
 import json
+import os
+import subprocess
+import sys
 import tempfile
+import time
+from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 from constance.test import override_config
@@ -110,6 +116,135 @@ class DesignHandoffTests(TestCase):
 
     def confirm(self, token):
         return self.client.post(self.url, {"action": "confirm", "preview_token": token})
+
+    @override_settings(DESIGN_HANDOFF_RECEIVER=("", "", ""))
+    def test_launcher_file_opens_as_editable_draft_after_preview_stops(self):
+        repo = Path(__file__).resolve().parents[3]
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        fixture = "nofos/nofos/fixtures/design_pilot/full_fy27_review.docx"
+
+        def cli(*args, check=True):
+            return subprocess.run(
+                [sys.executable, "scripts/design_nofo.py", *args],
+                cwd=repo,
+                env={**os.environ, "TMPDIR": str(work)},
+                capture_output=True,
+                text=True,
+                check=check,
+                timeout=180,
+            )
+
+        start = dict(
+            (key, json.loads(value))
+            for key, value in (
+                line.split(": ", 1)
+                for line in cli("start", "--source", fixture).stdout.splitlines()
+            )
+        )
+        run = Path(start["run"])
+        self.addCleanup(cli, "stop", "--run", run, check=False)
+        cli("read", "--run", run, "--out", run / "before.json")
+        before = json.loads((run / "before.json").read_text())
+        checklist = next(
+            section
+            for section in before["content"]["sections"]
+            if any(s["name"] == "Application checklist" for s in section["subsections"])
+        )
+        proposal = run / "proposal.json"
+        proposal.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "expected_revision": before["revision"],
+                    "changes": [
+                        {
+                            "operation": "set_table_width",
+                            "section_id": checklist["id"],
+                            "value": True,
+                            "reason": "Make the application checklist easier to scan.",
+                        }
+                    ],
+                }
+            )
+        )
+        preview = run / "preview.json"
+        cli("preflight", "--run", run, "--proposal", proposal, "--out", preview)
+        cli(
+            "apply",
+            "--run",
+            run,
+            "--proposal",
+            proposal,
+            "--preview",
+            preview,
+            "--out",
+            run / "saved.json",
+        )
+        saved = json.loads((run / "saved.json").read_text())
+        output = work / "application-builder-design.json"
+
+        def export(revision, *, check=True):
+            return cli(
+                "export",
+                "--run",
+                run,
+                "--revision",
+                revision,
+                "--out",
+                output,
+                check=check,
+            )
+
+        self.assertNotEqual(export(before["revision"], check=False).returncode, 0)
+        self.assertFalse(output.exists())
+        self.assertIn("design file ready", export(saved["revision"]).stdout)
+        artifact = output.read_bytes()
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertNotEqual(export(saved["revision"], check=False).returncode, 0)
+        self.assertEqual(output.read_bytes(), artifact)
+
+        cli("stop", "--run", run)
+        url = urlsplit(start["review_url"])
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            connection = HTTPConnection(url.hostname, url.port, timeout=1)
+            try:
+                connection.connect()
+            except ConnectionRefusedError:
+                break
+            finally:
+                connection.close()
+            time.sleep(0.05)
+        else:
+            self.fail("The source preview was still running.")
+
+        response = self.client.post(
+            self.url,
+            {
+                "action": "preview",
+                "handoff": SimpleUploadedFile(output.name, output.read_bytes()),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Nofo.objects.exists())
+        self.assertEqual(self.confirm(response.context["token"]).status_code, 302)
+        draft = Nofo.objects.get()
+        self.assertEqual(draft.status, "draft")
+        self.assertEqual(draft.group, self.user.group)
+        source_bodies = [
+            (s["name"], s["body"])
+            for section in before["content"]["sections"]
+            for s in section["subsections"]
+        ]
+        received_bodies = [
+            (s.name, s.body)
+            for section in draft.sections.order_by("order")
+            for s in section.subsections.order_by("order")
+        ]
+        self.assertEqual(received_bodies, source_bodies)
+        self.assertIn(
+            host.WIDTH_CLASS, draft.sections.get(name=checklist["name"]).html_class
+        )
 
     def test_preserves_editable_introduction_and_native_table_width_markers(self):
         data = v2_package()
