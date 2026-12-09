@@ -886,13 +886,15 @@ The comparison page is a child page: its H1 is **Passive sentence comparisons**
 and its shared back-arrow reads **Back to Readability Checker usage**. It does
 not repeat the usage/comparison links as peer tabs.
 
-The Word downloads page (#1432) follows the same pattern. Usage & quality
-metrics links to it from the bold text row under its title (**Readability
-metrics | Readability Checker usage | Word downloads**) and from **Review Word
-downloads** on its Monthly trends card. Its back-arrow reads **Back to usage &
-quality metrics**. All three carry the selected OpDiv (`?group=`), and the
-main page's script updates the row link when the OpDiv filter changes. The
-Word downloads page has no related-links row of its own.
+The Word downloads page (#1432) follows the same pattern for Bloom metrics
+viewers. Usage & quality metrics links to it from the bold text row under its
+title (**Readability metrics | Readability Checker usage | Word downloads**) and
+from **Review Word downloads** on its Monthly trends card. Its back-arrow reads
+**Back to usage & quality metrics**. All three carry the selected OpDiv
+(`?group=`), and the main page's script updates the row link when the OpDiv
+filter changes. The Word downloads page, its card, and its navigation link are
+not available to non-Bloom metrics viewers. The page has no related-links row
+of its own.
 
 Pass the title, back_text and back_href to the shared include with **only**;
 report subpages also pass `eyebrow="Reports"`.
