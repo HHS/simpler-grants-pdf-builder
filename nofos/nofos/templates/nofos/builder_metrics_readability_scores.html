@@ -8,10 +8,6 @@
   .metrics-filter { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
   .metrics-filter .usa-select { max-width: 100%; }
   .metrics-filter-control { width: 24rem; max-width: 100%; }
-  .readability-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
-  .readability-summary-card { display: flex; flex-direction: column; min-height: 10.5rem; }
-  .readability-summary-card__label { min-height: 3rem; }
-  .readability-summary-card__value { margin-top: auto; }
   .metrics-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
   .metrics-chart-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
   .metrics-chart-card h3 { font-size: .95rem; font-weight: 700; margin: 0; }
@@ -54,9 +50,23 @@
 {% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group selected_group_label=selected_group_label metrics_scope_locked=metrics_scope_locked hint="Selecting an OpDiv reloads this page with that group's saved readability results." only %}
 <section class="margin-y-4">
   <h2>FY {{ fiscal_year }} portfolio summary</h2>
-  <div class="readability-summary">
-    <div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">NOFOs with saved results</div><div class="readability-summary-card__value font-heading-lg">{{ scores_page.paginator.count }}</div><div class="font-sans-xs">In the selected OpDiv scope</div></div>
-    {% for item in portfolio_summary %}<div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">{{ item.label }}</div><div class="readability-summary-card__value font-heading-lg">{{ item.value }}</div><div class="font-sans-xs">{{ item.detail }}</div></div>{% endfor %}
+  <div class="grid-row grid-gap-2">
+    <div class="tablet:grid-col-6 desktop:grid-col-3 margin-bottom-2">
+      <div class="border-1px border-base-lighter radius-md padding-2 height-full">
+        <div class="font-sans-2xs text-bold">NOFOs with saved results</div>
+        <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ scores_page.paginator.count }}</div>
+        <div class="font-sans-2xs text-base-dark margin-top-05">In the selected OpDiv scope</div>
+      </div>
+    </div>
+    {% for item in portfolio_summary %}
+    <div class="tablet:grid-col-6 desktop:grid-col-3 margin-bottom-2">
+      <div class="border-1px border-base-lighter radius-md padding-2 height-full">
+        <div class="font-sans-2xs text-bold">{{ item.label }}</div>
+        <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ item.value }}</div>
+        <div class="font-sans-2xs text-base-dark margin-top-05">{{ item.detail }}</div>
+      </div>
+    </div>
+    {% endfor %}
   </div>
 </section>
 <section class="margin-y-4">
