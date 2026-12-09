@@ -432,7 +432,7 @@ def main():
             bin=str(SCRIPT).replace(str(Path.home()), "~", 1),
             description=__doc__,
             status="no run selected",
-            help="local_builder.py start --repo <checkout> --python <python> --source <file.docx>",
+            help="python3 scripts/design_nofo.py start --source <file.docx>",
         )
         return
     if args.command == "start":
