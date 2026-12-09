@@ -365,8 +365,50 @@ class ReadabilityOverviewTests(TestCase):
             f"FY {expected_fiscal_year} portfolio summary", response.content.decode()
         )
         self.assertIn("Typical word count", response.content.decode())
+        self.assertIn("Typical Flesch-Kincaid Grade Level", response.content.decode())
+        self.assertIn(
+            '"label": "Flesch-Kincaid Grade Level"', response.content.decode()
+        )
         self.assertIn("Monthly readability trends", response.content.decode())
         self.assertIn("Saved readability metrics by NOFO", response.content.decode())
+        self.assertIn("readability-metrics-tooltip", response.content.decode())
+        self.assertIn("pointer-events: none", response.content.decode())
+        self.assertIn("max-width: calc(100vw - 1rem)", response.content.decode())
+        self.assertIn(
+            "#readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }",
+            response.content.decode(),
+        )
+        self.assertIn(
+            "#readability-metrics-tooltip { display: none !important; }",
+            response.content.decode(),
+        )
+        self.assertIn('class="metrics-hit-target"', response.content.decode())
+        self.assertIn(
+            'tooltip.addEventListener("mouseenter", keepTipVisible)',
+            response.content.decode(),
+        )
+        self.assertIn(
+            'document.addEventListener("keydown", function (event)',
+            response.content.decode(),
+        )
+        self.assertIn(
+            'if (event.key === "Escape") hideTip()', response.content.decode()
+        )
+        self.assertIn(
+            "window.innerWidth - rect.width - TOOLTIP_MARGIN", response.content.decode()
+        )
+        self.assertIn(
+            "window.innerHeight - rect.height - TOOLTIP_MARGIN",
+            response.content.decode(),
+        )
+        self.assertIn("<summary><span>View monthly data", response.content.decode())
+        summary_cards = soup.select(".grid-row.grid-gap-2 .height-full")
+        self.assertEqual(len(summary_cards), 4)
+        for card in summary_cards:
+            self.assertIsNotNone(card.select_one(".font-sans-2xs.text-bold"))
+            self.assertIsNotNone(
+                card.select_one(".font-heading-lg.line-height-sans-2.margin-top-05")
+            )
 
     def test_report_respects_the_opdiv_filter_for_summary_and_rows(self):
         self.checkpoint(value=200)
@@ -472,6 +514,7 @@ class ReadabilityOverviewTests(TestCase):
         self.assertNotIn("Current status", headers)
         self.assertNotIn("Flesch Reading Ease", headers)
         self.assertIn("Change from previous save", headers)
+        self.assertIn("Flesch-Kincaid Grade Level", headers)
         self.assertNotIn(
             "Some metrics unavailable", soup.select_one("tbody th").get_text()
         )
