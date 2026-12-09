@@ -29,6 +29,33 @@ disabled, then uses Builder's own structural and OpDiv validation. The standalon
 readability uploader retains its existing recognition policy. Source documents do
 not choose the owning user/group or grant additional operations.
 
+## Start from Word in Codex or Claude Code
+
+Open a trusted Builder checkout with the project's existing development
+dependencies. Attach a permitted `.docx` (up to 1 MB) in a new chat and say
+**“Design my NOFO.”** The checkout ships the
+[design-nofo skill](../../.agents/skills/design-nofo/SKILL.md) for both clients.
+Opening the skill's GitHub URL only lets you read the instructions; it does
+not install the skill or run Builder. For practice, use
+[`full_fy27_review.docx`](../../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx).
+
+The skill uses `python3 scripts/design_nofo.py start --source /path/to/file.docx`
+and the existing candidate tools. It doesn't need an existing candidate,
+manual key creation, or a separate workstation skill. The checkout must not
+contain application dotenv files; use the
+[development dependency setup](../LOCAL_DEVELOPMENT.md#dependencies-for-local-word-design).
+The launcher looks for an existing Python
+environment; it doesn't install dependencies.
+
+Open the returned localhost review link and sign in using the local login
+note. The server stops after an hour, or on `python3 scripts/design_nofo.py
+stop --run <run>`. Candidate access can expire earlier. Stopping does not
+erase source bytes or other scratch files; the operator owns their cleanup.
+No signing identity or destination is configured by this launcher. Review is
+HTML only. For documents whose approved handling requires a separate operator
+workspace, use the scoped interface from outside that workspace; the
+same-user launcher doesn't isolate the operator's files or credentials.
+
 <a id="run-locally-with-invented-documents-only"></a>
 
 ## Run the isolated local workspace

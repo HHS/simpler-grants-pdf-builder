@@ -40,7 +40,7 @@ review-only candidates and did not sign, transfer, or publish them.
   typography, surrounding styles, and original and imported content were
   unchanged. The saved HTML matched the inspected preflight byte for byte.
 
-The [agent skill](../../../.agents/skills/iterate-nofo-design/SKILL.md) treats
+The [agent skill](../../../.agents/skills/design-nofo/SKILL.md) treats
 these results as HTML verification only. Print media computed styles do not
 verify DocRaptor page breaks. A matching baseline and revised PDF from the
 existing Builder preview flow are still needed to verify pagination.

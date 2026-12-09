@@ -11,7 +11,7 @@ shared-environment or production operating approval.
 - [Operation rules](DESIGN_CANDIDATE_OPERATIONS.md) — In-memory presentation operations and their integration boundary.
 - [Local host](DESIGN_PILOT_LOCAL_HOST.md) — Synthetic upload, candidate persistence and revision-bound HTML review.
 - [Candidate-only interface](DESIGN_CANDIDATE_INTERFACE.md) — Expiring/revocable access to one candidate.
-- [Iterate a NOFO design skill](../../.agents/skills/iterate-nofo-design/SKILL.md) — Agent workflow for a scoped candidate, with operator-returned PDF review when available.
+- [Design a NOFO from Word](../../.agents/skills/design-nofo/SKILL.md) — Start and design a local candidate from a Word file in a Builder checkout, or refine an existing scoped candidate.
 - [Candidate review](DESIGN_CANDIDATE_REVIEW.md) — Findings and human warning acknowledgments.
 - [Bounded fidelity evidence](DESIGN_FIDELITY_EVIDENCE.md) — Converted-content observations and direct local-resource checks; not complete source fidelity.
 - [Metadata provenance](DESIGN_METADATA_PROVENANCE.md) — Recognized block consumption and saved-field evidence; not independent Word extraction.
