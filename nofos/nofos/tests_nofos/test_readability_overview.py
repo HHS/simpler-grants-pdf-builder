@@ -165,7 +165,7 @@ class ReadabilityOverviewTests(TestCase):
 
     def test_monthly_trends_use_one_latest_saved_result_per_nofo(self):
         start = timezone.make_aware(datetime(2026, 10, 1))
-        offsets = iter(range(8))
+        offsets = iter(range(9))
 
         def metrics(grade, passive):
             def value(metric):
@@ -193,6 +193,12 @@ class ReadabilityOverviewTests(TestCase):
             opdiv="CDC",
             group="cdc",
         )
+        third_cdc_nofo = Nofo.objects.create(
+            title="Third synthetic CDC NOFO",
+            number="TEST-CDC-003",
+            opdiv="CDC",
+            group="cdc",
+        )
         hrsa_nofo = Nofo.objects.create(
             title="Synthetic HRSA NOFO",
             number="TEST-HRSA-001",
@@ -215,10 +221,12 @@ class ReadabilityOverviewTests(TestCase):
         save(second_cdc_nofo, timezone.make_aware(datetime(2026, 10, 15)), 14, None)
         save(self.nofo, november, 12, 30)
         save(second_cdc_nofo, timezone.make_aware(datetime(2026, 11, 15)), 16, 40)
+        save(third_cdc_nofo, timezone.make_aware(datetime(2026, 11, 20)), 100, 90)
         save(hrsa_nofo, october_late, 50, 50)
         save(internal_nofo, october_late, 60, 60)
 
-        _summary, trends = reporting_summary_and_trends("cdc", start)
+        summary, trends = reporting_summary_and_trends("cdc", start)
+        summary_by_id = {item["id"]: item for item in summary}
         trend_points = {
             trend["id"]: [
                 (point["month"].month, point["value"], point["count"])
@@ -228,11 +236,19 @@ class ReadabilityOverviewTests(TestCase):
         }
 
         self.assertEqual(
-            trend_points["flesch_kincaid_grade_level"], [(10, 12, 2), (11, 14, 2)]
+            trend_points["flesch_kincaid_grade_level"],
+            [(10, 12, 2), (11, 128 / 3, 3)],
         )
         self.assertEqual(
-            trend_points["passive_sentence_percentage"], [(10, 20, 1), (11, 35, 2)]
+            trend_points["passive_sentence_percentage"],
+            [(10, 20, 1), (11, 160 / 3, 3)],
         )
+        self.assertEqual(summary_by_id["flesch_kincaid_grade_level"]["value"], "16.0")
+        self.assertEqual(
+            summary_by_id["flesch_kincaid_grade_level"]["detail"],
+            "Latest saved value · 3 NOFOs",
+        )
+        self.assertEqual(summary_by_id["passive_sentence_percentage"]["value"], "40.0%")
 
     def test_bloomworks_and_staging_nofos_are_excluded(self):
         self.checkpoint()
