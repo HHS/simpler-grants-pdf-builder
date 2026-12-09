@@ -234,7 +234,10 @@ class WordDownloadMetricsPageTests(TestCase):
         self.assertEqual(len(second.context["metrics"]["recent_attempts"]), 1)
 
 
-@override_config(WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED=True)
+@override_config(
+    WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED=True,
+    HHS_NOFO_METRICS_ENABLED=True,
+)
 class ScopedWordDownloadMetricsTests(TestCase):
     def setUp(self):
         self.url = reverse("nofos:builder_metrics_word_downloads")
@@ -262,7 +265,11 @@ class ScopedWordDownloadMetricsTests(TestCase):
         navigation = BeautifulSoup(dashboard.content, "html.parser").select_one(
             "nav.metrics-other-pages"
         )
-        self.assertIsNone(navigation)
+        self.assertEqual(
+            [link.get_text(strip=True) for link in navigation.find_all("a")],
+            ["Readability metrics"],
+        )
+        self.assertNotIn("|", navigation.get_text())
 
 
 @override_config(HHS_NOFO_METRICS_ENABLED=True)

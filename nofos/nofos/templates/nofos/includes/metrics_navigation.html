@@ -6,7 +6,9 @@
     {% else %}
     {% if readability_metrics_enabled %}
     <a href="{% url 'nofos:builder_metrics_readability_scores' %}">Readability metrics</a>
+    {% if central_metrics_available %}
     <span aria-hidden="true"> | </span>
+    {% endif %}
     {% endif %}
     {% if central_metrics_available %}
     <a href="{% url 'nofos:builder_metrics_readability_pilot' %}">Readability Checker usage</a>
