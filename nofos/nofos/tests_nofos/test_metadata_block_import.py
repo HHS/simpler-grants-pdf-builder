@@ -675,7 +675,7 @@ class MetadataWordImportTests(TestCase):
 
     def test_metadata_h1_does_not_change_program_heading_resolution(self):
         with patch(
-            "nofos.views.parse_uploaded_file_as_html_string",
+            "nofos.import_preparation.parse_uploaded_file_as_html_string",
             return_value=(
                 "<h2>Program</h2><h3>Summary</h3><p>Keep program content.</p>"
                 "<h1>Metadata</h1><p>OpDiv: HHS</p><p>Agency: Captured agency</p>"
@@ -726,7 +726,7 @@ class MetadataWordImportTests(TestCase):
 
     def test_word_bookmarks_into_consumed_heading_and_fields_become_plain_text(self):
         with patch(
-            "nofos.views.parse_uploaded_file_as_html_string",
+            "nofos.import_preparation.parse_uploaded_file_as_html_string",
             return_value=(
                 '<h2>Program</h2><p><a href="#metadata-bookmark">Metadata link</a> '
                 '<a href="#field-bookmark">Field link</a></p>'

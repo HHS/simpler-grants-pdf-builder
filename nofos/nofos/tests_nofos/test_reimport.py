@@ -629,7 +629,7 @@ class ImportAttemptReimportLoggingTests(TestCase):
         self.assertEqual(attempt.error_code, "")
         self.assertEqual(attempt.user, self.user)
 
-    @patch("nofos.views.parse_uploaded_file_as_html_string")
+    @patch("nofos.import_preparation.parse_uploaded_file_as_html_string")
     def test_reimport_parsing_failure_is_logged_as_reimport_against_current_nofo(
         self, parse_file
     ):
