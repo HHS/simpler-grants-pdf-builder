@@ -164,5 +164,6 @@ class BasicInformationSpacingTests(TestCase):
         children = [child for child in contents.children if child.name]
 
         self.assertEqual(children[0].name, "svg")
+        self.assertEqual(children[0].get("aria-hidden"), "true")
         self.assertEqual(children[1].name, "h4")
         self.assertEqual(children[1].get_text(strip=True), self.icon_callout.name + "?")
