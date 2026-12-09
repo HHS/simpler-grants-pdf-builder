@@ -373,6 +373,7 @@ class ReadabilityOverviewTests(TestCase):
         self.assertIn("Saved readability metrics by NOFO", response.content.decode())
         self.assertIn("readability-metrics-tooltip", response.content.decode())
         self.assertIn("pointer-events: none", response.content.decode())
+        self.assertIn("max-width: calc(100vw - 1rem)", response.content.decode())
         self.assertIn(
             "#readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }",
             response.content.decode(),
@@ -384,6 +385,20 @@ class ReadabilityOverviewTests(TestCase):
         self.assertIn('class="metrics-hit-target"', response.content.decode())
         self.assertIn(
             'tooltip.addEventListener("mouseenter", keepTipVisible)',
+            response.content.decode(),
+        )
+        self.assertIn(
+            'document.addEventListener("keydown", function (event)',
+            response.content.decode(),
+        )
+        self.assertIn(
+            'if (event.key === "Escape") hideTip()', response.content.decode()
+        )
+        self.assertIn(
+            "window.innerWidth - rect.width - TOOLTIP_MARGIN", response.content.decode()
+        )
+        self.assertIn(
+            "window.innerHeight - rect.height - TOOLTIP_MARGIN",
             response.content.decode(),
         )
         self.assertIn("<summary><span>View monthly data", response.content.decode())

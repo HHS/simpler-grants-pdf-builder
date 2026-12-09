@@ -22,8 +22,8 @@
     position: fixed; pointer-events: none; z-index: 50;
     background: var(--color--usa-link-hover); color: #fff;
     font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.6rem; border-radius: 4px;
-    opacity: 0; transform: translate(-50%, -100%); transition: opacity 0.08s ease;
-    white-space: nowrap;
+    max-width: calc(100vw - 1rem); opacity: 0; transition: opacity 0.08s ease;
+    white-space: normal;
   }
   #readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }
   #readability-metrics-tooltip .sub { display: block; font-weight: 500; opacity: 0.85; font-size: 0.7rem; }
@@ -140,6 +140,7 @@
     function monthLabel(month, short) { return new Intl.DateTimeFormat("en-US", { month: "short", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" }).format(new Date(month)); }
     var tooltip = document.getElementById("readability-metrics-tooltip");
     var tooltipHideTimer = null;
+    var TOOLTIP_MARGIN = 8;
     function keepTipVisible() {
       window.clearTimeout(tooltipHideTimer);
       tooltipHideTimer = null;
@@ -148,14 +149,37 @@
       keepTipVisible();
       tooltip.querySelector(".main").textContent = title;
       tooltip.querySelector(".sub").textContent = detail;
-      tooltip.style.left = event.clientX + "px";
-      tooltip.style.top = event.clientY + "px";
+      // Reveal it at a neutral position first so its wrapped dimensions can be
+      // measured before clamping it to the viewport.
+      tooltip.style.left = "0px";
+      tooltip.style.top = "0px";
       tooltip.classList.add("show");
+      var rect = tooltip.getBoundingClientRect();
+      var left = Math.max(
+        TOOLTIP_MARGIN,
+        Math.min(
+          event.clientX - rect.width / 2,
+          window.innerWidth - rect.width - TOOLTIP_MARGIN
+        )
+      );
+      var top = event.clientY - rect.height - TOOLTIP_MARGIN;
+      if (top < TOOLTIP_MARGIN) {
+        top = Math.min(
+          event.clientY + TOOLTIP_MARGIN,
+          window.innerHeight - rect.height - TOOLTIP_MARGIN
+        );
+      }
+      tooltip.style.left = left + "px";
+      tooltip.style.top = Math.max(TOOLTIP_MARGIN, top) + "px";
+    }
+    function hideTip() {
+      keepTipVisible();
+      tooltip.classList.remove("show");
     }
     function scheduleTipHide() {
       keepTipVisible();
       tooltipHideTimer = window.setTimeout(function () {
-        tooltip.classList.remove("show");
+        hideTip();
       }, 250);
     }
     data.forEach(function (trend) {
@@ -196,6 +220,9 @@
     });
     tooltip.addEventListener("mouseenter", keepTipVisible);
     tooltip.addEventListener("mouseleave", scheduleTipHide);
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideTip();
+    });
     var printedDetails = null;
     window.addEventListener("beforeprint", function () {
       if (printedDetails !== null) return;
