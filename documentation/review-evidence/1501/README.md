@@ -10,9 +10,11 @@ existing 15px top padding; they do not verify a deployed PDF export.
 | --- | --- |
 | ![Before: the heading has its 15px heading margin in addition to the callout padding](before.png) | ![After: the heading starts at the callout padding](after.png) |
 
-The icon-callout pair uses a `#### Questions?` body heading. The decorative
-contact SVG is the first child, so the heading is its immediate sibling rather
-than the first child of the contents container.
+The icon-callout pair uses a `#### Questions?` body heading and a paragraph
+that wraps. The decorative contact SVG is the first child, so the heading is
+its immediate sibling rather than the first child of the contents container.
+The after image also top-aligns that heading instead of vertically centering it
+against the wrapped paragraph.
 
 | Icon callout before | Icon callout after |
 | --- | --- |

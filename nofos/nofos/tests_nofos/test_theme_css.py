@@ -52,10 +52,12 @@ class SharedThemeHeadingSpacingTests(SimpleTestCase):
         rule = css[rule_start : css.index("}", rule_start)]
 
         self.assertIn("margin-top: 0", rule)
-        self.assertIn(
-            '.callout-box--icon .callout-box--contents > svg[aria-hidden="true"]:first-child + h4',
-            css,
-        )
+        icon_selector = '.callout-box--icon .callout-box--contents > svg[aria-hidden="true"]:first-child + h4'
+        icon_rule_start = css.index(icon_selector)
+        icon_rule = css[icon_rule_start : css.index("}", icon_rule_start)]
+
+        self.assertIn("margin-top: 0", icon_rule)
+        self.assertIn("align-self: flex-start", icon_rule)
 
 
 class BasicInformationSpacingTests(TestCase):
