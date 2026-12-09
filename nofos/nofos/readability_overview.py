@@ -166,7 +166,6 @@ def readability_overview_page(page_number, group="all", start=None):
     if documents:
         query = (
             checkpoint_queryset()
-            .filter(saved_at__gte=start)
             .filter(score__nofo_id__in=[nofo.pk for nofo in documents])
             .annotate(
                 position=Window(
@@ -183,8 +182,8 @@ def readability_overview_page(page_number, group="all", start=None):
     rows = []
     for nofo in documents:
         pair = recent[nofo.pk]
-        # A concurrent deletion can remove the checkpoints after pagination.
-        if not pair:
+        # A concurrent deletion can remove the fiscal-year saves after pagination.
+        if not pair or pair[0]["saved_at"] < start:
             continue
         rows.append(
             {

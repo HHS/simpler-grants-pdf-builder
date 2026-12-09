@@ -119,6 +119,24 @@ class ReadabilityOverviewTests(TestCase):
         self.assertFalse(rows[0]["latest"]["is_complete"])
         self.assertEqual(rows[0]["latest"]["metrics"][0]["display"], "Unavailable")
 
+    def test_overview_compares_with_the_previous_fiscal_year_checkpoint(self):
+        start = fiscal_year_start()
+        previous = self.checkpoint(value=120)
+        NofoReadabilityCheckpoint.objects.filter(pk=previous.pk).update(
+            saved_at=start - timedelta(seconds=1)
+        )
+        _, rows = readability_overview_page(None, group="cdc", start=start)
+        self.assertEqual(rows, [])
+
+        current = self.checkpoint(value=100, offset=1)
+        NofoReadabilityCheckpoint.objects.filter(pk=current.pk).update(saved_at=start)
+        _, rows = readability_overview_page(None, group="cdc", start=start)
+
+        (row,) = rows
+        self.assertEqual(row["count"], 1)
+        self.assertEqual(row["latest"]["id"], current.pk)
+        self.assertEqual(row["latest"]["change_summary"]["improved"], 1)
+
     def test_portfolio_summary_has_the_four_requested_cards(self):
         self.assertSetEqual(
             set(SUMMARY_METRIC_IDS),
