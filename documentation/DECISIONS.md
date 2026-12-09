@@ -19,7 +19,8 @@ drill-down.
 **Decision:**
 
 - Remove only the **Error rate** card from the overview for every reports
-  viewer, leaving six cards when recorded editing time is off.
+  viewer, leaving five cards when recorded editing time is off (six when it is
+  on).
 - Keep **Warnings per import** in the overview.
 - Keep the error-rate data, **Blocking import errors** monthly trend, and
   **Review import errors** page unchanged so viewers can investigate failures.
