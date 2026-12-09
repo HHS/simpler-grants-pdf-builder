@@ -1,5 +1,6 @@
 import re
 
+from bs4 import BeautifulSoup
 from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
@@ -37,6 +38,21 @@ class SharedThemeHeadingSpacingTests(SimpleTestCase):
         self.assertIsNotNone(rule_match, "No empty-tagline intro rule found")
         self.assertIn("margin-bottom: 25px", rule_match.group(1))
 
+    def test_callout_body_heading_starts_at_the_box_padding(self):
+        css_path = finders.find("theme-base.css")
+        self.assertIsNotNone(
+            css_path, "theme-base.css not found by staticfiles finders"
+        )
+
+        with open(css_path, encoding="utf-8") as css_file:
+            css = css_file.read()
+
+        selector = ".callout-box--contents > h4:first-child"
+        rule_start = css.index(selector)
+        rule = css[rule_start : css.index("}", rule_start)]
+
+        self.assertIn("margin-top: 0", rule)
+
 
 class BasicInformationSpacingTests(TestCase):
     def setUp(self):
@@ -72,6 +88,14 @@ class BasicInformationSpacingTests(TestCase):
             body="Resource details",
             order=2,
         )
+        self.callout = Subsection.objects.create(
+            section=section,
+            name="Callout title",
+            tag="h4",
+            body="#### Callout body heading\n\nCallout body text.",
+            callout_box=True,
+            order=3,
+        )
         self.url = reverse("nofos:nofo_view", kwargs={"pk": self.nofo.pk})
 
     def test_empty_tagline_adds_intro_spacing_class(self):
@@ -93,3 +117,22 @@ class BasicInformationSpacingTests(TestCase):
         self.assertContains(response, 'class="section--content--intro"')
         self.assertNotContains(response, "section--content--intro--without-tagline")
         self.assertContains(response, 'class="nofo--tagline"')
+
+    def test_callout_body_heading_is_distinct_from_the_subsection_title(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        soup = BeautifulSoup(response.content, "html.parser")
+        body_heading = soup.select_one(".callout-box--contents > h4:first-child")
+        callout = body_heading.find_parent(class_="callout-box")
+
+        self.assertEqual(
+            callout.find(class_="callout-box--title", recursive=False).get_text(
+                strip=True
+            ),
+            self.callout.name,
+        )
+        self.assertEqual(
+            body_heading.get_text(strip=True),
+            "Callout body heading",
+        )

@@ -1057,6 +1057,16 @@ section.section .section--title-page::before {
   margin-top: 0;
 }
 
+.callout-box--contents > h1:first-child,
+.callout-box--contents > h2:first-child,
+.callout-box--contents > h3:first-child,
+.callout-box--contents > h4:first-child,
+.callout-box--contents > h5:first-child,
+.callout-box--contents > h6:first-child,
+.callout-box--contents > div[role="heading"]:first-child {
+  margin-top: 0;
+}
+
 .callout-box--contents p:last-of-type {
   margin-bottom: 0;
 }
