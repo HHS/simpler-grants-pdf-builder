@@ -42,6 +42,8 @@ uses the latest saved checkpoint per NOFO in that period and shows the count of
 NOFOs with results plus typical word count, Flesch-Kincaid grade level, and
 passive sentences. Monthly trend tables use the latest saved checkpoint per
 NOFO/month, so repeated saves in a month do not overweight a NOFO.
+The change shown for each NOFO compares its latest save with the immediately
+preceding save, even if that save was in the prior fiscal year.
 
 Select a row to open **Saved readability snapshots** for that NOFO. For a
 reporting-capable viewer, the return link goes back to saved readability metrics
