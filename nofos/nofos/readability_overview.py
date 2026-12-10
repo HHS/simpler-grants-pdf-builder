@@ -72,6 +72,9 @@ def reporting_summary_and_trends(group, start):
     display_labels = dict(DISPLAY_METRICS)
     for metric_id in SUMMARY_METRIC_IDS:
         label = display_labels[metric_id]
+        summary_label = (
+            label if metric_id == "flesch_kincaid_grade_level" else label.lower()
+        )
         values = [
             value
             for row in latest_rows
@@ -92,7 +95,7 @@ def reporting_summary_and_trends(group, start):
         summary.append(
             {
                 "id": metric_id,
-                "label": f"Typical {label.lower()}",
+                "label": f"Typical {summary_label}",
                 "value": display,
                 "detail": detail,
             }

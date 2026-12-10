@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.generic import TemplateView
 
 from .metrics import eligible_word_downloads, opdiv_choices
-from .mixins import MetricsViewerRequiredMixin
+from .mixins import CentralMetricsViewerRequiredMixin
 from .models import WordDownloadAttempt
 from .word_download_metrics import retention_days
 
@@ -70,7 +70,7 @@ def _percentile(attempts, total, fraction):
     return values[0] if values else None
 
 
-class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
+class WordDownloadMetricsView(CentralMetricsViewerRequiredMixin, TemplateView):
     template_name = "nofos/builder_metrics_word_downloads.html"
     attempts_per_page = 50
 

@@ -8,10 +8,6 @@
   .metrics-filter { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
   .metrics-filter .usa-select { max-width: 100%; }
   .metrics-filter-control { width: 24rem; max-width: 100%; }
-  .readability-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
-  .readability-summary-card { display: flex; flex-direction: column; min-height: 10.5rem; }
-  .readability-summary-card__label { min-height: 3rem; }
-  .readability-summary-card__value { margin-top: auto; }
   .metrics-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
   .metrics-chart-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
   .metrics-chart-card h3 { font-size: .95rem; font-weight: 700; margin: 0; }
@@ -22,9 +18,18 @@
   .metrics-data-table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
   .metrics-data-table caption { text-align: left; font-weight: 700; }
   .metrics-data-table th, .metrics-data-table td { text-align: left; padding: .25rem; }
+  #readability-metrics-tooltip {
+    position: fixed; pointer-events: none; z-index: 50;
+    background: var(--color--usa-link-hover); color: #fff;
+    font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.6rem; border-radius: 4px;
+    max-width: calc(100vw - 1rem); opacity: 0; transition: opacity 0.08s ease;
+    white-space: normal;
+  }
+  #readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }
+  #readability-metrics-tooltip .sub { display: block; font-weight: 500; opacity: 0.85; font-size: 0.7rem; }
   @media print {
     .scores-scroll { overflow: visible; }
-    .scores-pagination, .metrics-report-print, .back-link, header.usa-header, footer.usa-footer { display: none !important; }
+    .scores-pagination, .metrics-report-print, .back-link, header.usa-header, footer.usa-footer, #readability-metrics-tooltip { display: none !important; }
     .scores-table { font-size: 9pt; }
   }
 </style>
@@ -54,9 +59,23 @@
 {% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group selected_group_label=selected_group_label metrics_scope_locked=metrics_scope_locked hint="Selecting an OpDiv reloads this page with that group's saved readability results." only %}
 <section class="margin-y-4">
   <h2>FY {{ fiscal_year }} portfolio summary</h2>
-  <div class="readability-summary">
-    <div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">NOFOs with saved results</div><div class="readability-summary-card__value font-heading-lg">{{ scores_page.paginator.count }}</div><div class="font-sans-xs">In the selected OpDiv scope</div></div>
-    {% for item in portfolio_summary %}<div class="readability-summary-card border-1px border-base-lighter radius-md padding-2"><div class="readability-summary-card__label text-bold">{{ item.label }}</div><div class="readability-summary-card__value font-heading-lg">{{ item.value }}</div><div class="font-sans-xs">{{ item.detail }}</div></div>{% endfor %}
+  <div class="grid-row grid-gap-2">
+    <div class="tablet:grid-col-6 desktop:grid-col-3 margin-bottom-2">
+      <div class="border-1px border-base-lighter radius-md padding-2 height-full">
+        <div class="font-sans-2xs text-bold">NOFOs with saved results</div>
+        <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ scores_page.paginator.count }}</div>
+        <div class="font-sans-2xs text-base-dark margin-top-05">In the selected OpDiv scope</div>
+      </div>
+    </div>
+    {% for item in portfolio_summary %}
+    <div class="tablet:grid-col-6 desktop:grid-col-3 margin-bottom-2">
+      <div class="border-1px border-base-lighter radius-md padding-2 height-full">
+        <div class="font-sans-2xs text-bold">{{ item.label }}</div>
+        <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ item.value }}</div>
+        <div class="font-sans-2xs text-base-dark margin-top-05">{{ item.detail }}</div>
+      </div>
+    </div>
+    {% endfor %}
   </div>
 </section>
 <section class="margin-y-4">
@@ -98,6 +117,7 @@
 </nav>
 {% endif %}
 {{ monthly_trends|json_script:"readability-trends-data" }}
+<div id="readability-metrics-tooltip"><span class="main"></span><span class="sub"></span></div>
 <script>
   (function () {
     var group = document.getElementById("metrics-group");
@@ -118,6 +138,50 @@
     function y(value, minimum, maximum) { return PAD.top + plotH - ((value - minimum) / (maximum - minimum)) * plotH; }
     function format(trend, value) { return value.toFixed(1) + (trend.id === "passive_sentence_percentage" ? "%" : ""); }
     function monthLabel(month, short) { return new Intl.DateTimeFormat("en-US", { month: "short", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" }).format(new Date(month)); }
+    var tooltip = document.getElementById("readability-metrics-tooltip");
+    var tooltipHideTimer = null;
+    var TOOLTIP_MARGIN = 8;
+    function keepTipVisible() {
+      window.clearTimeout(tooltipHideTimer);
+      tooltipHideTimer = null;
+    }
+    function showTip(event, title, detail) {
+      keepTipVisible();
+      tooltip.querySelector(".main").textContent = title;
+      tooltip.querySelector(".sub").textContent = detail;
+      // Reveal it at a neutral position first so its wrapped dimensions can be
+      // measured before clamping it to the viewport.
+      tooltip.style.left = "0px";
+      tooltip.style.top = "0px";
+      tooltip.classList.add("show");
+      var rect = tooltip.getBoundingClientRect();
+      var left = Math.max(
+        TOOLTIP_MARGIN,
+        Math.min(
+          event.clientX - rect.width / 2,
+          window.innerWidth - rect.width - TOOLTIP_MARGIN
+        )
+      );
+      var top = event.clientY - rect.height - TOOLTIP_MARGIN;
+      if (top < TOOLTIP_MARGIN) {
+        top = Math.min(
+          event.clientY + TOOLTIP_MARGIN,
+          window.innerHeight - rect.height - TOOLTIP_MARGIN
+        );
+      }
+      tooltip.style.left = left + "px";
+      tooltip.style.top = Math.max(TOOLTIP_MARGIN, top) + "px";
+    }
+    function hideTip() {
+      keepTipVisible();
+      tooltip.classList.remove("show");
+    }
+    function scheduleTipHide() {
+      keepTipVisible();
+      tooltipHideTimer = window.setTimeout(function () {
+        hideTip();
+      }, 250);
+    }
     data.forEach(function (trend) {
       var values = trend.points.map(function (point) { return point.value; });
       var minimum = values.length ? Math.min.apply(null, values) : 0;
@@ -135,14 +199,29 @@
       svg += '<path d="' + path.trim() + '" fill="none" stroke="var(--color--usa-link)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
       trend.points.forEach(function (point, index) {
         var pointX = x(dates[index], firstDate, lastDate), pointY = y(point.value, minimum, maximum);
-        svg += '<circle cx="' + pointX + '" cy="' + pointY + '" r="3.5" fill="var(--color--usa-link)"/><text class="metrics-axis-label" x="' + pointX + '" y="' + (H - 6) + '" text-anchor="middle">' + monthLabel(point.month, true) + '</text><text class="metrics-axis-label" x="' + pointX + '" y="' + (pointY - 8) + '" text-anchor="middle">' + format(trend, point.value) + '</text>';
+        svg += '<circle cx="' + pointX + '" cy="' + pointY + '" r="3.5" fill="var(--color--usa-link)"/><circle class="metrics-hit-target" data-month="' + monthLabel(point.month) + '" data-value="' + format(trend, point.value) + '" data-count="' + point.count + '" cx="' + pointX + '" cy="' + pointY + '" r="12"/><text class="metrics-axis-label" x="' + pointX + '" y="' + (H - 6) + '" text-anchor="middle">' + monthLabel(point.month, true) + '</text><text class="metrics-axis-label" x="' + pointX + '" y="' + (pointY - 8) + '" text-anchor="middle">' + format(trend, point.value) + '</text>';
       });
       svg += '</svg>';
       var table = trend.points.map(function (point) { return '<tr><th scope="row">' + monthLabel(point.month) + '</th><td>' + format(trend, point.value) + '</td><td>' + point.count + '</td></tr>'; }).join("") || '<tr><td colspan="3">No saved results yet.</td></tr>';
       var card = document.createElement("div");
       card.className = "metrics-chart-card border-1px border-base-lighter radius-md padding-2";
-      card.innerHTML = '<header><h3>' + trend.label + '</h3><span class="font-sans-2xs">monthly average</span></header><p class="font-sans-2xs text-italic margin-y-05">Latest saved checkpoint per NOFO</p>' + svg + '<details class="metrics-data-details margin-top-2 font-sans-2xs"><summary>View monthly data<span class="usa-sr-only"> for ' + trend.label + '</span></summary><table class="metrics-data-table"><caption>' + trend.label + ' monthly values</caption><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>' + table + '</tbody></table></details>';
+      card.innerHTML = '<header><h3>' + trend.label + '</h3><span class="font-sans-2xs">monthly average</span></header><p class="font-sans-2xs text-italic margin-y-05">Latest saved checkpoint per NOFO</p>' + svg + '<details class="metrics-data-details margin-top-2 font-sans-2xs"><summary><span>View monthly data<span class="usa-sr-only"> for ' + trend.label + '</span></span></summary><table class="metrics-data-table"><caption>' + trend.label + ' monthly values</caption><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>' + table + '</tbody></table></details>';
       grid.appendChild(card);
+    });
+    grid.querySelectorAll(".metrics-hit-target").forEach(function (point) {
+      point.addEventListener("mousemove", function (event) {
+        showTip(
+          event,
+          point.dataset.month,
+          point.dataset.value + " monthly average · " + point.dataset.count + " NOFO" + (point.dataset.count === "1" ? "" : "s")
+        );
+      });
+      point.addEventListener("mouseleave", scheduleTipHide);
+    });
+    tooltip.addEventListener("mouseenter", keepTipVisible);
+    tooltip.addEventListener("mouseleave", scheduleTipHide);
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideTip();
     });
     var printedDetails = null;
     window.addEventListener("beforeprint", function () {
