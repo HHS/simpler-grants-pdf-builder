@@ -1,5 +1,6 @@
 """Connected synthetic host contracts, including unchanged existing Builder paths."""
 
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -12,13 +13,14 @@ from bs4 import BeautifulSoup
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import transaction
 from django.http import Http404
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
 from nofos import design_pilot_host as host
-from nofos import import_preparation
+from nofos import design_proposal, design_replay, import_preparation
 from nofos.design_candidate import DesignRequestError
 from nofos.models import DesignPilotCandidate, Nofo
 from nofos.tests_nofos.test_editable_introduction import fy27_docx
@@ -269,6 +271,116 @@ class ConnectedDesignPilotTests(TestCase):
         ):
             with self.subTest(field=field):
                 self.assertEqual(getattr(candidate, field), getattr(ordinary, field))
+
+    def test_design_settings_replay_on_ordinary_word_import(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        ).read_bytes()
+        run = self.candidate()
+        section = run.nofo.sections.get(html_id="step-5-submit-your-application")
+        root = f"section--{section.html_id}"
+        command = {
+            "version": 1,
+            "expected_revision": host.review_artifact(run)[0],
+            "changes": [
+                {
+                    "operation": "set_table_width",
+                    "section_id": str(section.pk),
+                    "value": True,
+                    "reason": "Room for checklist.",
+                },
+                {
+                    "operation": "set_layout_stylesheet",
+                    "reason": "Space for checklist.",
+                    "value": [
+                        {
+                            "root": root,
+                            "target": "table",
+                            "declarations": {"margin-block-end": 8},
+                        }
+                    ],
+                },
+            ],
+        }
+        preview = design_proposal.preflight(self.user, run.pk, command)
+        saved = design_proposal.apply(self.user, run.pk, command, preview.receipt)
+        payload = design_replay.export_candidate(
+            self.user, saved.pk, host.review_artifact(saved)[0]
+        )
+        self.assertNotIn(str(section.pk).encode(), payload)
+        self.assertNotIn(b"inline_css", payload)
+        self.assertNotIn(b"body", payload)
+        settings = design_replay.decode(payload)
+        digest = hashlib.sha256(self.source).hexdigest()
+
+        def ordinary_import():
+            response = self.client.post(
+                reverse("nofos:nofo_import"), {"nofo-import": self.upload()}
+            )
+            self.assertEqual(response.status_code, 302)
+            return Nofo.objects.exclude(pk=run.nofo_id).get()
+
+        for changed, expected in [
+            ({**settings, "source_sha256": "0" * 64}, "original Word"),
+            ({**settings, "import_sha256": "0" * 64}, "imports differently"),
+            (
+                {
+                    **settings,
+                    "changes": [
+                        {
+                            "operation": "set_table_width",
+                            "target": ["missing"],
+                            "value": True,
+                        }
+                    ],
+                },
+                "matched uniquely",
+            ),
+            (
+                {
+                    **settings,
+                    "changes": [
+                        {
+                            "operation": "set_layout_stylesheet",
+                            "value": "table { color: red }",
+                        }
+                    ],
+                },
+                "bounded layout rules",
+            ),
+        ]:
+            with self.subTest(expected=expected), self.assertRaisesRegex(
+                DesignRequestError, expected
+            ), transaction.atomic():
+                design_replay.apply_to_import(
+                    self.user, ordinary_import(), digest, changed
+                )
+            self.assertEqual(Nofo.objects.count(), 1)
+
+        with transaction.atomic():
+            draft = ordinary_import()
+            bodies = list(
+                draft.sections.order_by("order").values_list(
+                    "subsections__body", flat=True
+                )
+            )
+            design_replay.apply_to_import(self.user, draft, digest, settings)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, "draft")
+        self.assertIn("margin-block-end: 8px;", draft.inline_css)
+        self.assertIn(
+            host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
+        )
+        self.assertEqual(
+            bodies,
+            list(
+                draft.sections.order_by("order").values_list(
+                    "subsections__body", flat=True
+                )
+            ),
+        )
 
     def test_duplicate_upload_rejects_invalid_candidate_without_replacing_it(self):
         run = self.candidate()
