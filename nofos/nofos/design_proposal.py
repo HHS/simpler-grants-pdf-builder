@@ -135,14 +135,18 @@ def _validate_request(command):
         or type(command["version"]) is not int
         or command["version"] != VERSION
         or not isinstance(command["expected_revision"], str)
-        or not isinstance(command["changes"], list)
-        or not 1 <= len(command["changes"]) <= MAX_CHANGES
     ):
         raise DesignRequestError(
             "Expected a version 1 proposal for the current revision."
         )
+    validate_changes(command["changes"])
+
+
+def validate_changes(changes):
+    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_CHANGES:
+        raise DesignRequestError("Choose between one and 12 design changes.")
     seen = set()
-    for change in command["changes"]:
+    for change in changes:
         if not isinstance(change, dict) or not isinstance(change.get("operation"), str):
             raise DesignRequestError("Every change must name a supported operation.")
         operation = change["operation"]
@@ -288,6 +292,7 @@ def stage_design(user, current, detached, changes):
             continue
         if operation in {"set_cover", "set_cover_asset"}:
             design = updated.read()["presentation"]
+            before_cover = design["cover"]
             before = design.pop("cover_asset", None)
             if operation == "set_cover_asset":
                 if not isinstance(value, dict) or set(value) != {"id", "alt_text"}:
@@ -305,7 +310,7 @@ def stage_design(user, current, detached, changes):
                 design,
                 operation,
                 "cover",
-                before or pilot_cover.TEXT,
+                before or before_cover,
                 after or pilot_cover.TEXT,
                 change["reason"],
             )

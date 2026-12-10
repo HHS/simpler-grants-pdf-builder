@@ -586,9 +586,11 @@ def main():
         payload = input_json(args.proposal)
         if args.command == "apply":
             preview = input_json(args.preview)
-            if preview.get("design_export", {}).get("ready") is False:
+            export_check = preview.get("design_export", {})
+            if export_check.get("ready") is not True:
                 raise Done(
-                    preview["design_export"]["error"],
+                    export_check.get("error")
+                    or "Preflight did not check design export.",
                     "Revise the proposal and run preflight again before applying it.",
                 )
             payload = {

@@ -141,6 +141,10 @@ render; an invalid batch or mismatch saves no design changes. Preflight has a
 database read guard after ordinary request-quota accounting and writes no
 candidate, content or artifact. A digest is not an approval.
 
+The agent preview also reports `design_export.ready`. For a design the user
+can import, resolve a failed export check before applying it. The CLI requires
+a positive check from the current preflight.
+
 The human reviews the new saved revision on the existing review page. These
 tools cannot accept, discard, or transfer it. Local HTML does not verify
 final PDF pagination. [Synthetic rehearsal evidence](../review-evidence/1151/presentation-proposal.md)

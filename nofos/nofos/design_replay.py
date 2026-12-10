@@ -38,6 +38,7 @@ METADATA = (
     "keywords",
     "introductory_page_family",
     "introductory_content_mode",
+    "before_you_begin",
 )
 
 
@@ -61,35 +62,22 @@ def fingerprint(content):
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
-def _heading(name):
-    return " ".join(name.casefold().split())
-
-
 def _targets(content):
-    """Use named hierarchy; unnamed callouts use their preceding heading context."""
+    """Use Builder's rendered anchors, scoped by section/subsection type."""
     by_id = {}
     candidates = defaultdict(list)
 
-    def add(record, path):
-        by_id[record["id"]] = path
-        candidates[path].append(record["id"])
+    def add(record, kind):
+        anchor = record["html_id"]
+        if anchor:
+            by_id[record["id"]] = anchor
+            candidates[kind, anchor].append(record["id"])
 
     for section in content["sections"]:
-        path = (_heading(section["name"]),)
-        add(section, path)
-        heading = ""
+        add(section, "section_id")
         for sub in section["subsections"]:
-            name = _heading(sub["name"])
-            if name:
-                heading = name
-                add(sub, (*path, name))
-            elif sub["callout_box"]:
-                add(sub, (*path, heading, "callout"))
-    return by_id, {
-        path: ids[0]
-        for path, ids in candidates.items()
-        if len(ids) == 1 and len(candidates[path[:1]]) == 1
-    }
+            add(sub, "subsection_id")
+    return by_id, {key: ids[0] for key, ids in candidates.items() if len(ids) == 1}
 
 
 def encode(snapshot, *, build=""):
@@ -107,14 +95,14 @@ def encode(snapshot, *, build=""):
         operation = change["operation"]
         if operation not in {"set_table_width", "set_page_break", "set_callout_style"}:
             continue
-        path = ids.get(change["target"])
-        if not path or unique.get(path) != change["target"]:
+        target = ids.get(change["target"])
+        if unique.get((proposal.TARGETS[operation], target)) != change["target"]:
             raise DesignRequestError(
                 "A design target is not unique in the imported Word file."
             )
-        latest[operation, path] = {
+        latest[operation, target] = {
             "operation": operation,
-            "target": list(path),
+            "target": target,
             "value": change["after"],
         }
     changes = [
@@ -207,26 +195,14 @@ def _changes(settings, content):
             "reason": "Replay Word design.",
         }
         if target_field:
-            path = change["target"]
-            lengths = {
-                "set_table_width": (1,),
-                "set_page_break": (2,),
-                "set_callout_style": (3,),
-            }
-            if (
-                not isinstance(path, list)
-                or len(path) not in lengths[operation]
-                or not all(isinstance(part, str) for part in path)
-                or tuple(path) not in unique
-            ):
+            target = change["target"]
+            if not isinstance(target, str) or (target_field, target) not in unique:
                 raise DesignRequestError(
                     "A design target could not be matched uniquely."
                 )
-            adapted[target_field] = unique[tuple(path)]
+            adapted[target_field] = unique[target_field, target]
         changes.append(adapted)
-    proposal._validate_request(
-        {"version": proposal.VERSION, "expected_revision": "", "changes": changes}
-    )
+    proposal.validate_changes(changes)
     return changes
 
 

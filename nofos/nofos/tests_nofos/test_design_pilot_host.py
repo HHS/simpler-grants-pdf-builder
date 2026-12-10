@@ -354,7 +354,7 @@ class ConnectedDesignPilotTests(TestCase):
                     "changes": [
                         {
                             "operation": "set_table_width",
-                            "target": ["missing"],
+                            "target": "missing",
                             "value": True,
                         }
                     ],
@@ -384,8 +384,21 @@ class ConnectedDesignPilotTests(TestCase):
                 )
             self.assertEqual(Nofo.objects.count(), 1)
 
+        with (
+            self.assertRaisesRegex(DesignRequestError, "imports differently"),
+            transaction.atomic(),
+        ):
+            draft = ordinary_import()
+            draft.before_you_begin = (
+                "era" if draft.before_you_begin != "era" else "full"
+            )
+            draft.save(update_fields=["before_you_begin"])
+            design_replay.apply_to_import(self.user, draft, digest, settings)
+
         with transaction.atomic():
             draft = ordinary_import()
+            draft.cover = "nofo--cover-page--medium"
+            draft.save(update_fields=["cover"])
             bodies = list(
                 draft.sections.order_by("order").values_list(
                     "subsections__body", flat=True
@@ -394,6 +407,7 @@ class ConnectedDesignPilotTests(TestCase):
             design_replay.apply_to_import(self.user, draft, digest, settings)
         draft.refresh_from_db()
         self.assertEqual(draft.status, "draft")
+        self.assertEqual(draft.cover, "nofo--cover-page--text")
         self.assertIn("margin-block-end: 8px;", draft.inline_css)
         self.assertIn(
             host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
@@ -461,6 +475,9 @@ class ConnectedDesignPilotTests(TestCase):
             invalid["import_sha256"] = "0" * 64
             response = submit(json.dumps(invalid).encode())
             self.assertContains(response, "No draft was created", status_code=422)
+            self.assertEqual(Nofo.objects.count(), 1)
+            with patch("nofos.views.create_nofo_audit_event", side_effect=RuntimeError):
+                self.assertEqual(submit().status_code, 500)
             self.assertEqual(Nofo.objects.count(), 1)
             response = submit()
             draft = Nofo.objects.exclude(pk=run.nofo_id).get()

@@ -1216,18 +1216,18 @@ class NofosImportNewView(BaseNofoImportView):
                 if design_upload:
                     design_replay.apply_to_import(user, nofo, *design_upload)
 
-            create_nofo_audit_event(
-                event_type="nofo_import", document=nofo, user=request.user
-            )
-            log_import_attempt(
-                request,
-                filename=filename,
-                nofo=nofo,
-                warning_count=warning_count,
-            )
-            save_automatic_checkpoint(
-                request, nofo, NofoReadabilityCheckpoint.TRIGGER_IMPORT
-            )
+                create_nofo_audit_event(
+                    event_type="nofo_import", document=nofo, user=user
+                )
+                log_import_attempt(
+                    request,
+                    filename=filename,
+                    nofo=nofo,
+                    warning_count=warning_count,
+                )
+                save_automatic_checkpoint(
+                    request, nofo, NofoReadabilityCheckpoint.TRIGGER_IMPORT
+                )
 
             source_opdiv = get_theme_warning_opdiv(nofo.opdiv)
             if (

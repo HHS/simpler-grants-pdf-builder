@@ -12,7 +12,8 @@ An unmatchable source, changed import baseline, or unsupported design stops
 the entire replay. The pilot keeps the normal permission boundary and does
 not enable or publish anything automatically.
 Use the receiving Builder release and matching Word import options. The
-launcher does not silently enable optional import rules.
+launcher does not silently enable optional import rules. Imports with
+different group-specific defaults for applicant content are refused.
 
 See [the editor task](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file)
 for the current workflow.

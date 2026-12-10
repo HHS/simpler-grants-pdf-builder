@@ -7,7 +7,7 @@ for this browser rehearsal.
 1. Started the source with the checked-in `design_nofo.py` launcher. The
    checklist was widened and given a small scoped table spacing rule. Preflight
    reported the design could export; saved HTML matched preflight and imported
-   content was unchanged. The 638-byte file had design operations and source
+   content was unchanged. The file was under 1 KB and had design operations and source
    fingerprints, not document text.
 2. In a separate signed-in Builder, verified the Word-only form with the switch
    off and the optional settings field with the switch on. The heading used the
