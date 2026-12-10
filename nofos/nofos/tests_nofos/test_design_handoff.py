@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import subprocess
@@ -22,6 +23,14 @@ from nofos import design_handoff
 from nofos import design_pilot_host as host
 from nofos.design_pilot_export import export_design, export_error_message
 from nofos.models import DesignHandoffReceipt, DesignPilotCandidate, Nofo
+
+
+def launcher_module():
+    path = Path(__file__).resolve().parents[3] / "scripts" / "design_nofo.py"
+    spec = importlib.util.spec_from_file_location("design_nofo", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def package():
@@ -144,6 +153,46 @@ class DesignHandoffTests(TestCase):
         run = Path(start["run"])
         self.addCleanup(cli, "stop", "--run", run, check=False)
         return cli, start, run, work
+
+    def test_launcher_stop_uses_linux_proc_command_line_without_ps(self):
+        launcher = launcher_module()
+        root = Path("/tmp/nofo-design-test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        command = b"\0".join(
+            [
+                b"/usr/bin/python",
+                str(launcher.SCRIPT).encode(),
+                b"_serve",
+                str(root).encode(),
+                data["nonce"].encode(),
+                b"",
+            ]
+        )
+        with (
+            patch.object(launcher.Path, "read_bytes", return_value=command),
+            patch.object(launcher.os, "kill") as kill,
+            patch.object(launcher.subprocess, "run") as ps,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
+        ps.assert_not_called()
+
+    def test_launcher_stop_preserves_ps_marker_for_paths_with_spaces(self):
+        launcher = launcher_module()
+        root = Path("/tmp/nofo design's test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        marker = f"{launcher.SCRIPT} _serve {root} {data['nonce']} "
+        with (
+            patch.object(launcher.Path, "read_bytes", side_effect=FileNotFoundError),
+            patch.object(
+                launcher.subprocess,
+                "run",
+                return_value=type("Result", (), {"returncode": 0, "stdout": marker})(),
+            ),
+            patch.object(launcher.os, "kill") as kill,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
 
     def test_launcher_reports_native_word_list_blocker_without_writing_file(self):
         cli, _, run, _ = self.start_launcher(

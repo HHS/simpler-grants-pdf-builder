@@ -379,15 +379,40 @@ def worker(argv):
         child.wait(timeout=10)
 
 
+def worker_command(pid):
+    """Return a worker's command line without requiring ``ps`` in containers."""
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        command = None
+    if command:
+        return [part.decode(errors="replace") for part in command.split(b"\0") if part]
+    try:
+        owner = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            text=True,
+            capture_output=True,
+        )
+    except OSError:
+        return []
+    return owner.stdout if owner.returncode == 0 else []
+
+
 def stop_run(data, root):
     pid = data["pid"]
     if not isinstance(pid, int) or pid < 2:
         raise Done("Invalid server process identity.", "The run directory is intact.")
-    owner = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "command="], text=True, capture_output=True
+    marker = [str(SCRIPT), "_serve", str(root), data["nonce"]]
+    command = worker_command(pid)
+    is_worker = (
+        any(
+            command[index : index + len(marker)] == marker
+            for index in range(len(command))
+        )
+        if isinstance(command, list)
+        else f"{' '.join(marker)} " in command
     )
-    marker = f"{SCRIPT} _serve {root} {data['nonce']} "
-    if owner.returncode or marker not in owner.stdout:
+    if not is_worker:
         output(status="already stopped", run=str(root))
         return
     try:
