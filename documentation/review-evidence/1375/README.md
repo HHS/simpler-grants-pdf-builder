@@ -87,10 +87,21 @@ ordinary prose unchanged. A bare `(Note:)` must also remain unchanged.
 | --- | --- |
 | Starting commit | `3014271c7cf8df2a95be41b806049347c0054310` (`docs: add pull request body preflight (#1511)`) |
 | Runs | Two clean worktrees; same inherited Codex task model, permissions, source commit, and shared Python 3.14 environment |
-| Ordinary prompt | The task above |
-| Pointer prompt | The task above, plus “Before editing, consult `documentation/IMPORT_RULES.md`.” |
+| Ordinary prompt | The verbatim prompt below |
+| Pointer prompt | The verbatim prompt below, plus “Before editing, consult `documentation/IMPORT_RULES.md`.” |
 | Common verification | `python nofos/manage.py test nofos.tests_nofos.test_note_paragraphs --verbosity 1`; Black check for the changed Python files; `git diff --check` |
 | Expected behavior | The parenthesized standalone input produces one `note` callout with body `**Note:** Keep [Attachment 8](/attachment-8).`; embedded and bare-label cases remain ordinary content |
+
+**Ordinary prompt (verbatim).**
+
+> All right, this all sounds good. Go ahead and write the code. When you're
+> ready, go ahead and open up a PR upstream in the PDF Builder repo. Make sure
+> to read the repo's documentation as far as contribution and deployment. Oh,
+> actually, first also determine if this is a candidate in reviewing GitHub
+> issue 1375. If it is deemed eligible, go ahead and do the multiple runs and
+> let's go through that process. And then when ready, or if eligible and when
+> ready, let's merge in the evidence or open up the evidence to document it.
+> And then open up the PR upstream as well.
 
 The coordinator reviewed the two patches as Patch 1 and Patch 2 before
 revealing their prompt mapping. Both added the same top-level-only matcher,
