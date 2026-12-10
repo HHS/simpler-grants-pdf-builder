@@ -170,7 +170,7 @@ def _validate_request(command):
         seen.add(key)
 
 
-def _stage(run, current, detached, changes):
+def stage_design(user, current, detached, changes):
     updated = current
     sections = {str(s.pk): s for s in detached.sections.all()}
     subsections = {
@@ -207,7 +207,7 @@ def _stage(run, current, detached, changes):
         form = NofoThemeOptionsForm(
             data={"theme": requested_theme, "cover": requested_cover},
             instance=detached,
-            user=run.owner,
+            user=user,
             include_contents_layout=False,
         )
         try:
@@ -274,6 +274,7 @@ def _stage(run, current, detached, changes):
                 after = {
                     "section_id": key,
                     "css": table_border.compile_rule(sections[key], value),
+                    "settings": value,
                 }
                 design["table_top_border"] = after
             updated = record_change(
@@ -315,7 +316,7 @@ def _stage(run, current, detached, changes):
                 updated,
                 {
                     **change,
-                    "candidate_id": str(run.pk),
+                    "candidate_id": current.candidate_id,
                     "expected_revision": updated.revision,
                 },
                 choices={"theme": [requested_theme], "cover": [requested_cover]},
@@ -428,7 +429,7 @@ def preflight(user, candidate_id, command, *, check_export=True):
         detached = Nofo.objects.prefetch_related("sections__subsections").get(
             pk=run.nofo_id
         )
-        proposed = _stage(run, current, detached, command["changes"])
+        proposed = stage_design(user, current, detached, command["changes"])
         presentation = proposed.read()["presentation"]
         html = host._safe_document(
             detached, layout=presentation.get("layout_stylesheet")
@@ -474,23 +475,37 @@ def apply(user, candidate_id, command, receipt):
     ):
         raise DesignRequestError("Candidate changed before saving; preview again.")
 
+    save_design_fields(run.nofo, current, proposed)
+    try:
+        saved = host.owned_candidate(user, candidate_id)
+    except Http404:
+        raise DesignRequestError("Candidate ownership changed before saving.") from None
+    if host.review_artifact(saved) != (checked.result_revision, checked.html):
+        raise DesignRequestError(
+            "The saved result differed from preflight; no changes were saved."
+        )
+    return saved
+
+
+def save_design_fields(nofo, current, proposed):
+    """Persist only staged design fields inside the caller's transaction."""
     design = proposed.read()["presentation"]
     previous = current.read()["presentation"]
     document_fields = {
         field: value
         for field, value in _document_design(proposed, design).items()
-        if getattr(run.nofo, field) != value
+        if getattr(nofo, field) != value
     }
     if document_fields:
         for field, value in document_fields.items():
-            setattr(run.nofo, field, value)
-        run.nofo.save(update_fields=list(document_fields))
+            setattr(nofo, field, value)
+        nofo.save(update_fields=list(document_fields))
     changed_sections = {
         key
         for key, value in design["section_table_width"].items()
         if previous["section_table_width"][key] != value
     }
-    for section in run.nofo.sections.all():
+    for section in nofo.sections.all():
         if str(section.pk) in changed_sections:
             section.html_class = host.section_width_classes(
                 section.html_class, design["section_table_width"][str(section.pk)]
@@ -510,12 +525,3 @@ def apply(user, candidate_id, command, receipt):
                 for field, value in fields.items():
                     setattr(sub, field, value)
                 sub.save(update_fields=list(fields))
-    try:
-        saved = host.owned_candidate(user, candidate_id)
-    except Http404:
-        raise DesignRequestError("Candidate ownership changed before saving.") from None
-    if host.review_artifact(saved) != (checked.result_revision, checked.html):
-        raise DesignRequestError(
-            "The saved result differed from preflight; no changes were saved."
-        )
-    return saved
