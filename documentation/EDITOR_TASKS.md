@@ -764,15 +764,20 @@ the list only contains email issues.
 
 1. On the NOFO edit page, select **Check external links** when it appears
    (the button is shown only when external links are present).
-2. Fix any failing links using the content editor ([TASK-SUBSECTION-EDIT](#task-subsection-edit)).
+2. Select **Get link statuses** to check the destinations. Open a URL to
+   verify it manually if the checker reports a problem.
+3. In the affected row, expand **Edit URL** or **Add URL**. Enter the full
+   destination and select **Save URL**. Each save updates the link in that row
+   only. If the subsection changed since you opened the checker, review the
+   current link before trying again.
+4. Use the link in the **Location** column to open the subsection if you need
+   to change the link text, remove the link, or edit a destination that the
+   checker cannot update on its own. See [Edit a subsection](#task-subsection-edit).
 
-**Missing destinations:** the **Check missing link destinations** tab under
-**Before publishing, address the following** lists each affected link and its
-subsection. Open that subsection, add the intended destination inside the link's
-parentheses (for example, `[See eligibility](#eligibility)`), then select
-**Save subsection**. If ordinary text is intended, remove the link markup instead.
-Clearing only the destination leaves a warning; these are separate from broken
-internal links and are not requested over the network.
+**Missing destinations:** the **Check missing link destinations** tab also
+lists the affected subsections. Use the subsection editor to add an internal
+destination (for example, `[See eligibility](#eligibility)`) or remove the
+link markup if ordinary text is intended.
 
 <a id="task-endnote-review"></a>
 

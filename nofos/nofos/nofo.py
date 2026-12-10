@@ -114,6 +114,7 @@ from .import_transforms import (
     omit_leading_word_title,
     transform_word_document,
 )
+from .link_destination import render_link_body
 from .models import (
     GROUP_DEFAULT_THEMES,
     PER_NOTICE_COVER_IMAGE_THEMES,
@@ -1403,7 +1404,17 @@ def find_external_link(url):
         return {"url": url, "error": error_string}
 
 
-def find_external_links(nofo, with_status=False):
+def is_external_link(anchor):
+    return is_dangling_link_anchor(anchor) or has_external_destination(
+        anchor.get("href", "")
+    )
+
+
+def has_external_destination(url):
+    return bool(url) and url.startswith("http") and "nofo.rodeo" not in url
+
+
+def find_external_links(nofo, with_status=False, *, include_anchor_index=False):
     """
     Returns a list of external hyperlink references found within the markdown content of a NOFO.
 
@@ -1433,47 +1444,32 @@ def find_external_links(nofo, with_status=False):
         subsections = section.subsections.all().order_by("order")
 
         for subsection in subsections:
-            soup = BeautifulSoup(
-                markdown.markdown(subsection.body, extensions=["extra"]),
-                "html.parser",
-            )
-            links = soup.find_all("a")
-            for link in links:
+            soup = render_link_body(subsection.body)
+            for anchor_index, link in enumerate(soup.find_all("a")):
                 href = link.get("href")
                 # "" when the anchor has no href attribute at all, so the row
                 # reports the literal (missing) destination rather than a "#"
                 # placeholder that was never in the document.
                 url = href if href is not None else ""
 
-                if is_dangling_link_anchor(link):
-                    all_links.append(
-                        {
-                            "url": url,
-                            "link_text": link.get_text(),
-                            "domain": "",
-                            "section": section,
-                            "subsection": subsection,
-                            "status": "",
-                            "error": INVALID_LINK_ERROR,
-                            "redirect_url": "",
-                            "invalid_destination": True,
-                        }
-                    )
-                elif url.startswith("http"):
-                    if not "nofo.rodeo" in url:
-                        all_links.append(
-                            {
-                                "url": url,
-                                "link_text": link.get_text(),
-                                "domain": urlparse(url).hostname,
-                                "section": section,
-                                "subsection": subsection,
-                                "status": "",
-                                "error": "",
-                                "redirect_url": "",
-                                "invalid_destination": False,
-                            }
-                        )
+                invalid = is_dangling_link_anchor(link)
+                if not invalid and not has_external_destination(url):
+                    continue
+
+                entry = {
+                    "url": url,
+                    "link_text": link.get_text(),
+                    "domain": "" if invalid else urlparse(url).hostname,
+                    "section": section,
+                    "subsection": subsection,
+                    "status": "",
+                    "error": INVALID_LINK_ERROR if invalid else "",
+                    "redirect_url": "",
+                    "invalid_destination": invalid,
+                }
+                if include_anchor_index:
+                    entry["anchor_index"] = anchor_index
+                all_links.append(entry)
 
     if with_status:
         _update_link_statuses(all_links)

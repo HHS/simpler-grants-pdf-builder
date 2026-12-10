@@ -17,6 +17,8 @@
   {% endwith %}
   {% endwith %}
 
+  {% include "includes/alerts.html" with messages=messages success_heading="Link updated" stick_to_bottom=True only %}
+
   <p>There are <strong>{{ links|length }} external links</strong> in this NOFO.</p>
 
   {% if invalid_destination_links %}
@@ -28,7 +30,11 @@
           {% else %}
             {{ invalid_destination_links|length }} of these links have <strong>no destination</strong> in the source document.
           {% endif %}
-          They can’t be checked automatically — fix them in the Word document, or remove the link.
+          {% if can_edit_subsections %}
+            Add a URL in the table or open the subsection to edit the link.
+          {% else %}
+            Links without a destination can’t be checked automatically.
+          {% endif %}
         </p>
       </div>
     </div>
@@ -105,6 +111,14 @@
     </p>
   {% endif %}
 
+  {% if link_edit_error and not failed_link_row %}
+    <div class="usa-alert usa-alert--error usa-alert--slim" role="alert">
+      <div class="usa-alert__body">
+        <p class="usa-alert__text" id="link-save-error">{{ link_edit_error }}</p>
+      </div>
+    </div>
+  {% endif %}
+
   <table class="usa-table">
     <caption>
       External links in NOFO
@@ -121,13 +135,35 @@
     </thead>
     <tbody>
       {% for link in links %}
-        <tr>
+        <tr{% if link.row_id %} id="{{ link.row_id }}"{% endif %}>
           <td>{{ forloop.counter }}</td>
-          {% if link.invalid_destination %}
-            <td style="word-break: break-all;"><em>No destination</em> ({% if link.url %}<code>{{ link.url }}</code>{% else %}no <code>href</code>{% endif %})</td>
-          {% else %}
-            <td style="word-break: break-all;"><details><summary>{{ link.domain }}</summary><div><a href="{{ link.url }}">{{ link.url }}</a></div></details></td>
-          {% endif %}
+          <td style="word-break: break-all;">
+            {% if link.invalid_destination %}
+              <em>No destination</em> ({% if link.url %}<code>{{ link.url }}</code>{% else %}no <code>href</code>{% endif %})
+            {% else %}
+              <details><summary>{{ link.domain }}</summary><div><a href="{{ link.url }}">{{ link.url }}</a></div></details>
+            {% endif %}
+            {% if link.edit_token %}
+              <details name="edit-external-link" class="margin-top-1"{% if failed_link_row == link.row_id %} open{% endif %}>
+                <summary>
+                  {% if link.invalid_destination %}Add URL{% else %}Edit URL{% endif %}
+                  <span class="usa-sr-only"> for link {{ forloop.counter }}{% if link.link_text %}, {{ link.link_text }}{% endif %}</span>
+                </summary>
+                <form method="post" action="{% if with_status %}?with_status=True{% endif %}#{{ link.row_id }}">
+                  {% csrf_token %}
+                  <input type="hidden" name="occurrence" value="{{ link.edit_token }}">
+                  <label class="usa-label{% if failed_link_row == link.row_id %} usa-label--error{% endif %}" for="{{ link.row_id }}-destination">Destination URL</label>
+                  {% if failed_link_row == link.row_id %}
+                    <span class="usa-error-message" id="link-edit-error">{{ link_edit_error }}</span>
+                  {% endif %}
+                  <input class="usa-input{% if failed_link_row == link.row_id %} usa-input--error{% endif %}" id="{{ link.row_id }}-destination" type="url" name="destination" required
+                    {% if failed_link_row == link.row_id %}aria-invalid="true" aria-describedby="link-edit-error"{% endif %}
+                    value="{% if failed_link_row == link.row_id %}{{ attempted_destination }}{% elif not link.invalid_destination %}{{ link.url }}{% endif %}">
+                  <button class="usa-button usa-button--small margin-top-1" type="submit">Save URL</button>
+                </form>
+              </details>
+            {% endif %}
+          </td>
           <td style="word-break: break-word;"><div>{{ link.link_text }}</div></td>
           <td class="nofo_links--location">
             {{ link.section.name }}

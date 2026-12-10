@@ -418,3 +418,90 @@ class LinkClassificationViewTests(TestCase):
         self.assertEqual(len(panel.details.find_all("p")), 1)
         self.assertEqual(panel.details.ol.find_next_sibling().name, "p")
         self.assertIn("then select Edit", panel.details.p.get_text())
+
+    def test_editing_duplicate_destination_updates_only_selected_occurrence(self):
+        subsection = self.section.subsections.get()
+        subsection.body = f"[First]({GOOGLE_DOCS_URL}) and [Second]({GOOGLE_DOCS_URL})"
+        subsection.save()
+        response = self.client.get(self.check_links_url)
+        first, second = response.context["links"]
+        self.assertNotEqual(first["edit_token"], second["edit_token"])
+
+        replacement = "https://example.com/new?a=1&b=2"
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": second["edit_token"], "destination": replacement},
+        )
+        self.assertRedirects(
+            response,
+            f"{self.check_links_url}#{second['row_id']}",
+            fetch_redirect_response=False,
+        )
+        response = self.client.get(self.check_links_url)
+        self.assertContains(response, "Link updated")
+        self.assertEqual(
+            [link["url"] for link in response.context["links"]],
+            [GOOGLE_DOCS_URL, replacement],
+        )
+
+    def test_add_destination_to_href_less_anchor(self):
+        link = next(
+            link
+            for link in self.client.get(self.check_links_url).context["links"]
+            if link["link_text"] == "an href-less one"
+        )
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": link["edit_token"], "destination": "https://example.com"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(
+            '<a href="https://example.com">an href-less one</a>',
+            self.section.subsections.get().body,
+        )
+
+    def test_stale_link_editor_preserves_newer_subsection_content(self):
+        link = self.client.get(self.check_links_url).context["links"][0]
+        subsection = self.section.subsections.get()
+        subsection.body = "New content"
+        subsection.save()
+
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": link["edit_token"], "destination": "https://example.com"},
+        )
+        self.assertContains(response, "This subsection changed", status_code=400)
+        subsection.refresh_from_db()
+        self.assertEqual(subsection.body, "New content")
+
+    def test_shared_markdown_reference_requires_subsection_editor(self):
+        subsection = self.section.subsections.get()
+        original = (
+            "[First][shared] and [Second][shared]\n\n[shared]: https://example.com"
+        )
+        subsection.body = original
+        subsection.save()
+        link = self.client.get(self.check_links_url).context["links"][0]
+
+        response = self.client.post(
+            self.check_links_url,
+            {
+                "occurrence": link["edit_token"],
+                "destination": "https://example.com/new",
+            },
+        )
+        self.assertContains(response, "Open the subsection", status_code=400)
+        subsection.refresh_from_db()
+        self.assertEqual(subsection.body, original)
+
+    def test_published_nofo_rejects_existing_edit_token(self):
+        link = self.client.get(self.check_links_url).context["links"][0]
+        Nofo.objects.filter(pk=self.nofo.pk).update(status="published")
+
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": link["edit_token"], "destination": "https://example.com"},
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get(self.check_links_url)
+        self.assertNotContains(response, 'name="occurrence"')
