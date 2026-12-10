@@ -1405,9 +1405,7 @@ def find_external_link(url):
 
 
 def is_external_link(anchor):
-    return is_dangling_link_anchor(anchor) or has_external_destination(
-        anchor.get("href", "")
-    )
+    return has_external_destination(anchor.get("href"))
 
 
 def has_external_destination(url):

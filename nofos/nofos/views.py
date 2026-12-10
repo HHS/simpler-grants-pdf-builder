@@ -2583,6 +2583,7 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
     template_name = "nofos/nofo_check_links.html"
 
     edit_token_salt = "nofo-link-destination"
+    stale_link_message = "This subsection changed while you were editing. Review the current link before trying again."
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -2595,6 +2596,8 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
         if can_edit:
             revisions = {}
             for link in links:
+                if link["invalid_destination"]:
+                    continue
                 subsection = link["subsection"]
                 if subsection.pk not in revisions:
                     revisions[subsection.pk] = body_revision(subsection.body)
@@ -2604,6 +2607,20 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
                     [str(subsection.pk), index, revisions[subsection.pk]],
                     salt=self.edit_token_salt,
                 )
+
+        if failed_row := context.get("failed_link_row"):
+            failed_link = next(
+                (link for link in links if link.get("row_id") == failed_row), None
+            )
+            if (
+                failed_link is not None
+                and revisions[failed_link["subsection"].pk]
+                == context["failed_revision"]
+            ):
+                failed_link["edit_token"] = context["failed_token"]
+            else:
+                context["failed_link_row"] = None
+                context["link_edit_error"] = self.stale_link_message
 
         context.update(availability)
         context["links"] = links
@@ -2615,9 +2632,10 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
 
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
+        occurrence = request.POST.get("occurrence", "")
         try:
             subsection_id, index, revision = signing.loads(
-                request.POST.get("occurrence", ""), salt=self.edit_token_salt
+                occurrence, salt=self.edit_token_salt
             )
         except signing.BadSignature:
             return HttpResponseBadRequest(
@@ -2632,15 +2650,17 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
                 raise ValidationError("Enter an external URL.")
         except ValidationError:
             return self.link_edit_error(
-                row_id,
-                url,
                 "Enter a full external URL starting with https:// or http://.",
+                failed_link_row=row_id,
+                attempted_destination=url,
+                failed_revision=revision,
+                failed_token=occurrence,
             )
 
         try:
             self.save_destination(subsection_id, index, revision, url)
         except ValidationError as error:
-            return self.link_edit_error(None, "", error.messages[0])
+            return self.link_edit_error(error.messages[0])
 
         messages.success(request, "The destination URL was saved.")
         status_query = (
@@ -2650,18 +2670,15 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
         )
         return redirect(f"{request.path}{status_query}#{row_id}")
 
-    def link_edit_error(self, row_id, url, error):
+    def link_edit_error(self, error, **context):
         return self.render_to_response(
-            self.get_context_data(
-                failed_link_row=row_id, attempted_destination=url, link_edit_error=error
-            ),
-            status=400,
+            self.get_context_data(link_edit_error=error, **context), status=400
         )
 
     @transaction.atomic
     def save_destination(self, subsection_id, index, revision, url):
         subsection = get_object_or_404(
-            Subsection.objects.select_for_update(),
+            Subsection.objects.select_for_update(of=("self",)),
             pk=subsection_id,
             section__nofo=self.object,
         )
@@ -2671,9 +2688,7 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
         if not get_subsection_action_availability(nofo)["can_edit_subsections"]:
             raise PermissionDenied
         if body_revision(subsection.body) != revision:
-            raise ValidationError(
-                "This subsection changed while you were editing. Review the current link before trying again."
-            )
+            raise ValidationError(self.stale_link_message)
 
         updated = replace_link_destination(
             subsection.body, index, url, is_external_link

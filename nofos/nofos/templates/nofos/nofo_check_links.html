@@ -26,12 +26,12 @@
       <div class="usa-alert__body">
         <p class="usa-alert__text">
           {% if invalid_destination_links|length == 1 %}
-            1 of these links has <strong>no destination</strong> in the source document.
+            <strong>1 link is missing a destination.</strong>
           {% else %}
-            {{ invalid_destination_links|length }} of these links have <strong>no destination</strong> in the source document.
+            <strong>{{ invalid_destination_links|length }} links are missing a destination.</strong>
           {% endif %}
           {% if can_edit_subsections %}
-            Add a URL in the table or open the subsection to edit the link.
+            Use the <strong>Location</strong> column to open the affected subsection and fix the link.
           {% else %}
             Links without a destination can’t be checked automatically.
           {% endif %}
@@ -146,7 +146,7 @@
             {% if link.edit_token %}
               <details name="edit-external-link" class="margin-top-1"{% if failed_link_row == link.row_id %} open{% endif %}>
                 <summary>
-                  {% if link.invalid_destination %}Add URL{% else %}Edit URL{% endif %}
+                  Edit link
                   <span class="usa-sr-only"> for link {{ forloop.counter }}{% if link.link_text %}, {{ link.link_text }}{% endif %}</span>
                 </summary>
                 <form method="post" action="{% if with_status %}?with_status=True{% endif %}#{{ link.row_id }}">
@@ -158,8 +158,8 @@
                   {% endif %}
                   <input class="usa-input{% if failed_link_row == link.row_id %} usa-input--error{% endif %}" id="{{ link.row_id }}-destination" type="url" name="destination" required
                     {% if failed_link_row == link.row_id %}aria-invalid="true" aria-describedby="link-edit-error"{% endif %}
-                    value="{% if failed_link_row == link.row_id %}{{ attempted_destination }}{% elif not link.invalid_destination %}{{ link.url }}{% endif %}">
-                  <button class="usa-button usa-button--small margin-top-1" type="submit">Save URL</button>
+                    value="{% if failed_link_row == link.row_id %}{{ attempted_destination }}{% else %}{{ link.url }}{% endif %}">
+                  <button class="usa-button usa-button--small margin-top-1 margin-bottom-2" type="submit" aria-label="Save destination URL">Save</button>
                 </form>
               </details>
             {% endif %}

@@ -40,16 +40,9 @@ def destination_candidates(body, url):
             if attribute["name"].lower() != "href":
                 continue
             start, end = attribute.span("value")
-            if start == -1 and url == "":
-                position = anchor.start() + attribute.end()
-                yield position, position, '="{}"'
-            elif start != -1 and unescape(attribute["value"].strip("\"'")) == url:
+            if start != -1 and unescape(attribute["value"].strip("\"'")) == url:
                 yield anchor.start() + start, anchor.start() + end, '"{}"'
             break
-        else:
-            if url is None:
-                position = anchor.start() + 2
-                yield position, position, ' href="{}"'
 
 
 def replace_link_destination(body, anchor_index, url, is_editable_link):

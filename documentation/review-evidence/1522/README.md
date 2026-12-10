@@ -11,7 +11,7 @@ is upstream main at `4567abeeb7f1`. The implementation is on
 | --- | --- |
 | [Before: checker](before-checker.png) | The checker shows the destination and subsection location. |
 | [Before: subsection editor](before-subsection.png) | Find the destination in the subsection's Markdown and save the subsection. |
-| [After: checker](after-checker.png) | **Edit URL** appears alongside a destination. **Add URL** appears for the missing destination. |
+| [After: checker](after-checker.png) | **Edit link** appears for existing destinations. The warning directs editors to the affected subsection for missing destinations. |
 | [After: editing a row](after-edit-url.png) | The first row has one labeled field and one save action. |
 | [After: save](after-save.png) | The first row shows the replacement and the save confirmation. The second link still uses the original domain. |
 

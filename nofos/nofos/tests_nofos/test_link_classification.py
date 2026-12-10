@@ -144,7 +144,7 @@ class LinkClassificationViewTests(TestCase):
         page_text = BeautifulSoup(response.content, "html.parser").get_text(
             " ", strip=True
         )
-        self.assertIn("no destination", page_text)
+        self.assertIn("3 links are missing a destination", page_text)
         self.assertIn("Not checked", page_text)
 
     def test_check_links_page_has_no_invalid_banner_without_about_blank(self):
@@ -444,21 +444,48 @@ class LinkClassificationViewTests(TestCase):
             [GOOGLE_DOCS_URL, replacement],
         )
 
-    def test_add_destination_to_href_less_anchor(self):
-        link = next(
-            link
-            for link in self.client.get(self.check_links_url).context["links"]
-            if link["link_text"] == "an href-less one"
-        )
+    def test_missing_destinations_have_no_inline_editor(self):
+        response = self.client.get(self.check_links_url)
+        missing = response.context["invalid_destination_links"]
+        self.assertTrue(missing)
+        self.assertTrue(all("edit_token" not in link for link in missing))
+
+    def test_validation_error_does_not_reopen_a_different_link_after_insertion(self):
+        original = self.client.get(self.check_links_url).context["links"][0]
+        subsection = self.section.subsections.get()
+        subsection.body = "[Inserted](https://example.com/inserted) " + subsection.body
+        subsection.save()
+
         response = self.client.post(
             self.check_links_url,
-            {"occurrence": link["edit_token"], "destination": "https://example.com"},
+            {"occurrence": original["edit_token"], "destination": "invalid"},
         )
-        self.assertEqual(response.status_code, 302)
-        self.assertIn(
-            '<a href="https://example.com">an href-less one</a>',
-            self.section.subsections.get().body,
+        self.assertContains(response, "This subsection changed", status_code=400)
+        self.assertIsNone(response.context["failed_link_row"])
+        self.assertNotContains(response, 'value="invalid"', status_code=400)
+
+        retry = self.client.post(
+            self.check_links_url,
+            {
+                "occurrence": original["edit_token"],
+                "destination": "https://example.com/new",
+            },
         )
+        self.assertContains(retry, "This subsection changed", status_code=400)
+        self.assertEqual(self.section.subsections.get().body, subsection.body)
+
+    def test_validation_error_preserves_token_and_input_for_the_same_link(self):
+        original = self.client.get(self.check_links_url).context["links"][0]
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": original["edit_token"], "destination": "invalid"},
+        )
+        self.assertContains(response, "Enter a full external URL", status_code=400)
+        self.assertEqual(response.context["failed_link_row"], original["row_id"])
+        self.assertEqual(
+            response.context["links"][0]["edit_token"], original["edit_token"]
+        )
+        self.assertContains(response, 'value="invalid"', status_code=400)
 
     def test_stale_link_editor_preserves_newer_subsection_content(self):
         link = self.client.get(self.check_links_url).context["links"][0]

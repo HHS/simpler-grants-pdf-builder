@@ -766,8 +766,8 @@ the list only contains email issues.
    (the button is shown only when external links are present).
 2. Select **Get link statuses** to check the destinations. Open a URL to
    verify it manually if the checker reports a problem.
-3. In the affected row, expand **Edit URL** or **Add URL**. Enter the full
-   destination and select **Save URL**. Each save updates the link in that row
+3. In the affected row, expand **Edit link**. Enter the full address in
+   **Destination URL** and select **Save**. Each save updates the link in that row
    only. If the subsection changed since you opened the checker, review the
    current link before trying again.
 4. Use the link in the **Location** column to open the subsection if you need
@@ -775,8 +775,8 @@ the list only contains email issues.
    checker cannot update on its own. See [Edit a subsection](#task-subsection-edit).
 
 **Missing destinations:** the **Check missing link destinations** tab also
-lists the affected subsections. Use the subsection editor to add an internal
-destination (for example, `[See eligibility](#eligibility)`) or remove the
+lists the affected subsections. Use the subsection editor to add an external
+URL or an internal destination (for example, `[See eligibility](#eligibility)`) or remove the
 link markup if ordinary text is intended.
 
 <a id="task-endnote-review"></a>
