@@ -74,8 +74,14 @@ TABLE_WIDTH_MARKER = re.compile(
 TABLE_DIVIDER_CELL = re.compile(r":?-{3,}:?")
 
 
+class HandoffValidationError(ValidationError):
+    """A fixed handoff diagnostic safe to report without source content."""
+
+
 def _error(message):
-    raise ValidationError(message)
+    # Use only fixed messages here. Keep exceptions that can include user
+    # input as plain ValidationError, not launcher-visible diagnostics.
+    raise HandoffValidationError(message)
 
 
 def digest(value):
@@ -257,6 +263,9 @@ def validate(package, user, *, allow_cover_asset=False, allow_stylesheet=False):
         },
         instance=nofo,
         user=user,
+        # An omitted choice already uses the model default. Don't read its
+        # runtime flag unless the file actually asks for a layout.
+        include_contents_layout="pdf_contents_layout" in fields,
     )
     if not choices.is_valid():
         _error(
@@ -356,7 +365,7 @@ def validate(package, user, *, allow_cover_asset=False, allow_stylesheet=False):
                 package["layout_stylesheet"], allowed_roots=roots
             )
         except DesignRequestError as exc:
-            _error(str(exc))
+            raise ValidationError(str(exc)) from None
         if css != compiled:
             _error("The layout stylesheet does not match its validated rules.")
         nofo.inline_css = compiled

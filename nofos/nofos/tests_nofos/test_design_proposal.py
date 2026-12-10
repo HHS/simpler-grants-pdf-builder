@@ -13,6 +13,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
+from nofos import design_handoff
 from nofos import design_pilot_host as host
 from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
@@ -131,11 +132,28 @@ class DesignProposalTests(TestCase):
         before_content = self.run.content_json
         quota = self.run.tool_requests
         # The pure phase is checked with network calls forbidden as well.
-        with patch(
-            "socket.socket.connect",
-            side_effect=AssertionError("No network during preflight"),
+        with (
+            patch(
+                "socket.socket.connect",
+                side_effect=AssertionError("No network during preflight"),
+            ),
+            patch.object(
+                design_handoff, "validate", wraps=design_handoff.validate
+            ) as validate,
         ):
             preview = self.preview()
+        validate.assert_called_once()
+        staged_sections = validate.call_args.args[0]["nofo"]["sections"]
+        staged_section = next(
+            s for s in staged_sections if s["html_id"] == self.section.html_id
+        )
+        self.assertIn(host.WIDTH_CLASS, staged_section["html_class"])
+        staged_heading = next(
+            s
+            for s in staged_section["subsections"]
+            if s["html_id"] == self.heading.html_id
+        )
+        self.assertIn("page-break-before", staged_heading["html_class"])
         self.run.refresh_from_db()
         self.assertGreater(self.run.tool_requests, quota)
         self.assertEqual(host.review_artifact(self.run)[0], self.base)
@@ -318,9 +336,10 @@ class DesignProposalTests(TestCase):
                     "UPDATE nofos_nofo SET short_name = %s", ["should not save"]
                 )
 
-        with patch.object(
-            host, "_safe_document", side_effect=attempted_write
-        ), self.assertRaisesMessage(DesignRequestError, "without a database write"):
+        with (
+            patch.object(host, "_safe_document", side_effect=attempted_write),
+            self.assertRaisesMessage(DesignRequestError, "without a database write"),
+        ):
             preflight(self.user, self.run.pk, self.command)
         self.run.nofo.refresh_from_db()
         self.assertNotEqual(self.run.nofo.short_name, "should not save")

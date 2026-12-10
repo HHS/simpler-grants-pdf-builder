@@ -24,29 +24,40 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
             "This design has changed. Return to the current candidate before downloading."
         )
 
-    nofo = run.nofo
+    return _encode_design(
+        run.nofo,
+        host.snapshot(run).read()["presentation"],
+        revision,
+        user,
+        for_seal=for_seal,
+    )
+
+
+def _encode_design(nofo, presentation, revision, user, *, for_seal=False):
+    """Encode the same handoff from a saved or an in-memory staged document."""
     if nofo.status != "draft" or nofo.archived or nofo.successor_id:
-        raise ValidationError("Only a current local draft can be downloaded.")
-    presentation = host.snapshot(run).read()["presentation"]
+        raise handoff.HandoffValidationError(
+            "Only a current local draft can be downloaded."
+        )
     asset = presentation.get("cover_asset")
     layout = presentation.get("layout_stylesheet")
     if asset and nofo.inline_css:
-        raise ValidationError(
+        raise handoff.HandoffValidationError(
             "A bundled cover and a section table border cannot be handed off together. "
             "Remove the border or return to a text-only cover, then review the new version."
         )
     if asset and not for_seal:
-        raise ValidationError(
+        raise handoff.HandoffValidationError(
             "Accept and seal this design to hand off its bundled cover image."
         )
     if layout and not for_seal:
-        raise ValidationError(
+        raise handoff.HandoffValidationError(
             "Accept and seal this design to hand off its layout stylesheet."
         )
     if (
         not asset and (nofo.cover_image or nofo.cover_image_alt_text)
     ) or nofo.modifications:
-        raise ValidationError(
+        raise handoff.HandoffValidationError(
             "This handoff cannot preserve cover assets or publication changes."
         )
 
@@ -59,6 +70,7 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
         ):
             continue
         document[field] = value
+    # A new queryset would drop the proposal's unsaved prefetched changes.
     document["sections"] = [
         {
             **{
@@ -72,10 +84,12 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
                     field: getattr(subsection, field)
                     for field in sorted(handoff.SUBSECTION_FIELDS)
                 }
-                for subsection in section.subsections.order_by("order")
+                for subsection in sorted(
+                    section.subsections.all(), key=lambda s: s.order
+                )
             ],
         }
-        for section in nofo.sections.order_by("order")
+        for section in sorted(nofo.sections.all(), key=lambda s: s.order)
     ]
 
     package = {"version": handoff.V2, "source_revision": revision, "nofo": document}
@@ -90,10 +104,24 @@ def export_design(user, candidate_id, expected_revision, *, for_seal=False):
     )
     payload = (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if len(payload) > handoff.MAX_BYTES:
-        raise ValidationError(
+        raise handoff.HandoffValidationError(
             "The design file is too large to hand off (256 KB maximum)."
         )
     return payload
+
+
+def export_error_message(error):
+    if isinstance(error, handoff.HandoffValidationError):
+        return error.messages[0]
+    return "Builder cannot preserve this document in an ordinary design file."
+
+
+def check_ordinary_export(nofo, presentation, revision, user):
+    try:
+        _encode_design(nofo, presentation, revision, user)
+    except ValidationError as error:
+        return {"ready": False, "reason": export_error_message(error)}
+    return {"ready": True}
 
 
 @transaction.atomic
