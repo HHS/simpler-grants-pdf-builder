@@ -128,12 +128,15 @@ def word_html(
                 for item in overrides
             ):
                 raise ValueError("invalid_word")
-            # Inspect the validated source, not the temporary conversion copy.
-            # The latter can repair or clone DrawingML structures, which would
-            # make a source-level count inaccurate.
-            source_document = _word_xml(archive.read("word/document.xml"))
             if content_controls is not None:
-                content_controls.update(content_control_summary(source_document))
+                # Inspect the validated source, not the temporary conversion copy.
+                # The latter can repair or clone DrawingML structures, which would
+                # make a source-level count inaccurate.
+                source_document = _word_xml(archive.read("word/document.xml"))
+                try:
+                    content_controls.update(content_control_summary(source_document))
+                finally:
+                    source_document.unlink()
         marked = None
         if scope_boundaries is not None:
             from hhs_nofo_metrics.adapters.word_structure import (
