@@ -130,6 +130,8 @@ def _broken_internal_links(run):
         {
             "section_id": str(issue["section"].pk),
             "subsection_id": str(issue["subsection"].pk),
+            "subsection_name": issue["subsection"].name,
+            "subsection_html_id": issue["subsection"].html_id,
             "link_text": issue["link_text"],
             "destination": issue["link_href"],
         }
