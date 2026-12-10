@@ -742,27 +742,11 @@ HHS_NOFO_METRIC_GOALS = (
 # Add a field for constance
 CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 
-# Deployment-owned recipient, public key and destination group. If any value
-# is set, the ordinary receiver requires a complete, valid signed-file policy.
-DESIGN_HANDOFF_RECEIVER = (
-    env.get_value("NOFO_DESIGN_HANDOFF_RECIPIENT", default=""),
-    env.get_value("NOFO_DESIGN_HANDOFF_PUBLIC_KEY_HEX", default=""),
-    env.get_value("NOFO_DESIGN_HANDOFF_DESTINATION_GROUP", default=""),
-)
-
 # Trusted deployment metadata, not a Host header or an administrator toggle.
 # This diagnostic is inert when ENVIRONMENT is missing or is not infra-dev.
 READABILITY_OBSERVATION_ENVIRONMENT = env.str("ENVIRONMENT", default="")
 
 CONSTANCE_CONFIG = {
-    "HHS_NOFO_DESIGN_HANDOFF_ENABLED": (
-        False,
-        "Enable the reviewed JSON design handoff for authorized operators. "
-        "Requires the NOFO design handoff permission and the configured destination "
-        "group when signed handoffs are configured. Enable only for an approved "
-        "pilot; disabling blocks new previews and confirmations without deleting drafts.",
-        bool,
-    ),
     "HHS_NOFO_UPLOAD_READ_OBSERVATION_ENABLED": (
         False,
         "Dev diagnostics only: observe Readability upload body-read timing, byte counts and temporary worker/correlation IDs. Requires ENVIRONMENT=infra-dev; inert elsewhere. Logs no document content, filenames, headers or user identity. Does not enable uploads. Enable only for a reviewed bounded test and turn off afterward.",

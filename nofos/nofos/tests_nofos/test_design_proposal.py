@@ -13,12 +13,11 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
-from nofos import design_handoff
 from nofos import design_pilot_host as host
 from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
-from nofos.design_pilot_export import export_design
 from nofos.design_proposal import TEXT_COVER, preflight
+from nofos.design_replay import decode, export_candidate
 from nofos.design_table_border import retain_rule
 from nofos.models import DesignPilotAcceptance, Subsection
 from nofos.subsection_conflicts import version_token
@@ -132,28 +131,11 @@ class DesignProposalTests(TestCase):
         before_content = self.run.content_json
         quota = self.run.tool_requests
         # The pure phase is checked with network calls forbidden as well.
-        with (
-            patch(
-                "socket.socket.connect",
-                side_effect=AssertionError("No network during preflight"),
-            ),
-            patch.object(
-                design_handoff, "validate", wraps=design_handoff.validate
-            ) as validate,
+        with patch(
+            "socket.socket.connect",
+            side_effect=AssertionError("No network during preflight"),
         ):
             preview = self.preview()
-        validate.assert_called_once()
-        staged_sections = validate.call_args.args[0]["nofo"]["sections"]
-        staged_section = next(
-            s for s in staged_sections if s["html_id"] == self.section.html_id
-        )
-        self.assertIn(host.WIDTH_CLASS, staged_section["html_class"])
-        staged_heading = next(
-            s
-            for s in staged_section["subsections"]
-            if s["html_id"] == self.heading.html_id
-        )
-        self.assertIn("page-break-before", staged_heading["html_class"])
         self.run.refresh_from_db()
         self.assertGreater(self.run.tool_requests, quota)
         self.assertEqual(host.review_artifact(self.run)[0], self.base)
@@ -235,15 +217,10 @@ class DesignProposalTests(TestCase):
         self.assertEqual(heading.html_class, self.heading.html_class)
         self.assertEqual(callout.callout_style, self.callout.callout_style)
         self.assertEqual(callout.body, self.callout.body)
-        handoff = json.loads(export_design(self.user, self.run.pk, revision))["nofo"]
-        self.assertEqual(handoff["theme"], self.run.nofo.theme)
-        self.assertTrue(
-            any(
-                sub["callout_style"] == "note"
-                for section in handoff["sections"]
-                for sub in section["subsections"]
-            )
-        )
+        changes = decode(export_candidate(self.user, self.run.pk, revision))["changes"]
+        operations = {change["operation"]: change["value"] for change in changes}
+        self.assertEqual(operations["set_theme"], self.run.nofo.theme)
+        self.assertEqual(operations["set_callout_style"], "note")
         for selector in (
             "section.section--tables-full-width table",
             ".note-callout",
@@ -336,10 +313,9 @@ class DesignProposalTests(TestCase):
                     "UPDATE nofos_nofo SET short_name = %s", ["should not save"]
                 )
 
-        with (
-            patch.object(host, "_safe_document", side_effect=attempted_write),
-            self.assertRaisesMessage(DesignRequestError, "without a database write"),
-        ):
+        with patch.object(
+            host, "_safe_document", side_effect=attempted_write
+        ), self.assertRaisesMessage(DesignRequestError, "without a database write"):
             preflight(self.user, self.run.pk, self.command)
         self.run.nofo.refresh_from_db()
         self.assertNotEqual(self.run.nofo.short_name, "should not save")
@@ -410,14 +386,18 @@ class DesignProposalTests(TestCase):
         review_url = reverse("design_pilot:review", args=[self.run.pk])
         review = self.client.get(review_url)
         self.assertContains(review, "Remove layout stylesheet")
-        self.assertContains(
-            review, "This workspace can preview the stylesheet but cannot transfer it."
+        self.assertContains(review, "Download design settings")
+        self.assertNotContains(review, "Seal and download accepted design")
+        download = self.client.post(
+            reverse("design_pilot:design_file", args=[self.run.pk]),
+            {"expected_revision": revision},
         )
-        self.assertNotContains(review, "Seal and download accepted design")
-        with patch("nofos.design_pilot_views.local.trust"):
-            review = self.client.get(review_url)
-        self.assertContains(review, "accept and seal the current design")
-        self.assertNotContains(review, "Seal and download accepted design")
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(
+            decode(download.content)["changes"][-1]["operation"],
+            "set_layout_stylesheet",
+        )
+        self.assertEqual(self.client.get("/nofos/design-handoff/").status_code, 404)
         self.assertEqual(
             self.client.post(
                 url,
@@ -496,10 +476,21 @@ class DesignProposalTests(TestCase):
         self.assertEqual(saved_html, preview["html"])
         self.assertEqual(self.run.content_json, baseline)
         self.assertEqual(
-            json.loads(export_design(self.user, self.run.pk, revision))["nofo"][
-                "inline_css"
-            ],
-            css,
+            decode(export_candidate(self.user, self.run.pk, revision))["changes"][-1],
+            {
+                "operation": "set_layout_stylesheet",
+                "value": [
+                    {
+                        "root": f"section--{self.section.html_id}",
+                        "target": "table",
+                        "declarations": {
+                            "border-top-width": 4,
+                            "border-top-style": "solid",
+                            "border-top-color": "#ae263e",
+                        },
+                    }
+                ],
+            },
         )
         form = {
             "operation": "remove_table_top_border",

@@ -141,22 +141,13 @@ render; an invalid batch or mismatch saves no design changes. Preflight has a
 database read guard after ordinary request-quota accounting and writes no
 candidate, content or artifact. A digest is not an approval.
 
-Preflight also reports `ordinary_export.ready` and, when blocked, a safe reason.
-It tests the proposed document with the same package encoder as final export,
-not just the current saved revision. The local ordinary-file launcher uses
-`apply --require-exportable` to stop before sending apply when that preview
-is missing or blocked. This does not change the apply request or make ordinary
-export a requirement for preview-only or sealed designs. The final export and
-receiving Builder still validate independently.
-
 The human reviews the new saved revision on the existing review page. These
-tools cannot accept, seal, discard, or transfer it. Local HTML does not verify
+tools cannot accept, discard, or transfer it. Local HTML does not verify
 final PDF pagination. [Synthetic rehearsal evidence](../review-evidence/1151/presentation-proposal.md)
 describes the tested controls and fixture limits.
 
-For a bundled cover image, the reviewer checks the selection and the proposed
-alt text. Only an [accepted, sealed local handoff](DESIGN_HANDOFF.md#bundled-synthetic-cover-image)
-can carry it to the second instance.
+The bundled cover image is a local preview exercise. Switch to a text cover
+before [downloading design settings](DESIGN_HANDOFF.md).
 
 #### Bounded table border
 
@@ -171,10 +162,8 @@ The candidate may have one rule at a time. Use the same operation with
 `value: null` and the current rule's section ID to remove it, or use
 **Remove section table border** on the human review page. The exact CSS is
 shown there, and changing it invalidates an earlier acceptance. The saved rule
-can use the existing image-free handoff format. A bundled cover and a table
-border can be previewed and saved together, but cannot be handed off together.
-Remove the border or return to a text-only cover, then review the changed
-revision before handing it off. This verifies HTML only, not PDF appearance.
+is exported as structured scoped border settings, not CSS text. Return to a
+text-only cover before export. This verifies HTML only, not PDF appearance.
 [Browser rehearsal](../review-evidence/1148/table-border.md).
 
 #### Layout stylesheet
@@ -206,8 +195,8 @@ legacy section table border, and bundled covers are not combined with this
 stylesheet. Use `value: []` or **Remove layout stylesheet** to remove it.
 
 The saved styles are shown to the reviewer. Changing or removing them requires
-fresh acceptance. Transfer uses the [signed version 4 handoff](DESIGN_HANDOFF.md#layout-stylesheet-handoff);
-local previews do not prove final PDF pagination.
+fresh acceptance if recording one locally. Export uses [structured design
+settings](DESIGN_HANDOFF.md); local previews do not prove final PDF pagination.
 
 ## Evidence and limits
 

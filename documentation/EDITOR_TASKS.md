@@ -1119,30 +1119,9 @@ did not generate or verify PDFs.
 
 ### TASK-DESIGN-HANDOFF — Import a reviewed design file
 
-An administrator must enable the pilot and grant your account the design
-handoff permission. Use synthetic files unless real-document operation has
-been separately approved.
-
-1. Open **Import NOFO**, then choose **Import a Builder design file**.
-2. Choose the type of Builder design JSON shown in the upload instructions,
-   then select **Continue**. In an ordinary Builder configured for trusted
-   imports, choose the sealed image-free file and sign in to the configured
-   destination group. An unsigned design download will not work in that mode.
-   Builder checks the file without creating a draft.
-3. On **Confirm design import**, check the title, opportunity number, and
-   destination group. The destination is your current group, not a value from
-   the file. Open **Design settings and content** if you need to check the
-   Assistance Listing number or other details. Content and custom CSS are
-   shown as text, not as a visual preview.
-4. Select **Create editable draft** to confirm. The result opens in the
-   ordinary Builder editor; nothing is published. Reconfirming the same handoff
-   for the same group opens the existing NOFO without overwriting it, if it
-   is still available.
-
-If the confirmation expires or its settings no longer match your account, upload
-the file again. An unsupported file is rejected rather than partially
-imported. See the [handoff guide](design-pilot/DESIGN_HANDOFF.md) for the current
-format and limits.
+The separate signed and full-draft JSON import is retired. Keep the original
+Word file with its [design settings download](design-pilot/DESIGN_HANDOFF.md).
+A Word-only import remains available and creates an ordinary editable draft.
 
 <a id="synthetic-local-design-pilot"></a>
 
@@ -1234,17 +1213,13 @@ When a **Section table border** appears, check the rule and the target table
 in current HTML. If you don't want the rule, select **Remove section table
 border** and reopen current HTML. Removing the rule restores the original
 styles and requires a new review if the previous design was accepted.
-If the design also has a bundled cover image, remove the border or return to
-a text-only cover before handing it off. Builder does not drop either silently.
+If the design has a bundled cover image, return to a text-only cover before
+downloading the settings. The settings file does not carry cover images.
 
 When a **Layout stylesheet** appears, check the rules and the rendered result
 in current HTML. Select **Remove layout stylesheet** to restore the default
-styles if it is not wanted, then review the new revision. To transfer a
-stylesheet, accept and seal the design; the receiver must support
-[signed stylesheet handoff](design-pilot/DESIGN_HANDOFF.md#layout-stylesheet-handoff).
-If the workspace says it cannot transfer the stylesheet, have the operator
-configure signing or remove the stylesheet and review the design again before
-using an unsigned handoff.
+styles if it is not wanted, then review the new revision. Design downloads
+carry the structured rules and Builder rebuilds the stylesheet when importing.
 
 To finish the design, compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
@@ -1257,26 +1232,10 @@ or changed checks invalidate it, review the current version, record the two
 comparisons again, and accept again.
 Opening HTML or generating a PDF is not required.
 
-To preview an export of the current design, select **Check and download design
-file** on the review page. Builder checks the file before downloading. If someone
-has changed the candidate, reopen its current review page first. Downloading
-does not approve or transfer the design. Use [Import a reviewed design
-file](#task-design-handoff--import-a-reviewed-design-file) in a separate local
-Builder instance to create a draft.
-
-For an accepted-only local trial, use **Seal and download accepted design**
-instead. It freezes the accepted source version and ends candidate-only agent
-access. Carry that file to the configured receiving Builder and confirm its
-contents and destination group there. The receiving Builder will not accept an
-ordinary check-and-download file in this mode. On the source, **Download sealed
-design again** returns the same file; on the receiver, confirming it again opens
-the same draft. Nothing is published.
-
-If the candidate uses the bundled synthetic cover, inspect the image in current
-HTML and check its alt text on the review page before accepting it. Use the
-sealed local handoff rather than the image-free download. At the receiver,
-check the cover and alt text in **Design settings and content** before creating
-the editable draft. An absent or mismatched local image blocks confirmation.
+Select **Download design settings** on the review page. If someone has changed
+the candidate, reopen its current review page first. Keep this download with
+the original Word file. Downloading does not approve, transfer, or publish
+the design.
 
 If the error says the candidate's content changed outside the pilot, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).

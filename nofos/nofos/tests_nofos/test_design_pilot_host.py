@@ -1,6 +1,7 @@
 """Connected synthetic host contracts, including unchanged existing Builder paths."""
 
 import hashlib
+import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,53 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
+    def launcher_module(self):
+        path = Path(__file__).resolve().parents[3] / "scripts" / "design_nofo.py"
+        spec = importlib.util.spec_from_file_location("design_nofo", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_launcher_stop_uses_linux_proc_command_line_without_ps(self):
+        launcher = self.launcher_module()
+        root = Path("/tmp/nofo-design-test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        command = b"\0".join(
+            [
+                b"/usr/bin/python",
+                str(launcher.SCRIPT).encode(),
+                b"_serve",
+                str(root).encode(),
+                data["nonce"].encode(),
+                b"",
+            ]
+        )
+        with (
+            patch.object(launcher.Path, "read_bytes", return_value=command),
+            patch.object(launcher.os, "kill") as kill,
+            patch.object(launcher.subprocess, "run") as ps,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
+        ps.assert_not_called()
+
+    def test_launcher_stop_preserves_ps_marker_for_paths_with_spaces(self):
+        launcher = self.launcher_module()
+        root = Path("/tmp/nofo design's test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        marker = f"{launcher.SCRIPT} _serve {root} {data['nonce']} "
+        with (
+            patch.object(launcher.Path, "read_bytes", side_effect=FileNotFoundError),
+            patch.object(
+                launcher.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, stdout=marker),
+            ),
+            patch.object(launcher.os, "kill") as kill,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
+
     def test_launcher_discovery_shows_current_start_command(self):
         repo = Path(__file__).resolve().parents[3]
         result = subprocess.run(
@@ -351,9 +399,11 @@ class ConnectedDesignPilotTests(TestCase):
                 "bounded layout rules",
             ),
         ]:
-            with self.subTest(expected=expected), self.assertRaisesRegex(
-                DesignRequestError, expected
-            ), transaction.atomic():
+            with (
+                self.subTest(expected=expected),
+                self.assertRaisesRegex(DesignRequestError, expected),
+                transaction.atomic(),
+            ):
                 design_replay.apply_to_import(
                     self.user, ordinary_import(), digest, changed
                 )
@@ -721,11 +771,15 @@ class ConnectedDesignPilotTests(TestCase):
         )
 
     def test_import_render_and_changes_never_call_pdf_or_external_cover(self):
-        with patch(
-            "docraptor.DocApi.create_doc", side_effect=AssertionError("PDF forbidden")
-        ), patch(
-            "nofos.nofo.get_image_url_from_s3",
-            side_effect=AssertionError("S3 forbidden"),
+        with (
+            patch(
+                "docraptor.DocApi.create_doc",
+                side_effect=AssertionError("PDF forbidden"),
+            ),
+            patch(
+                "nofos.nofo.get_image_url_from_s3",
+                side_effect=AssertionError("S3 forbidden"),
+            ),
         ):
             run = self.candidate()
             host.review_artifact(run)

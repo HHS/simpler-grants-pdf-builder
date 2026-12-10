@@ -1,4 +1,4 @@
-"""Second SQLite instance for the synthetic local handoff, never for deployment."""
+"""Second private SQLite instance for local import testing, never for deployment."""
 
 from .design_pilot_settings import *  # noqa: F403
 

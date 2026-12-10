@@ -175,18 +175,15 @@ result_stdout = sys.stdout
 with redirect_stdout(sys.stderr):
     import django
     django.setup()
-    from django.core.exceptions import ValidationError
     from nofos.design_candidate import DesignRequestError
-    from nofos.design_pilot_export import export_design, export_error_message
+    from nofos.design_replay import export_candidate
     from users.models import BloomUser
 
     owner = BloomUser.objects.get(email=os.environ["BUILDER_LOCAL_ACCOUNT"])
     try:
-        payload = export_design(owner, *sys.argv[1:])
-    except DesignRequestError:
-        sys.exit(3)
-    except ValidationError as error:
-        print(json.dumps(export_error_message(error)), file=result_stdout)
+        payload = export_candidate(owner, *sys.argv[1:])
+    except DesignRequestError as error:
+        print(str(error), file=result_stdout)
         sys.exit(4)
 sys.stdout.buffer.write(payload)
 """
@@ -456,8 +453,7 @@ def save_design_file(args, root, data):
     if os.path.lexists(out):
         raise Done("Output already exists.", "Choose a new --out path.", 2)
 
-    # Reuse the ordinary exporter in the clean scratch profile, not the HTTP
-    # tools, reviewer login, or signing path. No connection to a receiver.
+    # Read the saved candidate in the clean scratch profile. No network receiver.
     python = find_builder_python(args.python)
     try:
         result = subprocess.run(
@@ -473,23 +469,11 @@ def save_design_file(args, root, data):
             "Could not run Builder's local export.",
             "Keep the preview and check the local development Python.",
         ) from None
-    if result.returncode == 3:
-        raise Done(
-            "Builder refused the requested revision.",
-            "Read the current candidate and verify its design before exporting again.",
-        )
     if result.returncode == 4:
-        try:
-            reason = json.loads(result.stdout)
-        except ValueError:
-            reason = None
         raise Done(
-            (
-                reason
-                if isinstance(reason, str) and reason
-                else "This design could not be exported as an ordinary Builder file."
-            ),
-            "Keep the preview. Don't change imported content to force an export.",
+            result.stdout.decode("utf-8", errors="replace").strip()
+            or "Builder could not export the design settings.",
+            "Review the current design, then retry export with its current revision.",
         )
     if result.returncode != 0:
         raise Done(
@@ -539,11 +523,6 @@ def main():
             child.add_argument("--proposal", type=Path, required=True)
         if command == "apply":
             child.add_argument("--preview", type=Path, required=True)
-            child.add_argument(
-                "--require-exportable",
-                action="store_true",
-                help="Only apply a proposal whose preview supports an ordinary design file",
-            )
         if command in ("html", "export"):
             child.add_argument("--revision", required=True)
         if command == "export":
@@ -593,14 +572,6 @@ def main():
         payload = input_json(args.proposal)
         if args.command == "apply":
             preview = input_json(args.preview)
-            export_check = preview.get("ordinary_export")
-            if args.require_exportable and not (
-                isinstance(export_check, dict) and export_check.get("ready") is True
-            ):
-                raise Done(
-                    "The preview does not confirm this can become an ordinary design file.",
-                    "Check ordinary_export.reason in the preview, then adjust and preflight again.",
-                )
             payload = {
                 "proposal": payload,
                 "preview_digest": preview["preview_digest"],

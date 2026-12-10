@@ -15,7 +15,7 @@ shared-environment or production operating approval.
 - [Candidate review](DESIGN_CANDIDATE_REVIEW.md) — Findings and human warning acknowledgments.
 - [Bounded fidelity evidence](DESIGN_FIDELITY_EVIDENCE.md) — Converted-content observations and direct local-resource checks; not complete source fidelity.
 - [Metadata provenance](DESIGN_METADATA_PROVENANCE.md) — Recognized block consumption and saved-field evidence; not independent Word extraction.
-- [Reviewed design handoff](DESIGN_HANDOFF.md) — Image-free operator upload, explicit confirmation, and retry behavior; disabled by default.
+- [Design settings handoff](DESIGN_HANDOFF.md) — One Word-based import, with optional design settings; disabled by default.
 - [Editor tasks](../EDITOR_TASKS.md#local-design-pilot) — Current human-operated instructions.
 - [Fixture and baseline evidence](../review-evidence/design-pilot-1146/README.md) — Invented inputs, recorded checks and remaining baseline work.
 
