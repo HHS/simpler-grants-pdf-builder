@@ -91,14 +91,17 @@ class ImportOrchestrationTests(SimpleTestCase):
         with ExitStack() as stack:
             for function, (name, result) in transforms.items():
                 module = (
-                    "nofos.views."
-                    if function
-                    in {
-                        "parse_uploaded_file_as_html_string",
-                        "add_final_subsection_to_step_3",
-                        "add_line_breaks_to_key_dates_values",
-                    }
-                    else "nofos.content_processing."
+                    "nofos.import_preparation."
+                    if function == "parse_uploaded_file_as_html_string"
+                    else (
+                        "nofos.views."
+                        if function
+                        in {
+                            "add_final_subsection_to_step_3",
+                            "add_line_breaks_to_key_dates_values",
+                        }
+                        else "nofos.content_processing."
+                    )
                 )
                 stack.enter_context(
                     patch(module + function, side_effect=step(name, result))
