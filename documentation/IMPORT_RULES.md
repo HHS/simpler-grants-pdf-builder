@@ -201,7 +201,7 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 ### IMPORT-007 — Cosmetic/noise style suppression
 - **Type:** repair
 - **Trigger:** ~30 Word run/paragraph styles that are purely cosmetic Word artifacts (e.g. `normaltextrun`, `eop`, `findhit`, `cf01`/`cf11`/`cf21`, `Default`, `contentcontrolboundarysink`, `Body Text Char`, `Table`, `Table Paragraph`, `Normal (Web)`, `No Spacing`, and several `Bulletlevel2`/`customXmlDelRange`/`FootnoteReference`/`ListParagraph`/`v:`/`w:`/`office-word:` prefixes ignored from strict-mode warnings entirely).
-- **Action:** Flattened to plain `<span>`/`<p>` (no semantic change) or fully suppressed from the `WORD_IMPORT_STRICT_MODE` warning list — each has a code comment recording why it's safe to ignore.
+- **Action:** Flattened to plain `<span>`/`<p>` (no semantic change) or fully suppressed from the `WORD_IMPORT_STRICT_MODE` warning list — each has a code comment recording why it's safe to ignore. The local design workspace can read the remaining messages through its existing candidate warnings; suppression, ordinary import counts, and strict-mode rejection are unchanged.
 - **Source:** `utils.py::style_map_manager` (styles_to_ignore list + the bulk of `add_style` calls)
 - **Status:** active
 

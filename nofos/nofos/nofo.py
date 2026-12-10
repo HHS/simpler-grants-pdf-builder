@@ -186,12 +186,15 @@ def parse_uploaded_file_as_html_string(
     remove_instruction_boxes=True,
     review_warnings=None,
     list_review_warnings=None,
+    mammoth_warnings=None,
     preserve_empty_paragraphs=False,
 ):
     """
     Given an uploaded file, return a tuple of (raw HTML string, mammoth warning
     count). warning_count is always 0 for HTML-file uploads, since those never
     go through mammoth.
+    An optional mammoth_warnings list receives the filtered warning messages
+    on successful Word conversion.
     Raise a ValidationError if invalid or missing.
     """
     if not uploaded_file:
@@ -259,7 +262,10 @@ def parse_uploaded_file_as_html_string(
         if config.WORD_IMPORT_STRICT_MODE and warnings:
             raise StrictFormattingError(warnings)
 
-        return list_plan.restore_html(doc_to_html_result.value), len(warnings)
+        html = list_plan.restore_html(doc_to_html_result.value)
+        if mammoth_warnings is not None:
+            mammoth_warnings.extend(warnings)
+        return html, len(warnings)
 
     else:
         raise ValidationError(
