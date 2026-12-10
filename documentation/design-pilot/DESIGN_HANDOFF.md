@@ -20,11 +20,17 @@ for the current workflow.
 
 ## Rollout and rollback
 
+Keep the draft PRs separate for review. Once the live consumer check is clear,
+land the replacement and the removal in a single cutover PR to `main`, not
+as separate merges in one release window. Do not merge the removal draft on
+its own. Test the integrated cutover before turning on the switch.
+
 Before enabling, record the authorized owner, receiving release and approved
 pilot environment. Confirm that no live consumer depends on the retired
 protocols, and verify HTML and PDF separately in environments approved for each.
-The receiving Builder requires the existing **Can import reviewed NOFO design
-handoffs** permission. In Django admin → Constance, enable
+The receiving Builder reuses the existing **Can import reviewed NOFO design
+handoffs** permission from the old workflow, so operators do not need a new
+permission assignment. In Django admin → Constance, enable
 `HHS_NOFO_DESIGN_REPLAY_ENABLED` for the approved pilot. It defaults off.
 Uncheck it to hide the optional field and reject design settings immediately,
 without restarting workers. Existing drafts and Word-only import are unaffected.

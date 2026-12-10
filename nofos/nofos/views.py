@@ -1245,7 +1245,10 @@ class NofosImportNewView(BaseNofoImportView):
                 )
 
             if design_upload:
-                messages.success(request, "Design applied to the new draft.")
+                messages.success(
+                    request,
+                    "Design applied to the new draft. Check the title and opportunity number.",
+                )
                 return redirect("nofos:nofo_edit", pk=nofo.id)
             return redirect("nofos:nofo_import_title", pk=nofo.id)
 

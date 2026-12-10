@@ -65,8 +65,9 @@ file does not match, or the receiving Builder cannot safely apply the layout
 settings to its import. No draft is saved.
 
 **What to do:** Use the “Design settings” detail to select the original
-Word file, or rerun the design against the receiving Builder release. Select
-just the Word file if a plain import is wanted.
+Word file, or rerun the design against the receiving Builder build or release
+listed in the error. If the builds match, check the Word import options and
+group defaults. Select just the Word file if a plain import is wanted.
 
 ### `IMPORT-INTRODUCTION-STRUCTURE`
 

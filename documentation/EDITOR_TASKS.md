@@ -1120,11 +1120,14 @@ Keep the original Word file with its [design settings download](design-pilot/DES
 2. Under **Select NOFO file**, choose the original Word file. Under
    **Design settings (optional)**, choose the Builder JSON.
 3. Select **Import**. The editable draft opens in your current Builder group.
-   Nothing is published.
+   Check the title and opportunity number in the editor. This import goes
+   straight to the draft instead of asking you to confirm them on separate
+   screens. Nothing is published.
 
 If Builder can't match the files, no draft is created. Choose the original
-Word file, or rerun the design against the receiving Builder release if it
-imports differently. To import without the design, choose only the Word file.
+Word file, or use the receiving build or release in the error details to
+rerun the design. If the builds match, check the Word import options and
+group defaults. To import without the design, choose only the Word file.
 
 <a id="synthetic-local-design-pilot"></a>
 
