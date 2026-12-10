@@ -459,12 +459,19 @@ class NoteLabelWarningTests(SimpleTestCase):
             with self.subTest(body=body):
                 self.assertFalse(has_note_label(body))
 
-    def test_pdf_keeps_a_note_with_the_content_before_it(self):
+    def test_pdf_keeps_the_first_note_with_the_content_before_it(self):
         css = (
             Path(settings.BASE_DIR) / "bloom_nofos" / "static" / "theme-base.css"
         ).read_text()
-        rule = re.search(r"@media print \{.*?\.note-callout \{([^}]*)\}", css, re.S)
+        print_css = css.split("@media print", 1)[1]
+        rule = re.search(r"\.note-callout \{([^}]*)\}", print_css)
         self.assertIn("break-before: avoid", rule.group(1))
+        consecutive_notes = re.search(
+            r"\.note-callout \+ \.note-callout \{([^}]*)\}", print_css
+        )
+        self.assertIsNotNone(consecutive_notes)
+        self.assertIn("break-before: auto", consecutive_notes.group(1))
+        self.assertIn("page-break-before: auto", consecutive_notes.group(1))
         self.assertIn(".note-callout.page-break-before", css)
 
 
