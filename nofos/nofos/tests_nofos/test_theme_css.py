@@ -10,6 +10,23 @@ from nofos.models import Nofo, Section, Subsection
 
 
 class SharedThemeHeadingSpacingTests(SimpleTestCase):
+    def test_portrait_era_byb_removes_only_its_top_padding(self):
+        css_path = finders.find("theme-orientation-portrait.css")
+        self.assertIsNotNone(
+            css_path, "theme-orientation-portrait.css not found by staticfiles finders"
+        )
+
+        with open(css_path, encoding="utf-8") as css_file:
+            css = css_file.read()
+
+        standard_rule = re.search(r"section\.before-you-begin\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(standard_rule, "No portrait BYB spacing rule found")
+        self.assertIn("padding-top: 150px", standard_rule.group(1))
+
+        era_rule = re.search(r"section\.before-you-begin--era\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(era_rule, "No portrait eRA BYB spacing rule found")
+        self.assertIn("padding-top: 0", era_rule.group(1))
+
     def test_h3_has_extra_space_before_following_content(self):
         css_path = finders.find("theme-base.css")
         self.assertIsNotNone(
