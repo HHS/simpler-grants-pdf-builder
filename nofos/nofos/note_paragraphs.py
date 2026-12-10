@@ -25,6 +25,7 @@ _IMPORT_LABEL = re.compile(
 _RENDER_LABEL = re.compile(r"^\s*Note:")
 _INLINE_WRAPPERS = {"b", "strong", "em", "i", "span"}
 _TOP_LEVEL_PARENTS = {"body", "[document]"}
+_PARENTHESIZED_NOTE = re.compile(r"^\s*\(\s*(?P<body>.*?)\s*\)\s*$", re.DOTALL)
 
 # Marks a standalone note paragraph for the section parser. Set and removed
 # during Builder import only; it is never stored.
@@ -128,6 +129,36 @@ def _has_body(paragraph):
     return False
 
 
+def _unwrap_standalone_parenthesized_note(paragraph):
+    """Remove an outer parenthesis pair only from a top-level note paragraph.
+
+    Parenthetical prose can contain a note label without being a callout. This
+    intentionally recognizes only a paragraph whose entire text is wrapped in
+    parentheses and whose inner text starts with an IMPORT-080 note label.
+    """
+    if paragraph.parent is None or paragraph.parent.name not in _TOP_LEVEL_PARENTS:
+        return False
+
+    match = _PARENTHESIZED_NOTE.match(paragraph.get_text())
+    label_match = match and _IMPORT_LABEL.match(match.group("body"))
+    if not label_match or not match.group("body")[label_match.end() :].strip():
+        return False
+
+    text_nodes = [
+        node for node in paragraph.descendants if type(node) is NavigableString
+    ]
+    if not text_nodes:
+        return False
+
+    first, last = text_nodes[0], text_nodes[-1]
+    if first is last:
+        first.replace_with(re.sub(r"\s*\)\s*$", "", re.sub(r"^\s*\(\s*", "", first)))
+    else:
+        first.replace_with(re.sub(r"^\s*\(\s*", "", first))
+        last.replace_with(re.sub(r"\s*\)\s*$", "", last))
+    return True
+
+
 def normalize_note_labels(soup):
     """Normalize only the label, keeping the original inline body nodes.
 
@@ -135,6 +166,7 @@ def normalize_note_labels(soup):
     each one its own "Note" callout subsection.
     """
     for paragraph in soup.find_all("p"):
+        _unwrap_standalone_parenthesized_note(paragraph)
         if not _IMPORT_LABEL.match(paragraph.get_text()):
             continue
         # A trailing break must not make a bare "Note:" line look like a note.

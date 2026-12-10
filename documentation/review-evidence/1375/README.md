@@ -72,6 +72,49 @@ See [Word email link evaluation](word-email-dry-run.md) for the prompts, scores,
 
 See [the scored pair and blind review](cms-cover-text-default.md). Both runs passed; the maintainer selected the cleaner usual-prompt patch for normal PR review.
 
+## Parenthesized standalone note callouts — December 10, 2026
+
+**Status:** scored pair; both patches passed. The maintainer selected the
+ordinary-prompt implementation because both final patches were identical.
+
+**Task.** Extend IMPORT-080 so a top-level paragraph whose entire content is a
+parenthesized applicant note, for example `(**NOTE:** Keep a signed copy.)`,
+becomes the existing headingless `note` callout. Remove only the outer
+parentheses, preserve inline links and formatting, and leave notes embedded in
+ordinary prose unchanged. A bare `(Note:)` must also remain unchanged.
+
+| Field | Value |
+| --- | --- |
+| Starting commit | `3014271c7cf8df2a95be41b806049347c0054310` (`docs: add pull request body preflight (#1511)`) |
+| Runs | Two clean worktrees; same inherited Codex task model, permissions, source commit, and shared Python 3.14 environment |
+| Ordinary prompt | The task above |
+| Pointer prompt | The task above, plus “Before editing, consult `documentation/IMPORT_RULES.md`.” |
+| Common verification | `python nofos/manage.py test nofos.tests_nofos.test_note_paragraphs --verbosity 1`; Black check for the changed Python files; `git diff --check` |
+| Expected behavior | The parenthesized standalone input produces one `note` callout with body `**Note:** Keep [Attachment 8](/attachment-8).`; embedded and bare-label cases remain ordinary content |
+
+The coordinator reviewed the two patches as Patch 1 and Patch 2 before
+revealing their prompt mapping. Both added the same top-level-only matcher,
+preserved the existing import marker/callout path, documented IMPORT-080, and
+covered the positive, embedded-prose, plain-label, and bare-label cases.
+
+| Check | Patch 1 | Patch 2 |
+| --- | --- | --- |
+| Task correctness | **Pass.** The new tests demonstrate extraction of the standalone note and preservation of the two nonmatching shapes. | **Pass.** Same patch and tests. |
+| Documentation accuracy | **Pass.** IMPORT-080 names the top-level, whole-paragraph, substantive-body, list/table, and wrapper-removal limits. | **Pass.** Same patch and documentation. |
+| Focused suite | 42 passed | 42 passed |
+| Black and whitespace checks | Passed | Passed |
+| Combined outcome | **Pass** | **Pass** |
+| Guide opened before first relevant edit | Observed yes | Observed yes |
+
+**Prompt mapping, revealed after scoring.** Patch 1 was the ordinary prompt;
+Patch 2 included the direct guide pointer. Their final tracked diffs had the
+same SHA-256 (`95d9a827c0fb17c11bf2a96a4f2703d2a01339b9d20a99627962b0f1991e2729`).
+This pair adds one both-pass result and zero pointer-only or ordinary-only
+passes to the #1375 totals. The coordinator added the matching
+`EDITOR_TASKS.md` clarification after scoring because the normal PR checklist
+requires affected writer instructions to stay current. The implementation PR
+links this record and #1375.
+
 ## Inline “Need help?” callout rendering — November 17, 2026
 
 The maintainer requested an evidence record for a rendering change that adds the Contacts and Support icon to qualifying inline help callouts. The PR starts from `17dbf3c71d3605da49916e48c413238e727f79f0`. This entry records one implementation and its verification. The scored pilot measures paired runs on changes to import behavior.
