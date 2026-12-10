@@ -226,6 +226,8 @@ class SignedInCheckerTests(TestCase):
     def test_draft_requirements_explain_scope_without_requiring_design(self):
         self.login()
         response = self.client.get(self.url)
+        self.assertContains(response, "Read document requirements")
+        response = self.client.get(reverse("pdf_readability_requirements"))
         self.assertContains(response, "it does not need to be designed for publication")
         self.assertContains(response, "Blank templates without identifying details")
 
@@ -384,9 +386,13 @@ class SignedInCheckerTests(TestCase):
             'accept=".pdf,.docx,',
             "as a PDF or Word (.docx) document",
             "Analyzing your document",
-            "Legacy .doc and macro-enabled files are not supported",
+            "Read document requirements",
         ):
             self.assertContains(response, text)
+        response = self.client.get(reverse("pdf_readability_requirements"))
+        self.assertContains(
+            response, "Legacy .doc and macro-enabled files are not supported"
+        )
 
     def test_csrf_failure_has_no_analysis_or_outcome(self):
         self.login()
