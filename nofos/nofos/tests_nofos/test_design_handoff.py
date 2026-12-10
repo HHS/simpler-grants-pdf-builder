@@ -9,6 +9,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from bs4 import BeautifulSoup
 from constance.test import override_config
@@ -194,33 +195,87 @@ class DesignHandoffTests(TestCase):
             launcher.stop_run(data, root)
         kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
 
-    def test_launcher_reports_native_word_list_blocker_without_writing_file(self):
+    @override_settings(DESIGN_HANDOFF_RECEIVER=("", "", ""))
+    def test_launcher_transfers_native_word_numbering(self):
         cli, _, run, _ = self.start_launcher(
             "documentation/review-evidence/native-word-lists-1121/synthetic-native-lists.docx"
         )
         cli("read", "--run", run, "--out", run / "before.json")
         baseline = run / "baseline-design.json"
+        before = json.loads((run / "before.json").read_text())
         result = cli(
             "export",
             "--run",
             run,
             "--revision",
-            json.loads((run / "before.json").read_text())["revision"],
+            before["revision"],
             "--out",
             baseline,
             check=False,
         )
-        self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("Handoff content cannot contain raw HTML", result.stdout)
-        self.assertNotIn("design file ready", result.stdout)
-        self.assertFalse(baseline.exists())
-        cli("read", "--run", run, "--out", run / "preview-still-available.json")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        cli("stop", "--run", run)
+        preview = self.client.post(
+            self.url,
+            {
+                "action": "preview",
+                "handoff": SimpleUploadedFile(baseline.name, baseline.read_bytes()),
+            },
+        )
+        self.assertEqual(preview.status_code, 200)
+        self.assertFalse(Nofo.objects.exists())
+        self.assertEqual(self.confirm(preview.context["token"]).status_code, 302)
+        draft = Nofo.objects.get()
+        original = [
+            sub["body"]
+            for section in before["content"]["sections"]
+            for sub in section["subsections"]
+            if "<ol start=" in sub["body"]
+        ]
+        self.assertTrue(original)
+        for body in original:
+            self.assertTrue(draft.sections.filter(subsections__body=body).exists())
+        html = BeautifulSoup(
+            self.client.get(reverse("nofos:nofo_view", args=[draft.pk])).content,
+            "html.parser",
+        )
+        self.assertTrue(html.select("ol[start]"))
+
+    def merged_table_word_fixture(self):
+        # Add two ordinary Word features to the practice file without changing
+        # the committed source. Builder, not the test, generates its body HTML.
+        source = (
+            Path(__file__).resolve().parents[1]
+            / "fixtures/design_pilot/full_fy27_review.docx"
+        )
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        fixture = root / "merged-table-and-comparison.docx"
+        features = (
+            b"<w:p><w:r><w:t>Enter a value &gt; 3.</w:t></w:r></w:p>"
+            b'<w:tbl><w:tblGrid><w:gridCol w:w="1500"/><w:gridCol w:w="1500"/>'
+            b'</w:tblGrid><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>'
+            b"<w:p><w:r><w:t>Combined heading</w:t></w:r></w:p></w:tc></w:tr>"
+            b"<w:tr><w:tc><w:p><w:r><w:t>First cell</w:t></w:r></w:p></w:tc>"
+            b"<w:tc><w:p><w:r><w:t>Second cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        )
+        with (
+            ZipFile(source) as original,
+            ZipFile(fixture, "w", ZIP_DEFLATED) as updated,
+        ):
+            for entry in original.namelist():
+                value = original.read(entry)
+                if entry == "word/document.xml":
+                    offset = value.index(
+                        b"</w:p>", value.index(b"Use the table to confirm")
+                    )
+                    offset += len(b"</w:p>")
+                    value = value[:offset] + features + value[offset:]
+                updated.writestr(entry, value)
+        return fixture
 
     @override_settings(DESIGN_HANDOFF_RECEIVER=("", "", ""))
     def test_launcher_file_opens_as_editable_draft_after_preview_stops(self):
-        cli, start, run, work = self.start_launcher(
-            "nofos/nofos/fixtures/design_pilot/full_fy27_review.docx"
-        )
+        cli, start, run, work = self.start_launcher(self.merged_table_word_fixture())
         cli("read", "--run", run, "--out", run / "before.json")
         before = json.loads((run / "before.json").read_text())
         checklist = next(
@@ -382,6 +437,15 @@ class DesignHandoffTests(TestCase):
         self.assertIn(
             host.WIDTH_CLASS, draft.sections.get(name=checklist["name"]).html_class
         )
+        html = BeautifulSoup(
+            self.client.get(reverse("nofos:nofo_view", args=[draft.pk])).content,
+            "html.parser",
+        )
+        self.assertIn(
+            "Combined heading",
+            [cell.get_text(strip=True) for cell in html.select("[colspan='2']")],
+        )
+        self.assertIn("Enter a value > 3.", html.get_text())
 
     def test_preserves_editable_introduction_and_native_table_width_markers(self):
         data = v2_package()
@@ -542,6 +606,26 @@ class DesignHandoffTests(TestCase):
         data = package()
         data["nofo"]["sections"][0]["subsections"][0]["body"] = "![Example](image.png)"
         self.assertEqual(self.preview(data).status_code, 400)
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_rejects_markup_outside_the_bounded_list_and_table_format(self):
+        bodies = [
+            "<div>Not part of the handoff body format</div>",
+            '<ol class="hidden"><li>Hidden by a style</li></ol>',
+            '<ol start="2" start="3"><li>Conflicting starts</li></ol>',
+            '<ol start="first"><li>Invalid start</li></ol>',
+            '<ol><li value="4">Not preserved by the renderer</li></ol>',
+            '<ol><li><a href="#missing">Unresolved link</a></li></ol>',
+            '<table><tr><td style="color: red">Inline style</td></tr></table>',
+            '<table><tr><td colspan="0">Invalid span</td></tr></table>',
+            "<table><tr><td>Unclosed structures</td></tr>",
+            "Notice {{ placeholder }}",
+        ]
+        for body in bodies:
+            with self.subTest(body=body):
+                data = v2_package()
+                data["nofo"]["sections"][1]["subsections"][0]["body"] = body
+                self.assertEqual(self.preview(data).status_code, 400)
         self.assertFalse(Nofo.objects.exists())
 
     def test_failed_persistence_rolls_back_draft_and_receipt(self):
