@@ -174,9 +174,12 @@ is needed, contact the SimplerNOFOs team.
   a subsection with no substantive content left is omitted. The **Tagline**
   field under **Basic information** is still filled in from the document.
 - Builder standardizes paragraph-opening labels such as **PLEASE NOTE:** or
-  **N.B.** to bold **Note:** on import or reimport, including in tables. The
-  text after the label is preserved. Use the subsection's **Edit** action to
-  revise the label or note, and preview the PDF when a note follows a table.
+  **N.B.** to bold **Note:** on import or reimport, including in tables. A
+  top-level paragraph entirely enclosed in parentheses, such as
+  `(**NOTE:** Keep a signed copy.)`, also becomes a note callout. Text around
+  an embedded parenthesized note stays ordinary prose. Use the subsection's
+  **Edit** action to revise the label or note, and preview the PDF when a note
+  follows a table.
 - For an existing NOFO, reimport replaces sections and subsections and can lose
   manual edits. It is not a way to apply import repairs to saved edits in place.
   Reimport preserves saved theme, cover and introductory ownership choices.
@@ -410,6 +413,9 @@ starts with a bold lead-in. Word imports create one for each standalone
 paragraph that starts with a note label, such as `Note:`,
 `Note for applicants:` or `Note (competing supplement applicants):`. See
 [IMPORT-080](IMPORT_RULES.md#import-080--applicant-note-labels-and-note-callouts).
+The same import treatment applies to a complete top-level parenthesized note,
+such as `(**NOTE:** Keep a signed copy.)`; it does not apply to a note embedded
+in another sentence.
 
 **Steps**
 
