@@ -266,7 +266,8 @@ section.before-you-begin {
 }
 
 section.before-you-begin--era {
-  padding-top: 80px;
+  /* Keep the eRA registration content and keyboard callout on one portrait page. */
+  padding-top: 0;
 }
 
 /* Section title page */
