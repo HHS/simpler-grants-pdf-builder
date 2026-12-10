@@ -110,14 +110,16 @@ class NofoDesignerAutoAssignTest(TestCase):
 
         view = NofosImportNewView()
 
-        with patch("nofos.views.create_nofo", return_value=nofo), patch(
-            "nofos.views.suggest_nofo_title", return_value="Test NOFO"
-        ), patch("nofos.views.suggest_nofo_opdiv", return_value="HHS"), patch(
-            "nofos.views.add_headings_to_document"
+        with patch("nofos.import_preparation.create_nofo", return_value=nofo), patch(
+            "nofos.import_preparation.suggest_nofo_title", return_value="Test NOFO"
         ), patch(
-            "nofos.views.add_page_breaks_to_headings"
+            "nofos.import_preparation.suggest_nofo_opdiv", return_value="HHS"
         ), patch(
-            "nofos.views.suggest_all_nofo_fields"
+            "nofos.import_preparation.add_headings_to_document"
+        ), patch(
+            "nofos.import_preparation.add_page_breaks_to_headings"
+        ), patch(
+            "nofos.import_preparation.suggest_all_nofo_fields"
         ), patch(
             "nofos.views.create_nofo_audit_event"
         ):

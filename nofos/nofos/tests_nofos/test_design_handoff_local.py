@@ -1,8 +1,10 @@
 import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
 from constance.test import override_config
@@ -122,10 +124,31 @@ class LocalIssuerTests(TestCase):
         HHS_NOFO_DESIGN_HANDOFF_ENABLED=True, HHS_NOFO_ASSISTANCE_LISTING_ENABLED=True
     )
     def full_fy27_round_trip(self, *, with_stylesheet):
-        self.source = (
+        source = (
             Path(__file__).resolve().parents[1]
             / "fixtures/design_pilot/full_fy27_review.docx"
         ).read_bytes()
+        # Author this heading in the source for the accepted-design rehearsal.
+        # Otherwise ordinary import intentionally adds the stock H5 callout,
+        # which the separate local acceptance checker flags after an H3.
+        step4 = (
+            b'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+            b"<w:r><w:t>Step 4: Learn About Review and Award"
+        )
+        public_info = (
+            b'<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr>'
+            b"<w:r><w:t>Important: public information</w:t></w:r></w:p>"
+            b"<w:p><w:r><w:t>Prepare the sample public description.</w:t></w:r></w:p>"
+        )
+        rewritten = BytesIO()
+        with ZipFile(BytesIO(source)) as original, ZipFile(rewritten, "w") as output:
+            for entry in original.infolist():
+                data = original.read(entry)
+                if entry.filename == "word/document.xml":
+                    self.assertIn(step4, data)
+                    data = data.replace(step4, public_info + step4, 1)
+                output.writestr(entry, data)
+        self.source = rewritten.getvalue()
         start = self.client.post(
             reverse("design_pilot:index"),
             {"source": self.upload()},
