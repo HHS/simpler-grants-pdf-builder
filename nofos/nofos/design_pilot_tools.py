@@ -18,6 +18,7 @@ from . import design_pilot_host as host
 from . import design_proposal
 from .design_candidate import DesignRequestError
 from .models import DesignPilotCandidate
+from .nofo import find_broken_links
 
 LIFETIME = timedelta(minutes=20)
 MAX_REQUESTS = 100
@@ -104,7 +105,7 @@ def _invalid_constant(_value):
     raise ValueError("Nonfinite value")
 
 
-def _read(run):
+def _read(run, *, include_link_review=False):
     revision, _ = host.review_artifact(run)
     data = host.snapshot(run).read()
     # The public transport uses the host's render-bound revision, never the
@@ -113,7 +114,30 @@ def _read(run):
     data["source_name"] = run.source_name
     data["warnings"] = run.warnings
     data["review_url"] = reverse("design_pilot:review", args=[run.pk])
+    if include_link_review:
+        data["broken_internal_links"] = _broken_internal_links(run)
     return JsonResponse(data)
+
+
+def _broken_internal_links(run):
+    """Expose existing diagnostics, not suggestions or permission to edit."""
+    try:
+        issues = find_broken_links(run.nofo)
+    except (ValueError, KeyError, IndexError, TypeError):
+        # Match the human review's unavailable diagnostic, not a false pass.
+        return None
+    return [
+        {
+            "section_id": str(issue["section"].pk),
+            "subsection_id": str(issue["subsection"].pk),
+            "link_text": issue["link_text"],
+            "destination": issue["link_href"],
+        }
+        for issue in issues
+        # The legacy checker also reports file paths and relative URLs.
+        # Limit agent triage to explicit same-document fragments.
+        if issue["link_href"].startswith("#") and len(issue["link_href"]) > 1
+    ]
 
 
 def _dispatch(request, run, action):
@@ -173,7 +197,7 @@ def _dispatch(request, run, action):
             )
         else:
             run = host.update_candidate(run.owner, run.pk, command)
-    return _read(run)
+    return _read(run, include_link_review=action == "read")
 
 
 @csrf_exempt

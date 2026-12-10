@@ -95,6 +95,66 @@ class CandidateToolTests(TestCase):
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
 
+    def test_read_reports_broken_fragments_without_suggesting_or_changing_content(self):
+        self.assertEqual(self.call().json()["broken_internal_links"], [])
+        # Supply saved Markdown before the real candidate freezes its baseline;
+        # this is a diagnostic test, not a Word conversion test.
+        body = (
+            '<span id="known-heading"></span>\n\n'
+            "[Valid](#known-heading) and [Missing](#missing-heading). "
+            "[Web](https://example.com) [Email](mailto:a@example.com) "
+            "[Empty](about:blank) [Other NOFO](/nofos/somewhere/)."
+        )
+        create_nofo = host.create_nofo
+
+        def create_with_links(*args, **kwargs):
+            nofo = create_nofo(*args, **kwargs)
+            subsection = nofo.sections.first().subsections.first()
+            subsection.body = body
+            subsection.save()
+            return nofo
+
+        with patch.object(host, "create_nofo", side_effect=create_with_links):
+            self.run = host.import_candidate(self.other, self.upload())
+        self.token, _ = tools.issue_access(self.other, self.run.pk)
+        section = self.run.nofo.sections.first()
+        subsection = section.subsections.get(body__contains="#missing-heading")
+        frozen_content = self.run.content_json
+        response = self.call()
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json()["broken_internal_links"],
+            [
+                {
+                    "section_id": str(section.pk),
+                    "subsection_id": str(subsection.pk),
+                    "link_text": "Missing",
+                    "destination": "#missing-heading",
+                }
+            ],
+        )
+        command = self.command(self.run)
+        command.update(
+            expected_revision=response.json()["revision"],
+            operation="repair_internal_link",
+            value=f"#{subsection.html_id}",
+        )
+        self.assertEqual(
+            self.call("operation", method="post", body=json.dumps(command)).status_code,
+            409,
+        )
+        self.run.refresh_from_db()
+        subsection.refresh_from_db()
+        self.assertEqual(subsection.body, body)
+        self.assertEqual(self.run.content_json, frozen_content)
+        self.assertEqual(self.run.sequence, 0)
+
+    def test_link_diagnostic_failure_is_not_reported_as_no_broken_links(self):
+        with patch.object(tools, "find_broken_links", side_effect=ValueError):
+            response = self.call()
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["broken_internal_links"])
+
     def test_capabilities_and_writes_follow_owner_not_cookies_or_source_opdiv(self):
         self.other.group = "cdc"
         self.other.save(update_fields=["group"])

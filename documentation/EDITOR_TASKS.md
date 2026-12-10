@@ -733,6 +733,12 @@ You can make every table in a section use the full page width.
    Return to the broken link and replace its entire destination with the
    copied ID (which already starts with `#`); do not add another `#`.
 5. Select **Save subsection**.
+6. Return to **Check links**, confirm the warning cleared, and follow the repaired
+   link to verify it opens the intended heading.
+
+If a design agent suggested a replacement, verify its evidence and use the ID
+copied from the current editable draft. A suggestion does not change the
+candidate or your draft.
 
 <a id="task-link-fix-email"></a>
 
