@@ -13,8 +13,8 @@ is upstream main at `4567abeeb7f1`. The implementation is on
 | [Before: subsection editor](before-subsection.png) | Find the destination in the subsection's Markdown and save the subsection. |
 | [After: checker](after-checker.png) | **Edit link** appears for existing destinations. The warning directs editors to the affected subsection for missing destinations. |
 | [After: editing a row](after-edit-url.png) | The first row has one labeled field and one save action. |
-| [After: checking the new URL](after-checking.png) | The save confirmation appears while the edited row shows **Checking…**. The second row keeps its result. |
-| [After: save](after-save.png) | The first row shows the replacement and the save confirmation. The second link still uses the original domain. |
+| [After: checking the new URL](after-checking.png) | The confirmation appears at the bottom of the screen while the edited row shows **Checking…**. The second row keeps its result. |
+| [After: save](after-save.png) | The first row shows the replacement and its status, and the confirmation appears at the bottom of the screen. The second link still uses the original domain. |
 
 The synthetic NOFO contains two links with the same destination in one subsection
 and one link with a missing destination. Django's test client rendered the

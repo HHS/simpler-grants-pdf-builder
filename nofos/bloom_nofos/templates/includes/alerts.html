@@ -1,18 +1,6 @@
 {% for message in messages %}
   {% if "success" in message.tags and success_heading %}
-    <div id="nofo-editor-success-alert" class="usa-alert usa-alert--success{% if slim %} usa-alert--slim{% endif %} margin-bottom-3{% if stick_to_bottom %} usa-alert--fixed{% endif %}" role="alert" aria-live="polite">
-      <div class="usa-alert__body">
-        {% if stick_to_bottom %}
-          <button type="button" class="usa-alert__close" aria-label="Dismiss success message" tabindex="0">
-            <span aria-hidden="true">×</span>
-          </button>
-        {% endif %}
-        {% if not slim %}<h4 class="usa-alert__heading text-black">{{ success_heading }}</h4>{% endif %}
-        <p class="usa-alert__text">
-          {% if slim %}<strong>{{ success_heading }}.</strong> {% endif %}{{ message | safe }}
-        </p>
-      </div>
-    </div>
+    {% include "includes/success_alert.html" with success_heading=success_heading success_message=message slim=slim stick_to_bottom=stick_to_bottom only %}
   {% elif "error" in message.tags and error_heading %}
     <div id="nofo-editor-error-alert" class="usa-alert usa-alert--error margin-bottom-3{% if stick_to_bottom %} usa-alert--fixed{% endif %}" role="alert" aria-live="assertive">
       <div class="usa-alert__body">
@@ -37,24 +25,16 @@
     const ANIMATION_DURATION = 300; // Duration of fade animation in ms
     const AUTO_DISMISS_DELAY = 4000; // Time before auto-dismissal in ms
 
-    // Handle close button clicks and keyboard events
-    const alerts = document.querySelectorAll(ALERT_SELECTOR);
-    requestAnimationFrame(() => {
-      alerts.forEach(alert => alert.style.opacity = '1');
+    document.querySelectorAll(ALERT_SELECTOR).forEach(showAlert);
+    document.addEventListener('nofo:show-fixed-alert', function(event) {
+      if (event.target.matches(ALERT_SELECTOR)) showAlert(event.target);
     });
-    alerts.forEach(alert => {
-      const closeButton = alert.querySelector('.usa-alert__close');
-      if (closeButton) {
-        closeButton.addEventListener('click', () => dismissAlert(alert));
-        closeButton.addEventListener('keydown', function(e) {
-          // Handle Enter or Space key
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            dismissAlert(alert);
-          }
-        });
-      }
-    });
+
+    function showAlert(alert) {
+      requestAnimationFrame(() => { alert.style.opacity = '1'; });
+      alert.querySelector('.usa-alert__close')?.addEventListener('click', () => dismissAlert(alert));
+      setTimeout(() => dismissAlert(alert), AUTO_DISMISS_DELAY);
+    }
 
     function dismissAlert(alert) {
       if (alert && alert.parentNode) {
@@ -63,14 +43,6 @@
       }
     }
 
-    // Auto-dismiss alerts
-    alerts.forEach(alert => {
-      setTimeout(() => {
-        if (alert && alert.parentNode) {
-          dismissAlert(alert);
-        }
-      }, AUTO_DISMISS_DELAY);
-    });
   });
 </script>
 {% endif %}

@@ -32,13 +32,13 @@
     }
   }
 
-  function showConfirmation(row) {
-    const confirmation = row.querySelector("[data-link-confirmation]");
-    // This markup contains only fixed UI text.
-    confirmation.innerHTML = `
-      <div class="usa-alert usa-alert--success usa-alert--slim margin-top-1">
-        <div class="usa-alert__body"><p class="usa-alert__text">Link updated.</p></div>
-      </div>`;
+  function showConfirmation() {
+    const feedback = document.getElementById("link-save-feedback");
+    const template = document.getElementById("link-save-confirmation");
+    feedback.replaceChildren(template.content.cloneNode(true));
+    feedback.querySelector(".usa-alert--fixed").dispatchEvent(
+      new Event("nofo:show-fixed-alert", { bubbles: true }),
+    );
   }
 
   function refreshTokens(form, saved) {
@@ -90,8 +90,6 @@
     const buttons = table.querySelectorAll("[data-link-edit] button[type=submit]");
     const input = form.elements.destination;
     const body = new FormData(form);
-    const confirmation = row.querySelector("[data-link-confirmation]");
-    confirmation.textContent = "";
     showError(form, "");
     saving = true;
     input.readOnly = true;
@@ -112,7 +110,7 @@
       const restoreFocus = disclosure.contains(document.activeElement);
       disclosure.open = false;
       if (restoreFocus) disclosure.querySelector("summary").focus({ preventScroll: true });
-      showConfirmation(row);
+      showConfirmation();
     } catch (error) {
       showError(form, error.message && !(error instanceof SyntaxError) && !(error instanceof TypeError)
         ? error.message : "Couldn’t confirm the save. Verify the current destination before trying again.");

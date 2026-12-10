@@ -17,7 +17,12 @@
   {% endwith %}
   {% endwith %}
 
-  {% include "includes/alerts.html" with messages=messages success_heading="Link updated" stick_to_bottom=True only %}
+  <div id="link-save-feedback">
+    {% include "includes/alerts.html" with messages=messages success_heading="Link updated" stick_to_bottom=True only %}
+  </div>
+  <template id="link-save-confirmation">
+    {% include "includes/success_alert.html" with success_heading="Link updated" success_message="The destination URL was saved." stick_to_bottom=True only %}
+  </template>
 
   <p>There are <strong>{{ links|length }} external links</strong> in this NOFO.</p>
 
@@ -160,7 +165,6 @@
                   <button class="usa-button usa-button--small margin-top-1 margin-bottom-2" type="submit" aria-label="Save destination URL">Save</button>
                 </form>
               </details>
-              <div data-link-confirmation aria-live="polite"></div>
             {% endif %}
           </td>
           <td style="word-break: break-word;"><div>{{ link.link_text }}</div></td>
