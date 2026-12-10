@@ -168,15 +168,16 @@ for filename, value in [
 """
 
 EXPORT = """
-import os, sys
+import json, os, sys
 from contextlib import redirect_stdout
 
+result_stdout = sys.stdout
 with redirect_stdout(sys.stderr):
     import django
     django.setup()
     from django.core.exceptions import ValidationError
     from nofos.design_candidate import DesignRequestError
-    from nofos.design_pilot_export import export_design
+    from nofos.design_pilot_export import export_design, export_error_message
     from users.models import BloomUser
 
     owner = BloomUser.objects.get(email=os.environ["BUILDER_LOCAL_ACCOUNT"])
@@ -184,7 +185,8 @@ with redirect_stdout(sys.stderr):
         payload = export_design(owner, *sys.argv[1:])
     except DesignRequestError:
         sys.exit(3)
-    except ValidationError:
+    except ValidationError as error:
+        print(json.dumps(export_error_message(error)), file=result_stdout)
         sys.exit(4)
 sys.stdout.buffer.write(payload)
 """
@@ -377,15 +379,40 @@ def worker(argv):
         child.wait(timeout=10)
 
 
+def worker_command(pid):
+    """Return a worker's command line without requiring ``ps`` in containers."""
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        command = None
+    if command:
+        return [part.decode(errors="replace") for part in command.split(b"\0") if part]
+    try:
+        owner = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            text=True,
+            capture_output=True,
+        )
+    except OSError:
+        return []
+    return owner.stdout if owner.returncode == 0 else []
+
+
 def stop_run(data, root):
     pid = data["pid"]
     if not isinstance(pid, int) or pid < 2:
         raise Done("Invalid server process identity.", "The run directory is intact.")
-    owner = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "command="], text=True, capture_output=True
+    marker = [str(SCRIPT), "_serve", str(root), data["nonce"]]
+    command = worker_command(pid)
+    is_worker = (
+        any(
+            command[index : index + len(marker)] == marker
+            for index in range(len(command))
+        )
+        if isinstance(command, list)
+        else f"{' '.join(marker)} " in command
     )
-    marker = f"{SCRIPT} _serve {root} {data['nonce']} "
-    if owner.returncode or marker not in owner.stdout:
+    if not is_worker:
         output(status="already stopped", run=str(root))
         return
     try:
@@ -452,9 +479,17 @@ def save_design_file(args, root, data):
             "Read the current candidate and verify its design before exporting again.",
         )
     if result.returncode == 4:
+        try:
+            reason = json.loads(result.stdout)
+        except ValueError:
+            reason = None
         raise Done(
-            "This design could not be exported as an ordinary Builder file.",
-            "Keep the preview. Check the review page for unsupported assets, styles, or file limits.",
+            (
+                reason
+                if isinstance(reason, str) and reason
+                else "This design could not be exported as an ordinary Builder file."
+            ),
+            "Keep the preview. Don't change imported content to force an export.",
         )
     if result.returncode != 0:
         raise Done(
@@ -504,6 +539,11 @@ def main():
             child.add_argument("--proposal", type=Path, required=True)
         if command == "apply":
             child.add_argument("--preview", type=Path, required=True)
+            child.add_argument(
+                "--require-exportable",
+                action="store_true",
+                help="Only apply a proposal whose preview supports an ordinary design file",
+            )
         if command in ("html", "export"):
             child.add_argument("--revision", required=True)
         if command == "export":
@@ -552,9 +592,18 @@ def main():
     if args.command in ("preflight", "apply"):
         payload = input_json(args.proposal)
         if args.command == "apply":
+            preview = input_json(args.preview)
+            export_check = preview.get("ordinary_export")
+            if args.require_exportable and not (
+                isinstance(export_check, dict) and export_check.get("ready") is True
+            ):
+                raise Done(
+                    "The preview does not confirm this can become an ordinary design file.",
+                    "Check ordinary_export.reason in the preview, then adjust and preflight again.",
+                )
             payload = {
                 "proposal": payload,
-                "preview_digest": input_json(args.preview)["preview_digest"],
+                "preview_digest": preview["preview_digest"],
             }
     try:
         fd = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

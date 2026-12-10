@@ -141,6 +141,14 @@ render; an invalid batch or mismatch saves no design changes. Preflight has a
 database read guard after ordinary request-quota accounting and writes no
 candidate, content or artifact. A digest is not an approval.
 
+Preflight also reports `ordinary_export.ready` and, when blocked, a safe reason.
+It tests the proposed document with the same package encoder as final export,
+not just the current saved revision. The local ordinary-file launcher uses
+`apply --require-exportable` to stop before sending apply when that preview
+is missing or blocked. This does not change the apply request or make ordinary
+export a requirement for preview-only or sealed designs. The final export and
+receiving Builder still validate independently.
+
 The human reviews the new saved revision on the existing review page. These
 tools cannot accept, seal, discard, or transfer it. Local HTML does not verify
 final PDF pagination. [Synthetic rehearsal evidence](../review-evidence/1151/presentation-proposal.md)
