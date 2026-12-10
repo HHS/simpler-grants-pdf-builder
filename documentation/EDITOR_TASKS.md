@@ -1159,7 +1159,10 @@ open Codex or Claude Code, attach a permitted Word document, and ask:
 with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
 for a first try.
 
-The agent returns a Builder design file when the design can be exported.
+The agent checks whether the original import and proposed design can become a
+Builder design file. If blocked, it reports why and can leave a local preview.
+That preview is not a file you can import. The agent returns an uploadable
+Builder design file only after export succeeds.
 [Import it as an editable draft](#task-design-handoff--import-a-reviewed-design-file)
 in a Builder that accepts ordinary design files. Nothing is uploaded by the
 agent. You can also open the optional local HTML preview and use the local
