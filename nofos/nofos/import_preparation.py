@@ -3,7 +3,19 @@
 from dataclasses import dataclass
 
 from .document_processing import ProcessedDocumentContent, process_document_content
-from .nofo import parse_uploaded_file_as_html_string
+from .nofo import (
+    add_final_subsection_to_step_3,
+    add_headings_to_document,
+    add_line_breaks_to_key_dates_values,
+    add_page_breaks_to_headings,
+    create_nofo,
+    is_hrsa_nofo_import,
+    normalize_fy27_key_facts_spacing,
+    parse_uploaded_file_as_html_string,
+    suggest_all_nofo_fields,
+    suggest_nofo_opdiv,
+    suggest_nofo_title,
+)
 
 
 @dataclass
@@ -12,6 +24,7 @@ class PreparedUpload:
     warning_count: int
     review_warnings: tuple[str, ...]
     list_review_warnings: tuple[str, ...]
+    conversion_html: str
 
 
 def prepare_upload(
@@ -24,6 +37,7 @@ def prepare_upload(
     editable_intro="generated",
     section_parser=None,
     report_conversion_warnings=None,
+    metadata_trace=None,
 ):
     """Run the existing conversion and parser with the caller's import options.
 
@@ -52,5 +66,55 @@ def prepare_upload(
         builder_import=builder_import,
         extract_scoped_tagline=extract_scoped_tagline,
         editable_intro=editable_intro,
+        metadata_trace=metadata_trace,
     )
-    return PreparedUpload(content, warning_count, review_warnings, list_review_warnings)
+    return PreparedUpload(
+        content, warning_count, review_warnings, list_review_warnings, html
+    )
+
+
+def prepare_new_word_nofo(
+    upload, *, section_parser=None, report_conversion_warnings=None, metadata_trace=None
+):
+    """Use ordinary new-Word-import rules in Builder and its design workspace."""
+    return prepare_upload(
+        upload,
+        omit_leading_title=True,
+        remove_instruction_boxes=True,
+        extract_scoped_tagline=True,
+        builder_import=True,
+        editable_intro="detect",
+        section_parser=section_parser,
+        report_conversion_warnings=report_conversion_warnings,
+        metadata_trace=metadata_trace,
+    )
+
+
+def apply_import_section_defaults(sections):
+    """Apply the existing finishing rules after any caller-specific instructions."""
+    add_final_subsection_to_step_3(sections)
+    add_line_breaks_to_key_dates_values(sections)
+
+
+def create_imported_nofo(*, soup, sections, group, imported_tagline, word_import):
+    """Create a new NOFO with common import defaults; the caller owns its save."""
+    if word_import:
+        normalize_fy27_key_facts_spacing(soup, sections)
+    nofo = create_nofo(
+        suggest_nofo_title(soup),
+        sections,
+        suggest_nofo_opdiv(soup),
+        group=group,
+        hrsa_import=is_hrsa_nofo_import(soup),
+    )
+    imported_tagline = add_headings_to_document(nofo, extra_link_text=imported_tagline)
+    add_page_breaks_to_headings(nofo)
+    nofo.group = group
+    suggest_all_nofo_fields(
+        nofo,
+        soup,
+        first_time_import=True,
+        imported_tagline=imported_tagline,
+        word_import=word_import,
+    )
+    return nofo
