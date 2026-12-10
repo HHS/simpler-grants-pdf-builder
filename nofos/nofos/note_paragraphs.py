@@ -25,7 +25,6 @@ _IMPORT_LABEL = re.compile(
 _RENDER_LABEL = re.compile(r"^\s*Note:")
 _INLINE_WRAPPERS = {"b", "strong", "em", "i", "span"}
 _TOP_LEVEL_PARENTS = {"body", "[document]"}
-_PARENTHESIZED_NOTE = re.compile(r"^\s*\(\s*(?P<body>.*?)\s*\)\s*$", re.DOTALL)
 
 # Marks a standalone note paragraph for the section parser. Set and removed
 # during Builder import only; it is never stored.
@@ -139,23 +138,66 @@ def _unwrap_standalone_parenthesized_note(paragraph):
     if paragraph.parent is None or paragraph.parent.name not in _TOP_LEVEL_PARENTS:
         return False
 
-    match = _PARENTHESIZED_NOTE.match(paragraph.get_text())
-    label_match = match and _IMPORT_LABEL.match(match.group("body"))
-    if not label_match or not match.group("body")[label_match.end() :].strip():
+    text = paragraph.get_text()
+    stripped = text.strip()
+    if not stripped.startswith("("):
+        return False
+
+    # The closing parenthesis paired with the first character must be the final
+    # non-whitespace character. This accepts nested parentheses in a note, but
+    # never turns ``(Note: One.) Ordinary prose (Two.)`` into a callout.
+    depth = 0
+    for index, character in enumerate(stripped):
+        if character == "(":
+            depth += 1
+        elif character == ")":
+            depth -= 1
+            if depth < 0 or (depth == 0 and index != len(stripped) - 1):
+                return False
+    if depth:
+        return False
+
+    body = stripped[1:-1]
+    label_match = _IMPORT_LABEL.match(body)
+    if not label_match or not body[label_match.end() :].strip():
+        return False
+
+    # Use the same structural constraint as label normalization before mutating
+    # the paragraph. A linked label, bookmark, or break must stay untouched.
+    remaining = len(text) - len(text.lstrip()) + 1 + label_match.end()
+    for node in paragraph.descendants:
+        if not remaining:
+            break
+        if isinstance(node, Tag):
+            if node.name not in _INLINE_WRAPPERS or node.attrs:
+                return False
+        elif type(node) is NavigableString:
+            remaining -= min(len(node), remaining)
+    if remaining:
         return False
 
     text_nodes = [
-        node for node in paragraph.descendants if type(node) is NavigableString
+        node
+        for node in paragraph.descendants
+        if type(node) is NavigableString and node.strip()
     ]
     if not text_nodes:
         return False
 
     first, last = text_nodes[0], text_nodes[-1]
     if first is last:
-        first.replace_with(re.sub(r"\s*\)\s*$", "", re.sub(r"^\s*\(\s*", "", first)))
+        replacement = re.sub(r"\)(\s*)$", r"\1", first)
+        replacement = re.sub(r"^(\s*)\(", r"\1", replacement)
+        if replacement == first:
+            return False
+        first.replace_with(replacement)
     else:
-        first.replace_with(re.sub(r"^\s*\(\s*", "", first))
-        last.replace_with(re.sub(r"\s*\)\s*$", "", last))
+        new_first = re.sub(r"^(\s*)\(", r"\1", first)
+        new_last = re.sub(r"\)(\s*)$", r"\1", last)
+        if new_first == first or new_last == last:
+            return False
+        first.replace_with(new_first)
+        last.replace_with(new_last)
     return True
 
 
@@ -165,8 +207,11 @@ def normalize_note_labels(soup):
     Standalone top-level notes are also marked so the section parser can make
     each one its own "Note" callout subsection.
     """
+    # Unwrap first so a bare label cannot absorb a following parenthesized
+    # note before its label has been recognized.
     for paragraph in soup.find_all("p"):
         _unwrap_standalone_parenthesized_note(paragraph)
+    for paragraph in soup.find_all("p"):
         if not _IMPORT_LABEL.match(paragraph.get_text()):
             continue
         # A trailing break must not make a bare "Note:" line look like a note.

@@ -239,6 +239,33 @@ class NoteCalloutImportTests(SimpleTestCase):
         soup = self.normalize(source)
         self.assertEqual(str(soup), source)
 
+    def test_multiple_parenthesized_phrases_are_not_a_note_callout(self):
+        source = "<p>(Note: Keep one.) Ordinary prose (other.)</p>"
+        self.assertEqual(str(self.normalize(source)), source)
+
+    def test_parenthesized_note_rejects_structural_label_prefixes(self):
+        for source in (
+            '<p>(<a href="/guide">Note:</a> Keep a copy.)</p>',
+            "<p>(Note<br/>: Keep a copy.)</p>",
+            '<p>(<span id="bookmark">Note:</span> Keep a copy.)</p>',
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(str(self.normalize(source)), source)
+
+    def test_parenthesized_note_uses_non_whitespace_delimiter_nodes(self):
+        for source, expected in (
+            (
+                "<p> <strong>(Note:</strong> Keep a copy.)</p>",
+                '<p data-nofo-note-callout="true"><strong>Note:</strong> Keep a copy.</p>',
+            ),
+            (
+                "<p>(Note: Keep a copy.<em>)</em> </p>",
+                '<p data-nofo-note-callout="true"><strong>Note:</strong> Keep a copy.<em></em></p>',
+            ),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(str(self.normalize(source)), expected)
+
     def test_plain_parenthesized_note_is_normalized(self):
         paragraph = self.normalize("<p>(Note: Keep a signed copy.)</p>").p
         self.assertEqual(
@@ -249,6 +276,13 @@ class NoteCalloutImportTests(SimpleTestCase):
     def test_parenthesized_bare_label_is_unchanged(self):
         source = "<p>(Note:)</p><p>Keep a signed copy.</p>"
         self.assertEqual(str(self.normalize(source)), source)
+
+    def test_bare_label_does_not_absorb_following_parenthesized_note(self):
+        source = "<p>Note:</p><p>(Note: Keep it.)</p>"
+        self.assertEqual(
+            str(self.normalize(source)),
+            '<p><strong>Note:</strong></p><p data-nofo-note-callout="true"><strong>Note:</strong> Keep it.</p>',
+        )
 
     def test_bare_label_line_takes_the_following_paragraph(self):
         soup = self.normalize(
