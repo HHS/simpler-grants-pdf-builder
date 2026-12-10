@@ -1,19 +1,32 @@
 # NOFO design settings
 
-Builder is moving to one design handoff: use the original Word file with the
+Use the original Word file with the
 settings exported from an isolated local design. The settings file does not
 contain section bodies, raw HTML, CSS text, uploaded assets, or a destination
 group. The receiver imports Word normally and rematches the proposed design.
-The old separate signed and full-draft upload screens are retired in this stack.
+There is no separate signed or full-draft JSON upload.
 Historical audit records and existing drafts are not deleted.
 
 Keep the settings with the exact Word source. It is not a document backup.
 An unmatchable source, changed import baseline, or unsupported design stops
 the entire replay. The pilot keeps the normal permission boundary and does
 not enable or publish anything automatically.
+Use the receiving Builder release and matching Word import options. The
+launcher does not silently enable optional import rules.
 
 See [the editor task](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file)
 for the current workflow.
+
+## Rollout and rollback
+
+Before enabling, record the authorized owner, receiving release and approved
+pilot environment. Confirm that no live consumer depends on the retired
+protocols, and verify HTML and PDF separately in environments approved for each.
+The receiving Builder requires the existing **Can import reviewed NOFO design
+handoffs** permission. In Django admin → Constance, enable
+`HHS_NOFO_DESIGN_REPLAY_ENABLED` for the approved pilot. It defaults off.
+Uncheck it to hide the optional field and reject design settings immediately,
+without restarting workers. Existing drafts and Word-only import are unaffected.
 
 <a id="synthetic-pilot-contract-carry-an-accepted-snapshot-between-two-local-instances"></a>
 <a id="layout-stylesheet-handoff"></a>

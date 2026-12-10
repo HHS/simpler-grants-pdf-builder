@@ -747,6 +747,14 @@ CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 READABILITY_OBSERVATION_ENVIRONMENT = env.str("ENVIRONMENT", default="")
 
 CONSTANCE_CONFIG = {
+    "HHS_NOFO_DESIGN_REPLAY_ENABLED": (
+        False,
+        "Allow authorized operators to import optional design settings with the "
+        "original Word file. Requires NOFO design handoff permission. Enable only "
+        "in an approved pilot environment. Disabling leaves Word-only import and "
+        "existing drafts unchanged.",
+        bool,
+    ),
     "HHS_NOFO_UPLOAD_READ_OBSERVATION_ENABLED": (
         False,
         "Dev diagnostics only: observe Readability upload body-read timing, byte counts and temporary worker/correlation IDs. Requires ENVIRONMENT=infra-dev; inert elsewhere. Logs no document content, filenames, headers or user identity. Does not enable uploads. Enable only for a reviewed bounded test and turn off afterward.",

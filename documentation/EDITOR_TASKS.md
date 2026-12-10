@@ -1113,9 +1113,18 @@ did not generate or verify PDFs.
 
 ### TASK-DESIGN-HANDOFF — Import a reviewed design file
 
-The separate signed and full-draft JSON import is retired. Keep the original
-Word file with its [design settings download](design-pilot/DESIGN_HANDOFF.md).
-A Word-only import remains available and creates an ordinary editable draft.
+An administrator must enable the pilot and grant the design handoff permission.
+Keep the original Word file with its [design settings download](design-pilot/DESIGN_HANDOFF.md).
+
+1. Open **Import NOFO**.
+2. Under **Select NOFO file**, choose the original Word file. Under
+   **Design settings (optional)**, choose the Builder JSON.
+3. Select **Import**. The editable draft opens in your current Builder group.
+   Nothing is published.
+
+If Builder can't match the files, no draft is created. Choose the original
+Word file, or rerun the design against the receiving Builder release if it
+imports differently. To import without the design, choose only the Word file.
 
 <a id="synthetic-local-design-pilot"></a>
 

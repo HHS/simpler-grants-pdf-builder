@@ -1,8 +1,10 @@
+import hashlib
 import io
 import json
 import logging
 import time
 import uuid
+from contextlib import nullcontext
 from datetime import datetime
 
 from bloom_nofos.error_helpers import (
@@ -25,6 +27,7 @@ from constance import config
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.core.paginator import Paginator
@@ -52,6 +55,7 @@ from martor.utils import markdownify
 
 from nofos.nofo_compare import extract_new_diff, extract_old_diff
 
+from . import design_replay
 from .audits import (
     audit_event_formatting_options,
     deduplicate_audit_events_by_day_and_object,
@@ -61,6 +65,7 @@ from .audits import (
     get_audit_events_page,
     safe_get_changed_fields,
 )
+from .design_candidate import DesignRequestError
 from .document_processing import get_sections_and_subsections_from_soup
 from .email_link_warnings import find_email_link_warnings
 from .forms import (
@@ -1126,24 +1131,90 @@ class NofosImportNewView(BaseNofoImportView):
         context = super().get_context_data(request)
         checker_enabled, _ = checker_access(request)
         context["show_readability_checker"] = checker_enabled
+        context["show_design_settings"] = self.design_import_allowed(request.user)
         return context
+
+    @staticmethod
+    def design_import_allowed(user):
+        return (
+            config.HHS_NOFO_DESIGN_REPLAY_ENABLED
+            and user.is_active
+            and user.has_perm("nofos.import_design_handoff")
+        )
+
+    def design_import_error(self, request, filename, detail):
+        code = "IMPORT-DESIGN-SETTINGS"
+        log_import_attempt(request, filename=filename, error_code=code)
+        return render_import_error(
+            request,
+            code,
+            retry_url=self.get_retry_url(),
+            error_details=[{"label": "Design settings", "value": detail}],
+        )
+
+    def post(self, request, *args, **kwargs):
+        designs = request.FILES.getlist("nofo-design")
+        if not designs:
+            return super().post(request, *args, **kwargs)
+        if not self.design_import_allowed(request.user):
+            raise PermissionDenied
+        words = request.FILES.getlist("nofo-import")
+        filename = words[0].name if len(words) == 1 else ""
+        try:
+            if (
+                len(words) != 1
+                or not filename.lower().endswith(".docx")
+                or words[0].content_type != WORD_DOCUMENT_CONTENT_TYPE
+                or len(designs) != 1
+                or not designs[0].name.lower().endswith(".json")
+            ):
+                raise DesignRequestError(
+                    "Choose the original Word file and one design settings file."
+                )
+            design = design_replay.decode(designs[0].read(design_replay.MAX_BYTES + 1))
+            digest = hashlib.sha256()
+            for chunk in words[0].chunks():
+                digest.update(chunk)
+            words[0].seek(0)
+            source_sha256 = digest.hexdigest()
+            if source_sha256 != design["source_sha256"]:
+                raise DesignRequestError(
+                    "Choose the original Word file used for this design."
+                )
+        except DesignRequestError as exc:
+            return self.design_import_error(request, filename, str(exc))
+        return super().post(
+            request, *args, design_upload=(source_sha256, design), **kwargs
+        )
 
     def handle_nofo_create(self, request, soup, sections, filename, *args, **kwargs):
         """
         Create a new NOFO with the parsed data.
         """
         warning_count = kwargs.get("warning_count", 0)
+        design_upload = kwargs.get("design_upload")
         try:
-            nofo = create_imported_nofo(
-                soup=soup,
-                sections=sections,
-                group=request.user.group,
-                imported_tagline=kwargs.get("imported_tagline"),
-                word_import=kwargs.get("word_import", False),
-            )
-            nofo.filename = filename
-            nofo.designer = (request.user.full_name or "").strip()
-            nofo.save()
+            with transaction.atomic() if design_upload else nullcontext():
+                user = request.user
+                if design_upload:
+                    user = get_user_model().objects.select_for_update().get(pk=user.pk)
+                    if (
+                        user.group != request.user.group
+                        or not self.design_import_allowed(user)
+                    ):
+                        raise PermissionDenied
+                nofo = create_imported_nofo(
+                    soup=soup,
+                    sections=sections,
+                    group=user.group,
+                    imported_tagline=kwargs.get("imported_tagline"),
+                    word_import=kwargs.get("word_import", False),
+                )
+                nofo.filename = filename
+                nofo.designer = (user.full_name or "").strip()
+                nofo.save()
+                if design_upload:
+                    design_replay.apply_to_import(user, nofo, *design_upload)
 
             create_nofo_audit_event(
                 event_type="nofo_import", document=nofo, user=request.user
@@ -1173,8 +1244,15 @@ class NofosImportNewView(BaseNofoImportView):
                     extra_tags="import-opdiv-mismatch",
                 )
 
+            if design_upload:
+                messages.success(request, "Design applied to the new draft.")
+                return redirect("nofos:nofo_edit", pk=nofo.id)
             return redirect("nofos:nofo_import_title", pk=nofo.id)
 
+        except PermissionDenied:
+            raise
+        except DesignRequestError as e:
+            return self.design_import_error(request, filename, str(e))
         except MistaggedHeadingError as e:
             log_exception(
                 request,

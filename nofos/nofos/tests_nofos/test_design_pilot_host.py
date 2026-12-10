@@ -1,6 +1,8 @@
 """Connected synthetic host contracts, including unchanged existing Builder paths."""
 
 import hashlib
+import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
@@ -10,7 +12,9 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
+from constance.test import override_config
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
@@ -29,6 +33,25 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
+    def test_launcher_stops_linux_worker_without_ps(self):
+        script = Path(__file__).resolve().parents[3] / "scripts/design_nofo.py"
+        spec = importlib.util.spec_from_file_location("design_nofo", script)
+        launcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launcher)
+        root = Path("/tmp/design proof")
+        marker = b"\0".join(
+            value.encode()
+            for value in ("python3", str(script), "_serve", str(root), "nonce")
+        )
+        with (
+            patch.object(launcher.Path, "read_bytes", return_value=marker),
+            patch.object(launcher.os, "kill") as kill,
+            patch.object(launcher.subprocess, "run") as ps,
+        ):
+            launcher.stop_run({"pid": 42, "nonce": "nonce"}, root)
+        kill.assert_called_once_with(42, launcher.signal.SIGTERM)
+        ps.assert_not_called()
+
     def test_launcher_discovery_shows_current_start_command(self):
         repo = Path(__file__).resolve().parents[3]
         result = subprocess.run(
@@ -351,9 +374,11 @@ class ConnectedDesignPilotTests(TestCase):
                 "bounded layout rules",
             ),
         ]:
-            with self.subTest(expected=expected), self.assertRaisesRegex(
-                DesignRequestError, expected
-            ), transaction.atomic():
+            with (
+                self.subTest(expected=expected),
+                self.assertRaisesRegex(DesignRequestError, expected),
+                transaction.atomic(),
+            ):
                 design_replay.apply_to_import(
                     self.user, ordinary_import(), digest, changed
                 )
@@ -381,6 +406,75 @@ class ConnectedDesignPilotTests(TestCase):
                 )
             ),
         )
+
+    def test_import_form_accepts_design_settings_only_for_enabled_operators(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        ).read_bytes()
+        run = self.candidate()
+        section = run.nofo.sections.get(html_id="step-5-submit-your-application")
+        command = {
+            "version": 1,
+            "expected_revision": host.review_artifact(run)[0],
+            "changes": [
+                {
+                    "operation": "set_table_width",
+                    "section_id": str(section.pk),
+                    "value": True,
+                    "reason": "Give the checklist more room.",
+                }
+            ],
+        }
+        preflight = design_proposal.preflight(self.user, run.pk, command)
+        saved = design_proposal.apply(self.user, run.pk, command, preflight.receipt)
+        settings_file = design_replay.export_candidate(
+            self.user, saved.pk, host.review_artifact(saved)[0]
+        )
+        url = reverse("nofos:nofo_import")
+
+        def submit(settings=settings_file):
+            return self.client.post(
+                url,
+                {
+                    "nofo-import": self.upload(),
+                    "nofo-design": SimpleUploadedFile("settings.json", settings),
+                },
+            )
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True):
+            self.assertNotContains(self.client.get(url), "Design settings (optional)")
+            self.assertEqual(submit().status_code, 403)
+
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=False):
+            self.assertNotContains(self.client.get(url), "Design settings (optional)")
+            self.assertEqual(submit().status_code, 403)
+            self.assertEqual(Nofo.objects.count(), 1)
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True):
+            self.assertContains(self.client.get(url), "Design settings (optional)")
+            invalid = design_replay.decode(settings_file)
+            invalid["import_sha256"] = "0" * 64
+            response = submit(json.dumps(invalid).encode())
+            self.assertContains(response, "No draft was created", status_code=422)
+            self.assertEqual(Nofo.objects.count(), 1)
+            response = submit()
+            draft = Nofo.objects.exclude(pk=run.nofo_id).get()
+            self.assertRedirects(response, reverse("nofos:nofo_edit", args=[draft.pk]))
+            self.assertEqual(draft.status, "draft")
+            self.assertIn(
+                host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
+            )
+            self.assertEqual(draft.group, self.user.group)
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=False):
+            plain = self.client.post(url, {"nofo-import": self.upload()})
+            self.assertEqual(plain.status_code, 302)
+            self.assertTrue(plain.url.endswith("/import/title"))
 
     def test_duplicate_upload_rejects_invalid_candidate_without_replacing_it(self):
         run = self.candidate()
@@ -721,11 +815,15 @@ class ConnectedDesignPilotTests(TestCase):
         )
 
     def test_import_render_and_changes_never_call_pdf_or_external_cover(self):
-        with patch(
-            "docraptor.DocApi.create_doc", side_effect=AssertionError("PDF forbidden")
-        ), patch(
-            "nofos.nofo.get_image_url_from_s3",
-            side_effect=AssertionError("S3 forbidden"),
+        with (
+            patch(
+                "docraptor.DocApi.create_doc",
+                side_effect=AssertionError("PDF forbidden"),
+            ),
+            patch(
+                "nofos.nofo.get_image_url_from_s3",
+                side_effect=AssertionError("S3 forbidden"),
+            ),
         ):
             run = self.candidate()
             host.review_artifact(run)
