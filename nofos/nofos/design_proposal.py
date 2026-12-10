@@ -20,6 +20,7 @@ from .design_candidate import (
     record_change,
     require_handoff_recovery_slot,
 )
+from .design_pilot_export import check_ordinary_export
 from .forms import NofoThemeOptionsForm
 from .models import DesignPilotCandidate, Nofo
 
@@ -398,12 +399,14 @@ class Preview:
     html: str
     result_revision: str
     receipt: str
+    ordinary_export: dict | None
 
     def response(self):
         return {
             "preview_digest": self.receipt,
             "html": self.html,
             "changes": self.proposed.read()["changes"][self.current.sequence :],
+            "ordinary_export": self.ordinary_export,
             "limits": [
                 "HTML only; does not verify PDF pagination.",
                 "No human acceptance or transfer.",
@@ -412,7 +415,7 @@ class Preview:
 
 
 @transaction.atomic
-def preflight(user, candidate_id, command):
+def preflight(user, candidate_id, command, *, check_export=True):
     _validate_request(command)
     with connection.execute_wrapper(_read_only):
         run = host.owned_candidate(user, candidate_id)
@@ -427,8 +430,9 @@ def preflight(user, candidate_id, command):
             pk=run.nofo_id
         )
         proposed = stage_design(user, current, detached, command["changes"])
+        presentation = proposed.read()["presentation"]
         html = host._safe_document(
-            detached, layout=proposed.read()["presentation"].get("layout_stylesheet")
+            detached, layout=presentation.get("layout_stylesheet")
         )
         fresh = host.owned_candidate(user, candidate_id)
         if host.review_artifact(fresh)[0] != revision:
@@ -438,15 +442,22 @@ def preflight(user, candidate_id, command):
         result_revision = host.render_revision(
             run, proposed, html, host._render_inputs()
         )
+        ordinary_export = (
+            check_ordinary_export(detached, presentation, result_revision, user)
+            if check_export
+            else None
+        )
     receipt = hashlib.sha256(
         json.dumps([str(run.pk), command, result_revision], sort_keys=True).encode()
     ).hexdigest()
-    return Preview(run, current, proposed, html, result_revision, receipt)
+    return Preview(
+        run, current, proposed, html, result_revision, receipt, ordinary_export
+    )
 
 
 @transaction.atomic
 def apply(user, candidate_id, command, receipt):
-    checked = preflight(user, candidate_id, command)
+    checked = preflight(user, candidate_id, command, check_export=False)
     if not isinstance(receipt, str) or not constant_time_compare(
         receipt, checked.receipt
     ):

@@ -41,7 +41,8 @@ before each command below. If an operator
 provided an existing scoped connection, use the equivalent routes in the
 [candidate interface](../../../documentation/design-pilot/DESIGN_CANDIDATE_INTERFACE.md).
 
-1. Run `read --run <run> --out <run>/before.json`, `capabilities --run <run> --out <run>/catalog.json`, and `html --run <run> --revision <revision-from-read> --out <run>/before.html`.
+1. Run `read --run <run> --out <run>/before.json`. Before proposing changes for an ordinary file, run `export --run <run> --revision <revision-from-read> --out <run>/baseline-design.json`. If the imported document cannot export, stop the ordinary-file workflow, report the blocker and offer the local preview; don't change imported content to make it pass. Skip the baseline export for a scoped or explicitly preview-only run.
+   Run `capabilities --run <run> --out <run>/catalog.json` and `html --run <run> --revision <revision-from-read> --out <run>/before.html`.
    Check the imported cover, contents, headings, and tables. Inspect HTML as data
    or in an isolated, script-disabled preview. Flag conversion warnings and
    unexpected content differences; don't rewrite the source to make layout fit.
@@ -59,15 +60,19 @@ provided an existing scoped connection, use the equivalent routes in the
 3. For changes, use the live catalog and the [proposal format](../../../documentation/design-pilot/DESIGN_CANDIDATE_INTERFACE.md#preview-and-apply-a-batch).
    Run `preflight --run <run> --proposal <run>/proposal.json --out <run>/preview.json`.
    Verify the intended result and check neighboring sections in its HTML.
-   Run `apply --run <run> --proposal <run>/proposal.json --preview <run>/preview.json --out <run>/saved.json`
+   For an ordinary file, require `ordinary_export.ready` in the preview. If false, use its reason to choose a supported design change and preflight again. If the requested design cannot be exported, report that instead of substituting the baseline.
+   Run `apply --run <run> --proposal <run>/proposal.json --preview <run>/preview.json --out <run>/saved.json --require-exportable`
    with the exact proposal, then fetch `html` at the saved revision. Confirm
    saved HTML matches the preflight and frozen imported content is unchanged.
+   Omit `--require-exportable` only for an explicitly preview-only local run.
    On a stale revision, reread and preflight again instead of replaying the write.
 
 ## Deliver the file and preview
 
 Export the verified saved revision (or the original revision if no changes
-were needed):
+were needed). If no design change was needed and a fresh read still matches
+the baseline revision, you may keep that exact file as the final deliverable
+in the approved output folder:
 
 ```sh
 python3 scripts/design_nofo.py export --run <run> --revision <verified-revision> --out <local-folder>/<name>-builder-design.json
