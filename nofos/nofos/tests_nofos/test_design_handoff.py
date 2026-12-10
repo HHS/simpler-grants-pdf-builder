@@ -618,6 +618,8 @@ class DesignHandoffTests(TestCase):
             '<ol><li><a href="#missing">Unresolved link</a></li></ol>',
             '<table><tr><td style="color: red">Inline style</td></tr></table>',
             '<table><tr><td colspan="0">Invalid span</td></tr></table>',
+            "<table><caption>Not preserved by the renderer</caption>"
+            "<tr><td>Text</td></tr></table>",
             "<table><tr><td>Unclosed structures</td></tr>",
             "Notice {{ placeholder }}",
         ]
