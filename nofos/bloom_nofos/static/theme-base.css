@@ -1232,12 +1232,20 @@ https://www.smashingmagazine.com/2015/01/designing-for-print-with-css/#footnotes
   }
 
   /* Tag the note as a Div so screen readers don't announce a quotation.
-     Keep a note on the same page as the content before it, such as a table
-     it qualifies (#1349's keep-together, now across subsections). */
+     Keep the first note on the same page as the content before it, such as a
+     table it qualifies (#1349's keep-together, now across subsections). */
   .note-callout {
     -prince-pdf-tag-type: Div;
     page-break-before: avoid;
     break-before: avoid;
+  }
+
+  /* A run of notes must be able to break between notes. Otherwise each
+     break-before: avoid rule chains the entire run to the preceding content,
+     leaving a large blank area on the prior page. */
+  .note-callout + .note-callout {
+    page-break-before: auto;
+    break-before: auto;
   }
 
   @prince-pdf {
