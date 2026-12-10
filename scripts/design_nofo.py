@@ -166,9 +166,10 @@ for filename, value in [
 """
 
 EXPORT = """
-import os, sys
+import json, os, sys
 from contextlib import redirect_stdout
 
+result_stdout = sys.stdout
 with redirect_stdout(sys.stderr):
     import django
     django.setup()
@@ -181,7 +182,7 @@ with redirect_stdout(sys.stderr):
         candidate, revision, build = sys.argv[1:]
         payload = export_candidate(owner, candidate, revision, build=build)
     except DesignRequestError as error:
-        print(str(error), file=sys.stdout)
+        print(str(error), file=result_stdout)
         sys.exit(4)
 sys.stdout.buffer.write(payload)
 """

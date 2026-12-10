@@ -34,24 +34,52 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
-    def test_launcher_stops_linux_worker_without_ps(self):
-        script = Path(__file__).resolve().parents[3] / "scripts/design_nofo.py"
-        spec = importlib.util.spec_from_file_location("design_nofo", script)
-        launcher = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(launcher)
-        root = Path("/tmp/design proof")
-        marker = b"\0".join(
-            value.encode()
-            for value in ("python3", str(script), "_serve", str(root), "nonce")
+    def launcher_module(self):
+        path = Path(__file__).resolve().parents[3] / "scripts" / "design_nofo.py"
+        spec = importlib.util.spec_from_file_location("design_nofo", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_launcher_stop_uses_linux_proc_command_line_without_ps(self):
+        launcher = self.launcher_module()
+        root = Path("/tmp/nofo-design-test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        command = b"\0".join(
+            [
+                b"/usr/bin/python",
+                str(launcher.SCRIPT).encode(),
+                b"_serve",
+                str(root).encode(),
+                data["nonce"].encode(),
+                b"",
+            ]
         )
         with (
-            patch.object(launcher.Path, "read_bytes", return_value=marker),
+            patch.object(launcher.Path, "read_bytes", return_value=command),
             patch.object(launcher.os, "kill") as kill,
             patch.object(launcher.subprocess, "run") as ps,
         ):
-            launcher.stop_run({"pid": 42, "nonce": "nonce"}, root)
-        kill.assert_called_once_with(42, launcher.signal.SIGTERM)
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
         ps.assert_not_called()
+
+    def test_launcher_stop_preserves_ps_marker_for_paths_with_spaces(self):
+        launcher = self.launcher_module()
+        root = Path("/tmp/nofo design's test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        marker = f"{launcher.SCRIPT} _serve {root} {data['nonce']} "
+        with (
+            patch.object(launcher.Path, "read_bytes", side_effect=FileNotFoundError),
+            patch.object(
+                launcher.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, stdout=marker),
+            ),
+            patch.object(launcher.os, "kill") as kill,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
 
     def test_launcher_discovery_shows_current_start_command(self):
         repo = Path(__file__).resolve().parents[3]
