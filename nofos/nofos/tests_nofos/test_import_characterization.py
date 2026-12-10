@@ -91,7 +91,7 @@ class ImportOrchestrationTests(SimpleTestCase):
         with ExitStack() as stack:
             for function, (name, result) in transforms.items():
                 module = (
-                    "nofos.views."
+                    "nofos.import_preparation."
                     if function
                     in {
                         "parse_uploaded_file_as_html_string",
@@ -162,7 +162,8 @@ class ImportOrchestrationTests(SimpleTestCase):
             with (
                 self.subTest(function=function),
                 patch(
-                    "nofos.views." + function, side_effect=RuntimeError("postprocess")
+                    "nofos.import_preparation." + function,
+                    side_effect=RuntimeError("postprocess"),
                 ),
                 patch("nofos.views.log_exception") as log,
             ):

@@ -91,7 +91,12 @@ from .forms import (
     SubsectionCreateForm,
     SubsectionEditForm,
 )
-from .import_preparation import prepare_upload
+from .import_preparation import (
+    apply_import_section_defaults,
+    create_imported_nofo,
+    prepare_new_word_nofo,
+    prepare_upload,
+)
 from .metrics import (
     METRICS_SINCE,
     active_users_by_month,
@@ -129,14 +134,11 @@ from .nofo import (
     END_NOTES_SECTION_HTML_ID,
     END_NOTES_SECTION_NAME,
     WORD_DOCUMENT_CONTENT_TYPE,
-    add_final_subsection_to_step_3,
     add_headings_to_document,
-    add_line_breaks_to_key_dates_values,
     add_page_breaks_to_headings,
     builder_import_content,
     count_page_breaks_nofo,
     count_page_breaks_subsection,
-    create_nofo,
     extract_page_break_context,
     find_broken_links,
     find_endnote_issues,
@@ -163,9 +165,7 @@ from .nofo import (
     resolve_section_heading_level,
     restore_subsection_metadata,
     suggest_all_nofo_fields,
-    suggest_nofo_opdiv,
     suggest_nofo_opportunity_number,
-    suggest_nofo_title,
     upload_cover_image_to_s3,
 )
 from .nofo_document_context import get_document_cover_image, get_nofo_document_context
@@ -950,29 +950,34 @@ class BaseNofoImportView(View):
 
         try:
             # 2–4. Shared upload conversion and section preparation.
-            prepared = prepare_upload(
-                uploaded_file,
-                omit_leading_title=self.track_import_metrics,
-                remove_instruction_boxes=self.remove_word_instruction_boxes,
-                section_parser=self.get_sections_and_subsections_from_soup,
-                builder_import=isinstance(
-                    self, (NofosImportNewView, NofosImportOverwriteView)
-                ),
-                extract_scoped_tagline=self.extract_scoped_tagline,
-                editable_intro=(
-                    "required"
-                    if self.is_reimport
-                    and getattr(
-                        getattr(self, "nofo", None), "has_imported_introduction", False
-                    )
-                    else (
-                        "detect"
-                        if isinstance(self, NofosImportNewView) and word_import
+            if isinstance(self, NofosImportNewView) and word_import:
+                prepared = prepare_new_word_nofo(
+                    uploaded_file,
+                    section_parser=self.get_sections_and_subsections_from_soup,
+                    report_conversion_warnings=report_conversion_warnings,
+                )
+            else:
+                prepared = prepare_upload(
+                    uploaded_file,
+                    omit_leading_title=self.track_import_metrics,
+                    remove_instruction_boxes=self.remove_word_instruction_boxes,
+                    section_parser=self.get_sections_and_subsections_from_soup,
+                    builder_import=isinstance(
+                        self, (NofosImportNewView, NofosImportOverwriteView)
+                    ),
+                    extract_scoped_tagline=self.extract_scoped_tagline,
+                    editable_intro=(
+                        "required"
+                        if self.is_reimport
+                        and getattr(
+                            getattr(self, "nofo", None),
+                            "has_imported_introduction",
+                            False,
+                        )
                         else "generated"
-                    )
-                ),
-                report_conversion_warnings=report_conversion_warnings,
-            )
+                    ),
+                    report_conversion_warnings=report_conversion_warnings,
+                )
             content = prepared.content
             soup = content.soup
             sections = content.sections
@@ -1062,8 +1067,7 @@ class BaseNofoImportView(View):
 
         filename = uploaded_file.name.strip()
 
-        add_final_subsection_to_step_3(sections)
-        add_line_breaks_to_key_dates_values(sections)
+        apply_import_section_defaults(sections)
 
         # 6. Hand off to child for nofo creation
         return self.handle_nofo_create(
@@ -1129,31 +1133,12 @@ class NofosImportNewView(BaseNofoImportView):
         Create a new NOFO with the parsed data.
         """
         warning_count = kwargs.get("warning_count", 0)
-        if kwargs.get("word_import", False):
-            normalize_fy27_key_facts_spacing(soup, sections)
         try:
-            nofo_title = suggest_nofo_title(soup)
-            opdiv = suggest_nofo_opdiv(soup)
-
-            nofo = create_nofo(
-                nofo_title,
-                sections,
-                opdiv,
+            nofo = create_imported_nofo(
+                soup=soup,
+                sections=sections,
                 group=request.user.group,
-                hrsa_import=is_hrsa_nofo_import(soup),
-            )
-            imported_tagline = add_headings_to_document(
-                nofo, extra_link_text=kwargs.get("imported_tagline")
-            )
-            add_page_breaks_to_headings(nofo)
-            # group must be set before suggest_all_nofo_fields() so it can key
-            # group-specific defaults (e.g. the NIH "before you begin" page) off it
-            nofo.group = request.user.group
-            suggest_all_nofo_fields(
-                nofo,
-                soup,
-                first_time_import=True,
-                imported_tagline=imported_tagline,
+                imported_tagline=kwargs.get("imported_tagline"),
                 word_import=kwargs.get("word_import", False),
             )
             nofo.filename = filename

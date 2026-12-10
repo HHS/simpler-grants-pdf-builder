@@ -1184,10 +1184,13 @@ for this workspace and any connected agent client.
 4. On **Review design candidate**, check the source name, conversion
    warnings and saved design-change count.
 
-New candidates inherit Builder's standard page breaks before **Eligibility**
-and **Program description** in Step 1 and **Application checklist** in Step 5
-when those headings are present. These defaults do not count as saved design
-changes. Retrying an existing candidate does not add new defaults to it.
+New candidates use the ordinary Word import rules for content and headings,
+including Builder's automatic text and spacing in Steps 1 and 3. They inherit
+standard page breaks before **Eligibility** and **Program description** in Step 1
+and **Application checklist** in Step 5 when those headings are present.
+These defaults do not count as saved design changes. Retrying an existing
+candidate does not apply new import defaults to it. The local candidate keeps
+its text cover.
 
 <a id="task-design-pilot-review"></a>
 
