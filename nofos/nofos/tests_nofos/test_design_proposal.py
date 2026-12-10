@@ -16,8 +16,8 @@ from users.models import BloomUser
 from nofos import design_pilot_host as host
 from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
-from nofos.design_pilot_export import export_design
 from nofos.design_proposal import TEXT_COVER, preflight
+from nofos.design_replay import decode, export_candidate
 from nofos.design_table_border import retain_rule
 from nofos.models import DesignPilotAcceptance, Subsection
 from nofos.subsection_conflicts import version_token
@@ -217,15 +217,10 @@ class DesignProposalTests(TestCase):
         self.assertEqual(heading.html_class, self.heading.html_class)
         self.assertEqual(callout.callout_style, self.callout.callout_style)
         self.assertEqual(callout.body, self.callout.body)
-        handoff = json.loads(export_design(self.user, self.run.pk, revision))["nofo"]
-        self.assertEqual(handoff["theme"], self.run.nofo.theme)
-        self.assertTrue(
-            any(
-                sub["callout_style"] == "note"
-                for section in handoff["sections"]
-                for sub in section["subsections"]
-            )
-        )
+        changes = decode(export_candidate(self.user, self.run.pk, revision))["changes"]
+        operations = {change["operation"]: change["value"] for change in changes}
+        self.assertEqual(operations["set_theme"], self.run.nofo.theme)
+        self.assertEqual(operations["set_callout_style"], "note")
         for selector in (
             "section.section--tables-full-width table",
             ".note-callout",
@@ -391,14 +386,18 @@ class DesignProposalTests(TestCase):
         review_url = reverse("design_pilot:review", args=[self.run.pk])
         review = self.client.get(review_url)
         self.assertContains(review, "Remove layout stylesheet")
-        self.assertContains(
-            review, "This workspace can preview the stylesheet but cannot transfer it."
+        self.assertContains(review, "Download design settings")
+        self.assertNotContains(review, "Seal and download accepted design")
+        download = self.client.post(
+            reverse("design_pilot:design_file", args=[self.run.pk]),
+            {"expected_revision": revision},
         )
-        self.assertNotContains(review, "Seal and download accepted design")
-        with patch("nofos.design_pilot_views.local.trust"):
-            review = self.client.get(review_url)
-        self.assertContains(review, "accept and seal the current design")
-        self.assertNotContains(review, "Seal and download accepted design")
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(
+            decode(download.content)["changes"][-1]["operation"],
+            "set_layout_stylesheet",
+        )
+        self.assertEqual(self.client.get("/nofos/design-handoff/").status_code, 404)
         self.assertEqual(
             self.client.post(
                 url,
@@ -477,10 +476,21 @@ class DesignProposalTests(TestCase):
         self.assertEqual(saved_html, preview["html"])
         self.assertEqual(self.run.content_json, baseline)
         self.assertEqual(
-            json.loads(export_design(self.user, self.run.pk, revision))["nofo"][
-                "inline_css"
-            ],
-            css,
+            decode(export_candidate(self.user, self.run.pk, revision))["changes"][-1],
+            {
+                "operation": "set_layout_stylesheet",
+                "value": [
+                    {
+                        "root": f"section--{self.section.html_id}",
+                        "target": "table",
+                        "declarations": {
+                            "border-top-width": 4,
+                            "border-top-style": "solid",
+                            "border-top-color": "#ae263e",
+                        },
+                    }
+                ],
+            },
         )
         form = {
             "operation": "remove_table_top_border",

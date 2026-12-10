@@ -143,7 +143,7 @@ def encode(snapshot, *, build=""):
                         "declarations": {
                             "border-top-width": settings["width_px"],
                             "border-top-style": "solid",
-                            "border-top-color": settings["color"],
+                            "border-top-color": settings["color"].lower(),
                         },
                     }
                 ],

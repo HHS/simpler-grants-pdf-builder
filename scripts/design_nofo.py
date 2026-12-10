@@ -174,17 +174,15 @@ from contextlib import redirect_stdout
 with redirect_stdout(sys.stderr):
     import django
     django.setup()
-    from django.core.exceptions import ValidationError
     from nofos.design_candidate import DesignRequestError
-    from nofos.design_pilot_export import export_design
+    from nofos.design_replay import export_candidate
     from users.models import BloomUser
 
     owner = BloomUser.objects.get(email=os.environ["BUILDER_LOCAL_ACCOUNT"])
     try:
-        payload = export_design(owner, *sys.argv[1:])
-    except DesignRequestError:
-        sys.exit(3)
-    except ValidationError:
+        payload = export_candidate(owner, *sys.argv[1:])
+    except DesignRequestError as error:
+        print(str(error), file=sys.stdout)
         sys.exit(4)
 sys.stdout.buffer.write(payload)
 """
@@ -429,8 +427,7 @@ def save_design_file(args, root, data):
     if os.path.lexists(out):
         raise Done("Output already exists.", "Choose a new --out path.", 2)
 
-    # Reuse the ordinary exporter in the clean scratch profile, not the HTTP
-    # tools, reviewer login, or signing path. No connection to a receiver.
+    # Read the saved candidate in the clean scratch profile. No network receiver.
     python = find_builder_python(args.python)
     try:
         result = subprocess.run(
@@ -446,15 +443,11 @@ def save_design_file(args, root, data):
             "Could not run Builder's local export.",
             "Keep the preview and check the local development Python.",
         ) from None
-    if result.returncode == 3:
-        raise Done(
-            "Builder refused the requested revision.",
-            "Read the current candidate and verify its design before exporting again.",
-        )
     if result.returncode == 4:
         raise Done(
-            "This design could not be exported as an ordinary Builder file.",
-            "Keep the preview. Check the review page for unsupported assets, styles, or file limits.",
+            result.stdout.decode("utf-8", errors="replace").strip()
+            or "Builder could not export the design settings.",
+            "Review the current design, then retry export with its current revision.",
         )
     if result.returncode != 0:
         raise Done(

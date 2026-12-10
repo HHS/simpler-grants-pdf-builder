@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import design_handoff_views, views, word_comparisons
+from . import views, word_comparisons
 from .pdf_readability_metrics import PdfReadabilityMetricsView
 from .readability_history_views import NofoReadabilityHistoryView
 from .readability_overview import BuilderReadabilityScoresView
@@ -37,7 +37,6 @@ urlpatterns = [
     ),
     path("", views.NofosListView.as_view(), name="nofo_index"),
     path("import", views.NofosImportNewView.as_view(), name="nofo_import"),
-    path("design-handoff/", design_handoff_views.handoff, name="nofo_design_handoff"),
     path("<uuid:pk>/delete", views.NofosArchiveView.as_view(), name="nofo_archive"),
     path(
         "<uuid:pk>/history",
