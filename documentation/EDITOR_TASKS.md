@@ -768,8 +768,10 @@ the list only contains email issues.
    verify it manually if the checker reports a problem.
 3. In the affected row, expand **Edit link**. Enter the full address in
    **Destination URL** and select **Save**. Each save updates the link in that row
-   only. If the subsection changed since you opened the checker, review the
-   current link before trying again.
+   only. **Link updated** confirms the save. If you already requested statuses,
+   that row shows **Checking…** while Builder checks the new URL. Other rows
+   keep their results, and you can keep working. If the subsection changed
+   since you opened the checker, review the current link before trying again.
 4. Use the link in the **Location** column to open the subsection if you need
    to change the link text, remove the link, or edit a destination that the
    checker cannot update on its own. See [Edit a subsection](#task-subsection-edit).

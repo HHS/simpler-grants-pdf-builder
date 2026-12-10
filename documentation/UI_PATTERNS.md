@@ -133,6 +133,12 @@ variant into the background response:
 The fragment flag omits initialization scripts; it leaves existing callers
 unchanged. Do not queue a separate flash message for a later page.
 
+The external link checker confirms a destination save beside the edited row.
+When status checking is enabled, the row's status cell shows **Checking…**
+until the separate check finishes. Other rows keep their statuses and the page
+remains usable. A check that cannot finish shows **Couldn’t check** in the
+status cell. The save confirmation stays visible.
+
 ### Form completion with a page refresh or navigation
 
 Use the destination screen's established **regular, larger success alert**.

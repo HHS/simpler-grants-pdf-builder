@@ -1089,53 +1089,55 @@ def is_dangling_link_anchor(tag):
     return _is_invalid_link_destination(href)
 
 
+def check_external_link_status(link):
+    logger = logging.getLogger(__name__)
+    if link.get("invalid_destination"):
+        # Nothing to request: there is no destination to resolve.
+        return link
+
+    try:
+        # First try HEAD request
+        response = requests.head(
+            link["url"], timeout=5, allow_redirects=True, headers=REQUEST_HEADERS
+        )
+
+        # If we get certain error codes that often work with GET, retry with GET
+        if response.status_code in [403, 405, 500, 501, 502, 503]:
+            try:
+                response = requests.get(
+                    link["url"],
+                    timeout=5,
+                    allow_redirects=True,
+                    headers=REQUEST_HEADERS,
+                )
+            except requests.RequestException:
+                # If GET also fails, use original HEAD response
+                pass
+
+        link["status"] = response.status_code
+        if len(response.history):
+            link["redirect_url"] = response.url
+    except requests.RequestException as e:
+        link["error"] = "Error: " + str(e)
+        # print out warning to console if not running tests
+        if not "test" in sys.argv:
+            logger.warning(
+                "Request failed for URL: {} - {}".format(link["url"], link["error"])
+            )
+
+    return link
+
+
 def _update_link_statuses(all_links):
     logging.basicConfig(
         level=logging.WARNING
     )  # You can adjust the level to DEBUG, ERROR, etc.
-    logger = logging.getLogger(__name__)
-
-    def check_link_status(link):
-        if link.get("invalid_destination"):
-            # Nothing to request: there is no destination to resolve.
-            return link
-
-        try:
-            # First try HEAD request
-            response = requests.head(
-                link["url"], timeout=5, allow_redirects=True, headers=REQUEST_HEADERS
-            )
-
-            # If we get certain error codes that often work with GET, retry with GET
-            if response.status_code in [403, 405, 500, 501, 502, 503]:
-                try:
-                    response = requests.get(
-                        link["url"],
-                        timeout=5,
-                        allow_redirects=True,
-                        headers=REQUEST_HEADERS,
-                    )
-                except requests.RequestException:
-                    # If GET also fails, use original HEAD response
-                    pass
-
-            link["status"] = response.status_code
-            if len(response.history):
-                link["redirect_url"] = response.url
-        except requests.RequestException as e:
-            link["error"] = "Error: " + str(e)
-            # print out warning to console if not running tests
-            if not "test" in sys.argv:
-                logger.warning(
-                    "Request failed for URL: {} - {}".format(link["url"], link["error"])
-                )
-
-        return link
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         # Submit all tasks and create a dictionary to track future to link mapping
         future_to_link = {
-            executor.submit(check_link_status, link): link for link in all_links
+            executor.submit(check_external_link_status, link): link
+            for link in all_links
         }
 
         for future in as_completed(future_to_link):

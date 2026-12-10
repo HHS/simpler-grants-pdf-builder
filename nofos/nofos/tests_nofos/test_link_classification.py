@@ -444,6 +444,67 @@ class LinkClassificationViewTests(TestCase):
             [GOOGLE_DOCS_URL, replacement],
         )
 
+    @patch("nofos.views.check_external_link_status")
+    @patch("nofos.nofo._update_link_statuses")
+    def test_background_save_checks_only_the_saved_destination(
+        self, check_all, check_one
+    ):
+        subsection = self.section.subsections.get()
+        subsection.body = f"[First]({GOOGLE_DOCS_URL}) and [Second]({GOOGLE_DOCS_URL})"
+        subsection.save()
+        first, second = self.client.get(self.check_links_url).context["links"]
+        url = f"{self.check_links_url}?with_status=True"
+
+        response = self.client.post(
+            url,
+            {
+                "occurrence": first["edit_token"],
+                "destination": "https://example.com/new",
+            },
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        saved = response.json()
+        check_all.assert_not_called()
+        check_one.assert_not_called()
+        subsection.refresh_from_db()
+        self.assertIn("https://example.com/new", subsection.body)
+        self.assertIn(f"[Second]({GOOGLE_DOCS_URL})", subsection.body)
+
+        # A second link from the same subsection can be edited without a page reload.
+        second_response = self.client.post(
+            self.check_links_url,
+            {
+                "occurrence": saved["tokens"][second["row_id"]],
+                "destination": "https://example.com/second",
+            },
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(second_response.status_code, 200)
+        self.assertIsNone(second_response.json()["check_token"])
+
+        check_one.return_value = {"status": 404, "redirect_url": ""}
+        result = self.client.post(
+            url,
+            {"action": "check", "check_token": saved["check_token"]},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(result.json(), {"status": 404, "redirected": False})
+        check_all.assert_not_called()
+        check_one.assert_called_once_with(
+            {"url": "https://example.com/new", "status": None, "redirect_url": ""}
+        )
+
+    @patch("nofos.views.check_external_link_status")
+    def test_single_check_requires_a_signed_save_token(self, check_one):
+        result = self.client.post(
+            self.check_links_url,
+            {"action": "check", "check_token": "invalid"},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(result.status_code, 400)
+        check_one.assert_not_called()
+
     def test_missing_destinations_have_no_inline_editor(self):
         response = self.client.get(self.check_links_url)
         missing = response.context["invalid_destination_links"]
