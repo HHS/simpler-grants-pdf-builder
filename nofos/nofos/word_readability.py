@@ -17,6 +17,11 @@ from .word_instruction_boxes import clean_instruction_boxes
 
 _WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 _SCOPE_ATTR = "data-checker-instruction"
+_RESTRICTIVE_CONTENT_CONTROL_LOCKS = {
+    "sdtLocked",
+    "contentLocked",
+    "sdtContentLocked",
+}
 
 MAX_EXPANDED_BYTES = 45 * 1024 * 1024
 MAX_ZIP_ENTRIES = 2000
@@ -46,7 +51,10 @@ def content_control_summary(document) -> dict:
             None,
         )
         if properties and any(
-            child.namespaceURI == _WORD_NS and child.localName == "lock"
+            child.namespaceURI == _WORD_NS
+            and child.localName == "lock"
+            and child.getAttributeNS(_WORD_NS, "val")
+            in _RESTRICTIVE_CONTENT_CONTROL_LOCKS
             for child in properties.childNodes
         ):
             locked += 1
@@ -120,6 +128,12 @@ def word_html(
                 for item in overrides
             ):
                 raise ValueError("invalid_word")
+            # Inspect the validated source, not the temporary conversion copy.
+            # The latter can repair or clone DrawingML structures, which would
+            # make a source-level count inaccurate.
+            source_document = _word_xml(archive.read("word/document.xml"))
+            if content_controls is not None:
+                content_controls.update(content_control_summary(source_document))
         marked = None
         if scope_boundaries is not None:
             from hhs_nofo_metrics.adapters.word_structure import (
@@ -139,8 +153,6 @@ def word_html(
                 with ZipFile(converted_copy) as archive:
                     source_xml = archive.read("word/document.xml")
                     document = _word_xml(source_xml)
-                    if content_controls is not None:
-                        content_controls.update(content_control_summary(document))
                     paragraphs = document.getElementsByTagNameNS(_WORD_NS, "p")
                     marked_paragraphs = tuple(
                         i
@@ -169,13 +181,6 @@ def word_html(
                                     ),
                                 )
                         marked.seek(0)
-        if content_controls is not None and scope_boundaries is None:
-            with ZipFile(path) as archive:
-                content_controls.update(
-                    content_control_summary(
-                        _word_xml(archive.read("word/document.xml"))
-                    )
-                )
         with marked if marked is not None else path.open("rb") as stream:
             converted = mammoth.convert_to_html(
                 stream,

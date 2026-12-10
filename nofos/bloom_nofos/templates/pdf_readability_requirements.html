@@ -1,0 +1,24 @@
+{% extends "pdf_readability_base.html" %}
+
+{% block title %}Document requirements | Readability Checker | NOFO Builder{% endblock %}
+
+{% block content %}
+  <div class="readability-page readability-form usa-prose">
+    <a class="usa-link" href="{% url 'pdf_readability' %}">Back to Readability Checker</a>
+    <p class="text-base margin-top-3 margin-bottom-1">Readability Checker</p>
+    <h1 class="font-heading-xl margin-y-0">Document requirements</h1>
+    <p class="usa-intro margin-top-2">Use this page to prepare a review copy before uploading it to the Readability Checker.</p>
+
+    <h2>Choose a supported file</h2>
+    <p>Use a text-based HHS NOFO PDF or Word (.docx) document. Legacy .doc and macro-enabled files are not supported. Scanned or image-only PDF pages need optical character recognition (OCR) before analysis. Untagged PDFs can receive a report, but their estimates have lower reliability.</p>
+
+    <h2>Include enough NOFO information</h2>
+    <p>Keep the agency name, opportunity number, Assistance Listing number, and Grants.gov reference in the first five pages when possible. HHS NOFO templates can use placeholder identifiers if they identify the agency, identify themselves as a NOFO template or notice of funding opportunity, and reference Grants.gov. Blank templates without identifying details may not be recognized.</p>
+
+    <h2>Prepare a review copy</h2>
+    <p>You can check an in-progress draft; it does not need to be designed for publication. Export a copy containing the writing you want to measure. Writer-only notes and template prompts may affect the results. Keep instructions that applicants need.</p>
+    <p>For Word documents, the checker skips recognized covers, tables of contents, and template instructions. It identifies ordinary content controls in the main document body, including editing restrictions, but does not verify whether all text inside them was recovered. Word conversion can omit headers, footers, text boxes, and images. Other recovered text may count.</p>
+
+    <p class="margin-top-4"><a class="usa-link text-bold" href="{% url 'pdf_readability' %}">Back to Readability Checker</a></p>
+  </div>
+{% endblock %}

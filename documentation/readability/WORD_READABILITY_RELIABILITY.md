@@ -21,13 +21,17 @@ or upload handling.
 
 For a direct Word upload, the Checker inspects `word/document.xml` for generic
 `w:sdt` content controls and records only the aggregate number found and the
-number with a direct `w:lock` editing restriction. This includes controls around
+number with a direct restrictive `w:lock` editing setting. An explicit
+`w:val="unlocked"` does not count as a restriction. This includes controls around
 ordinary fields, paragraphs, multiple paragraphs, and table cells. It does not
 inspect headers, footers, or other DOCX parts for this finding. A lock controls
 editing in Word; it is not evidence about conversion or whether the text is a
 template instruction.
 
-Detected controls remain in the temporary conversion copy and are not exclusion
+The aggregate is calculated from the validated original `word/document.xml`,
+before the temporary conversion copy is repaired or marked. This avoids
+overcounting a structure that conversion preparation may clone. Detected controls
+remain in the temporary conversion copy and are not exclusion
 boundaries. The report therefore says that their text may have been recovered and
 counted, missed, or changed, and that recovery cannot be verified control by
 control. It does not tell people to unlock or remove controls. This is a
@@ -90,3 +94,15 @@ ratings; this change does not manufacture, suppress or downgrade supplied rating
 **Copy metrics** reads the same scope guidance, absent-rating explanation,
 metrics and calculation notes shown on screen. Browser printing uses that same
 report markup; no separate Word PDF or report renderer is introduced.
+
+## Information hierarchy
+
+The upload form links to a dedicated **Document requirements** page instead of
+placing the full preparation reference in a disclosure beside the file input.
+The landing page keeps only the upload task, its short privacy notice, and a
+clear path to the reference page. On a completed report, the page keeps the
+page/scope summary, a detected-control warning, and reliability information
+visible. Supporting method, exclusion, coverage, and conversion guidance appear
+in the closed **How these estimates were calculated** disclosure. This keeps
+current-run caveats visible without making every result page lead with reference
+material.

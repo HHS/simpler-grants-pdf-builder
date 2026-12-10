@@ -58,6 +58,7 @@ SITE_MENU_SECTIONS = {
     "users": "account",
     "index": "home",
     "pdf_readability": "checker",
+    "pdf_readability_requirements": "checker",
     "builder_metrics": "reports",
     "builder_metrics_import_errors": "reports",
     "builder_metrics_readability_pilot": "reports",
