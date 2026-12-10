@@ -5,6 +5,8 @@ import json
 import re
 from collections import defaultdict
 
+from bloom_nofos.version import get_version
+from django.conf import settings as app_settings
 from django.db import transaction
 
 from . import design_pilot_host as host
@@ -15,6 +17,8 @@ from .models import Nofo
 VERSION = 1
 MAX_BYTES = 16 * 1024
 SHA256 = re.compile(r"[0-9a-f]{64}")
+BUILD_SHA = re.compile(r"[0-9a-f]{7,64}")
+RELEASE_VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 OPERATIONS = {
     "set_theme",
     "set_cover",
@@ -38,58 +42,56 @@ METADATA = (
     "keywords",
     "introductory_page_family",
     "introductory_content_mode",
+    "before_you_begin",
+)
+SECTION_FIELDS = ("name", "order", "html_id", "html_class", "has_section_page", "role")
+SUBSECTION_FIELDS = (
+    "name",
+    "order",
+    "html_id",
+    "html_class",
+    "tag",
+    "body",
+    "callout_box",
+    "callout_style",
+    "policy_language_status",
 )
 
 
 def fingerprint(content):
-    """Bind stable imported fields, not row IDs, ownership or presentation."""
-
-    def without(record, *keys):
-        return {key: value for key, value in record.items() if key not in keys}
-
-    sections = [
-        {
-            **without(section, "id", "nofo", "subsections"),
-            "subsections": [
-                without(sub, "id", "section", "policy_language_slot")
-                for sub in section["subsections"]
-            ],
-        }
-        for section in content["sections"]
-    ]
-    identity = [[content["nofo"][field] for field in METADATA], sections]
+    """Bind the imported content, anchors and defaults needed for replay."""
+    identity = {
+        "metadata": {field: content["nofo"][field] for field in METADATA},
+        "sections": [
+            {
+                **{field: section[field] for field in SECTION_FIELDS},
+                "subsections": [
+                    {field: sub[field] for field in SUBSECTION_FIELDS}
+                    for sub in section["subsections"]
+                ],
+            }
+            for section in content["sections"]
+        ],
+    }
     return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
 
-def _heading(name):
-    return " ".join(name.casefold().split())
-
-
 def _targets(content):
-    """Use named hierarchy; unnamed callouts use their preceding heading context."""
+    """Use Builder's rendered anchors, scoped by section/subsection type."""
     by_id = {}
     candidates = defaultdict(list)
 
-    def add(record, path):
-        by_id[record["id"]] = path
-        candidates[path].append(record["id"])
+    def add(record, kind):
+        anchor = record["html_id"]
+        if anchor:
+            by_id[record["id"]] = anchor
+            candidates[kind, anchor].append(record["id"])
 
     for section in content["sections"]:
-        path = (_heading(section["name"]),)
-        add(section, path)
-        heading = ""
+        add(section, "section_id")
         for sub in section["subsections"]:
-            name = _heading(sub["name"])
-            if name:
-                heading = name
-                add(sub, (*path, name))
-            elif sub["callout_box"]:
-                add(sub, (*path, heading, "callout"))
-    return by_id, {
-        path: ids[0]
-        for path, ids in candidates.items()
-        if len(ids) == 1 and len(candidates[path[:1]]) == 1
-    }
+            add(sub, "subsection_id")
+    return by_id, {key: ids[0] for key, ids in candidates.items() if len(ids) == 1}
 
 
 def encode(snapshot, *, build=""):
@@ -107,14 +109,14 @@ def encode(snapshot, *, build=""):
         operation = change["operation"]
         if operation not in {"set_table_width", "set_page_break", "set_callout_style"}:
             continue
-        path = ids.get(change["target"])
-        if not path or unique.get(path) != change["target"]:
+        target = ids.get(change["target"])
+        if unique.get((proposal.TARGETS[operation], target)) != change["target"]:
             raise DesignRequestError(
                 "A design target is not unique in the imported Word file."
             )
-        latest[operation, path] = {
+        latest[operation, target] = {
             "operation": operation,
-            "target": list(path),
+            "target": target,
             "value": change["after"],
         }
     changes = [
@@ -130,15 +132,18 @@ def encode(snapshot, *, build=""):
             raise DesignRequestError(
                 "Preview the table border again before downloading."
             )
-        section = next(
-            s for s in content["sections"] if s["id"] == border["section_id"]
-        )
+        section_id = border.get("section_id")
+        anchor = ids.get(section_id)
+        if not anchor or unique.get(("section_id", anchor)) != section_id:
+            raise DesignRequestError(
+                "The table border's section is missing or ambiguous. Review the border and download the design again."
+            )
         changes.append(
             {
                 "operation": "set_layout_stylesheet",
                 "value": [
                     {
-                        "root": f"section--{section['html_id']}",
+                        "root": f"section--{anchor}",
                         "target": "table",
                         "declarations": {
                             "border-top-width": settings["width_px"],
@@ -207,26 +212,14 @@ def _changes(settings, content):
             "reason": "Replay Word design.",
         }
         if target_field:
-            path = change["target"]
-            lengths = {
-                "set_table_width": (1,),
-                "set_page_break": (2,),
-                "set_callout_style": (3,),
-            }
-            if (
-                not isinstance(path, list)
-                or len(path) not in lengths[operation]
-                or not all(isinstance(part, str) for part in path)
-                or tuple(path) not in unique
-            ):
+            target = change["target"]
+            if not isinstance(target, str) or (target_field, target) not in unique:
                 raise DesignRequestError(
                     "A design target could not be matched uniquely."
                 )
-            adapted[target_field] = unique[tuple(path)]
+            adapted[target_field] = unique[target_field, target]
         changes.append(adapted)
-    proposal._validate_request(
-        {"version": proposal.VERSION, "expected_revision": "", "changes": changes}
-    )
+    proposal.validate_changes(changes)
     return changes
 
 
@@ -238,7 +231,33 @@ def export_candidate(user, candidate_id, expected_revision, *, build=""):
         )
     if run.nofo.status != "draft" or run.nofo.archived or run.nofo.successor_id:
         raise DesignRequestError("Only a current local draft can be downloaded.")
-    return encode(host.snapshot(run), build=build)
+    return encode(host.snapshot(run), build=build or _current_build())
+
+
+def _build_label(value):
+    if not isinstance(value, str):
+        return ""
+    if BUILD_SHA.fullmatch(value):
+        return value[:12]
+    return value if RELEASE_VERSION.fullmatch(value) else ""
+
+
+def _current_build():
+    return (
+        _build_label(app_settings.GITHUB_SHA)
+        or _build_label(get_version())
+        or "unknown"
+    )
+
+
+def _drift_message(source_build):
+    source = _build_label(source_build) or "unknown"
+    receiving = _current_build()
+    return (
+        "This Word file imports differently here. Run Design my NOFO against the "
+        f"receiving Builder again. Design build: {source}. Receiving Builder: {receiving}. "
+        "If the builds match, check that the Word import options and group defaults match."
+    )
 
 
 def apply_to_import(user, nofo, source_sha256, settings):
@@ -249,9 +268,7 @@ def apply_to_import(user, nofo, source_sha256, settings):
         raise DesignRequestError("Choose the original Word file used for this design.")
     content = json.loads(host.content_snapshot(nofo))
     if fingerprint(content) != settings["import_sha256"]:
-        raise DesignRequestError(
-            "This Word file imports differently here. Run Design my NOFO against this Builder release and try again."
-        )
+        raise DesignRequestError(_drift_message(settings["source_build"]))
     current = DesignCandidate.create(
         str(nofo.pk),
         source_sha256,

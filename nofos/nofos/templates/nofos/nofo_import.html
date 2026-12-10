@@ -47,6 +47,9 @@
         {% include "includes/file_input.html" with id=id label=label hint=hint accept=accept only %}
       {% endfor %}
     {% endwith %}
+    {% if show_design_settings %}
+      {% include "includes/file_input.html" with id="nofo-design" label="Design settings (optional)" hint="Choose the Builder design file (.json) and the original Word file above to import a designed draft." accept=".json,application/json" only %}
+    {% endif %}
 
     {% include "includes/loading_horse.html" %}
 

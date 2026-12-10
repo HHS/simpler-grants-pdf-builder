@@ -2,16 +2,20 @@
 
 import hashlib
 import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
+from constance.test import override_config
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
@@ -362,6 +366,18 @@ class ConnectedDesignPilotTests(TestCase):
         self.assertNotIn(b"body", payload)
         settings = design_replay.decode(payload)
         digest = hashlib.sha256(self.source).hexdigest()
+        imported = host.snapshot(saved).read()["content"]
+        fingerprint = design_replay.fingerprint(imported)
+        imported["sections"][0]["future_section_flag"] = True
+        sub = next(
+            section["subsections"][0]
+            for section in imported["sections"]
+            if section["subsections"]
+        )
+        sub["future_subsection_flag"] = True
+        self.assertEqual(design_replay.fingerprint(imported), fingerprint)
+        sub["body"] += "\nChanged applicant text."
+        self.assertNotEqual(design_replay.fingerprint(imported), fingerprint)
 
         def ordinary_import():
             response = self.client.post(
@@ -379,7 +395,7 @@ class ConnectedDesignPilotTests(TestCase):
                     "changes": [
                         {
                             "operation": "set_table_width",
-                            "target": ["missing"],
+                            "target": "missing",
                             "value": True,
                         }
                     ],
@@ -409,8 +425,21 @@ class ConnectedDesignPilotTests(TestCase):
                 )
             self.assertEqual(Nofo.objects.count(), 1)
 
+        with (
+            self.assertRaisesRegex(DesignRequestError, "imports differently"),
+            transaction.atomic(),
+        ):
+            draft = ordinary_import()
+            draft.before_you_begin = (
+                "era" if draft.before_you_begin != "era" else "full"
+            )
+            draft.save(update_fields=["before_you_begin"])
+            design_replay.apply_to_import(self.user, draft, digest, settings)
+
         with transaction.atomic():
             draft = ordinary_import()
+            draft.cover = "nofo--cover-page--medium"
+            draft.save(update_fields=["cover"])
             bodies = list(
                 draft.sections.order_by("order").values_list(
                     "subsections__body", flat=True
@@ -419,6 +448,7 @@ class ConnectedDesignPilotTests(TestCase):
             design_replay.apply_to_import(self.user, draft, digest, settings)
         draft.refresh_from_db()
         self.assertEqual(draft.status, "draft")
+        self.assertEqual(draft.cover, "nofo--cover-page--text")
         self.assertIn("margin-block-end: 8px;", draft.inline_css)
         self.assertIn(
             host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
@@ -431,6 +461,114 @@ class ConnectedDesignPilotTests(TestCase):
                 )
             ),
         )
+
+    def test_export_refuses_missing_border_section_cleanly(self):
+        snapshot = host.snapshot(self.candidate())
+        presentation = snapshot.read()["presentation"]
+        presentation["table_top_border"] = {
+            "section_id": "missing",
+            "settings": {"width_px": 1, "color": "#000000"},
+        }
+        with self.assertRaisesRegex(
+            DesignRequestError, "section is missing or ambiguous"
+        ):
+            design_replay.encode(
+                replace(snapshot, presentation_json=json.dumps(presentation))
+            )
+
+    def test_import_form_accepts_design_settings_only_for_enabled_operators(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        ).read_bytes()
+        run = self.candidate()
+        section = run.nofo.sections.get(html_id="step-5-submit-your-application")
+        command = {
+            "version": 1,
+            "expected_revision": host.review_artifact(run)[0],
+            "changes": [
+                {
+                    "operation": "set_table_width",
+                    "section_id": str(section.pk),
+                    "value": True,
+                    "reason": "Give the checklist more room.",
+                }
+            ],
+        }
+        preflight = design_proposal.preflight(self.user, run.pk, command)
+        saved = design_proposal.apply(self.user, run.pk, command, preflight.receipt)
+        with self.settings(GITHUB_SHA="a" * 40):
+            download = self.client.post(
+                reverse("design_pilot:design_file", args=[run.pk]),
+                {"expected_revision": host.review_artifact(saved)[0]},
+            )
+        self.assertEqual(download.status_code, 200)
+        settings_file = download.content
+        self.assertEqual(design_replay.decode(settings_file)["source_build"], "a" * 12)
+        url = reverse("nofos:nofo_import")
+
+        def submit(settings=settings_file):
+            return self.client.post(
+                url,
+                {
+                    "nofo-import": self.upload(),
+                    "nofo-design": SimpleUploadedFile("settings.json", settings),
+                },
+            )
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True):
+            self.assertNotContains(self.client.get(url), "Design settings (optional)")
+            self.assertEqual(submit().status_code, 403)
+
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=False):
+            self.assertNotContains(self.client.get(url), "Design settings (optional)")
+            self.assertEqual(submit().status_code, 403)
+            self.assertEqual(Nofo.objects.count(), 1)
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True):
+            self.assertContains(self.client.get(url), "Design settings (optional)")
+            invalid = design_replay.decode(settings_file)
+            invalid["import_sha256"] = "0" * 64
+            with self.settings(GITHUB_SHA="b" * 40):
+                response = submit(json.dumps(invalid).encode())
+            self.assertContains(response, "No draft was created", status_code=422)
+            self.assertContains(
+                response,
+                "Design build: aaaaaaaaaaaa. Receiving Builder: bbbbbbbbbbbb.",
+                status_code=422,
+            )
+            self.assertContains(
+                response, "Word import options and group defaults", status_code=422
+            )
+            self.assertEqual(Nofo.objects.count(), 1)
+            with patch("nofos.views.create_nofo_audit_event", side_effect=RuntimeError):
+                self.assertEqual(submit().status_code, 500)
+            self.assertEqual(Nofo.objects.count(), 1)
+            response = self.client.post(
+                url,
+                {
+                    "nofo-import": self.upload(),
+                    "nofo-design": SimpleUploadedFile("settings.json", settings_file),
+                },
+                follow=True,
+            )
+            draft = Nofo.objects.exclude(pk=run.nofo_id).get()
+            self.assertRedirects(response, reverse("nofos:nofo_edit", args=[draft.pk]))
+            self.assertContains(response, "Check the title and opportunity number.")
+            self.assertEqual(draft.status, "draft")
+            self.assertIn(
+                host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
+            )
+            self.assertEqual(draft.group, self.user.group)
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=False):
+            plain = self.client.post(url, {"nofo-import": self.upload()})
+            self.assertEqual(plain.status_code, 302)
+            self.assertTrue(plain.url.endswith("/import/title"))
 
     def test_duplicate_upload_rejects_invalid_candidate_without_replacing_it(self):
         run = self.candidate()

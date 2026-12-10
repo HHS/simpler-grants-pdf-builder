@@ -36,6 +36,18 @@ DOCUMENT_STRUCTURE_RECOVERY_STEPS = (
 
 
 IMPORT_ERROR_CATALOG = {
+    "IMPORT-DESIGN-SETTINGS": {
+        "title": "We couldn’t apply these design settings",
+        "summary": "The Word file and design settings could not be imported together. No draft was created.",
+        "status": 422,
+        "recovery_steps": (
+            "Choose the original Word file and its matching Builder design settings.",
+            "If the import has changed, run Design my NOFO against the receiving Builder release and use the new settings file.",
+            "To import without applying a design, choose only the Word file.",
+        ),
+        "when": "The optional design settings or their match to the original Word file could not be verified.",
+        "support": "Use the design-setup details to distinguish the wrong source file, import drift or unsupported settings. No draft is saved for a rejected design.",
+    },
     "IMPORT-INTRODUCTION-STRUCTURE": {
         "title": "Check the introductory section before importing",
         "summary": "Builder could not safely map this document's introductory text to editable content. No content was saved or replaced. Any existing NOFO is unchanged.",

@@ -12,6 +12,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from nofos import design_pilot_review as review
+from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
 from nofos.models import (
     DesignPilotAcceptance,
@@ -73,15 +74,22 @@ class CandidateReviewTests(TestCase):
         run = DesignPilotCandidate.objects.get()
         self.assertEqual(bytes(run.source_bytes), self.source)
         self.assertIn("Synthetic program information.", run.conversion_html)
-        self.assertIn(
-            "Review Word conversion warnings against the source.", run.warnings
+        warning = (
+            "Unrecognised paragraph style: Synthetic review warning "
+            "(Style ID: SyntheticReviewWarning)"
         )
+        self.assertIn(warning, run.warnings)
+        key, _ = tools.issue_access(self.user, run.pk)
+        response = Client().get(
+            reverse("design_pilot:tool_read", args=[run.pk]),
+            HTTP_AUTHORIZATION=f"Bearer {key}",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["warnings"], run.warnings)
         before = review.report(run)
         self.assertGreater(before["open_warnings"], 0)
         response = self.client.get(reverse("design_pilot:review", args=[run.pk]))
-        self.assertContains(
-            response, "Review Word conversion warnings against the source."
-        )
+        self.assertContains(response, warning)
         self.assertContains(response, "Acknowledge warning")
         payload = self.acknowledgment(run)
         self.assertEqual(
