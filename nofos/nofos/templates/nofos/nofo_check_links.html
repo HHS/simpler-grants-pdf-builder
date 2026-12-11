@@ -162,7 +162,7 @@
                   <input class="usa-input{% if failed_link_row == link.row_id %} usa-input--error{% endif %}" id="{{ link.row_id }}-destination" type="url" name="destination" required
                     {% if failed_link_row == link.row_id %}aria-invalid="true" aria-describedby="{{ link.row_id }}-error"{% endif %}
                     value="{% if failed_link_row == link.row_id %}{{ attempted_destination }}{% else %}{{ link.url }}{% endif %}">
-                  <button class="usa-button usa-button--small margin-top-1 margin-bottom-2" type="submit" aria-label="Save destination URL">Save</button>
+                  <button class="usa-button usa-button--small margin-top-2 margin-bottom-2" type="submit" aria-label="Save destination URL">Save</button>
                 </form>
               </details>
             {% endif %}

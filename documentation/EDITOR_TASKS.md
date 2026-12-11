@@ -776,10 +776,18 @@ the list only contains email issues.
    to change the link text, remove the link, or edit a destination that the
    checker cannot update on its own. See [Edit a subsection](#task-subsection-edit).
 
-**Missing destinations:** the **Check missing link destinations** tab also
-lists the affected subsections. Use the subsection editor to add an external
-URL or an internal destination (for example, `[See eligibility](#eligibility)`) or remove the
-link markup if ordinary text is intended.
+**Where missing destinations appear**
+
+| Location | What you’ll see |
+| --- | --- |
+| NOFO edit page, under **Before publishing, address the following** | A **Check missing link destinations** tab with a count. Its warning lists the affected links and lets you jump to each subsection. |
+| NOFO edit page, in the subsection | The link text is highlighted with the tooltip **Link with no destination**. |
+| **Check external links** page, above the table | A warning counts the links with missing destinations. Editors can use the **Location** column to open the affected subsection. |
+| **Check external links** page, in each affected row | The **Domain** column shows **No destination** and the **Status** column shows **Not checked**. |
+
+Use the subsection editor to add an external URL or an internal destination
+(for example, `[See eligibility](#eligibility)`) or remove the link markup if
+ordinary text is intended.
 
 <a id="task-endnote-review"></a>
 

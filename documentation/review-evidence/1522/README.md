@@ -13,6 +13,7 @@ is upstream main at `4567abeeb7f1`. The implementation is on
 | [Before: subsection editor](before-subsection.png) | Find the destination in the subsection's Markdown and save the subsection. |
 | [After: checker](after-checker.png) | **Edit link** appears for existing destinations. The warning directs editors to the affected subsection for missing destinations. |
 | [After: editing a row](after-edit-url.png) | The first row has one labeled field and one save action. |
+| [After: unsupported URL scheme](after-validation-error.png) | Builder shows an inline error for an address that passes the browser’s URL format check but uses an unsupported scheme. |
 | [After: checking the new URL](after-checking.png) | The confirmation appears at the bottom of the screen while the edited row shows **Checking…**. The second row keeps its result. |
 | [After: save](after-save.png) | The first row shows the replacement and its status, and the confirmation appears at the bottom of the screen. The second link still uses the original domain. |
 
@@ -24,3 +25,6 @@ with a delayed check to verify the interface. Enter opened the disclosure, Tab
 reached the field and save button, and the second row's editor opened while the
 first status read **Checking…**. The checker stayed on the same page and the
 second row kept its URL and status.
+
+The browser supplies the empty-field wording. The unsupported scheme was
+submitted to Django to capture the actual validation response.
