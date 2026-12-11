@@ -113,7 +113,7 @@
       showConfirmation();
     } catch (error) {
       showError(form, error.message && !(error instanceof SyntaxError) && !(error instanceof TypeError)
-        ? error.message : "Couldn’t confirm the save. Verify the current destination before trying again.");
+        ? error.message : "Couldn’t confirm the save. Please try again.");
     } finally {
       form.removeAttribute("aria-busy");
       input.readOnly = false;
