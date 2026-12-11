@@ -5,6 +5,25 @@
   const pendingChecks = new WeakMap();
   let saving = false;
 
+  const failureIndicators = new WeakMap();
+
+  function updateFailureIndicator(form) {
+    const indicator = failureIndicators.get(form);
+    const error = form.querySelector(".usa-error-message");
+    const collapsed = !form.closest("details").open;
+    indicator.textContent = collapsed && !error.hidden ? " Save error" : "";
+  }
+
+  for (const form of table.querySelectorAll("[data-link-edit]")) {
+    const disclosure = form.closest("details");
+    const indicator = document.createElement("span");
+    indicator.className = "text-error";
+    indicator.setAttribute("aria-live", "polite");
+    disclosure.querySelector("summary").append(indicator);
+    failureIndicators.set(form, indicator);
+    disclosure.addEventListener("toggle", () => updateFailureIndicator(form));
+  }
+
   async function submit(form, body) {
     const response = await fetch(form.action, {
       method: "POST",
@@ -21,6 +40,7 @@
     const error = form.querySelector(".usa-error-message");
     error.hidden = !message;
     error.textContent = message;
+    updateFailureIndicator(form);
     input.classList.toggle("usa-input--error", Boolean(message));
     input.labels[0].classList.toggle("usa-label--error", Boolean(message));
     if (message) {

@@ -172,7 +172,9 @@ that panel or other Builder forms.
 ### External link editor messages
 
 Keep this copy with the save feedback pattern so future changes can compare
-wording and placement across components. The examples distinguish a save
+wording and placement across components. If a row is collapsed when its save
+returns an error, its **Edit link** summary shows **Save error**. Opening the
+row reveals the full message and the entered URL. The examples distinguish a save
 failure from a status check failure because each calls for a different response.
 
 | State | Text shown | Placement |
