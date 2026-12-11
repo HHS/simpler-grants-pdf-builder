@@ -677,6 +677,32 @@ You can make every table in a section use the full page width.
 
 ---
 
+<a id="task-callout-compact"></a>
+
+### TASK-CALLOUT-COMPACT — Try to keep Step 1 callout boxes together
+
+In portrait output, Step 1 has the “Have questions?”, “Key facts,” and “Key
+dates” callout boxes in the right column. If longer Key facts or Key dates
+content moves one of those boxes to the next page, you can use compact text to
+try to keep the group together.
+
+**Steps**
+
+1. On the NOFO edit page, find **Step 1: Review the Opportunity** and select
+   **Configure section**.
+2. Under **Section options**, check **Use compact text for Step 1 callout
+   boxes**. It saves automatically and briefly confirms the change on the page.
+3. Use **Preview PDF** to check the final page layout.
+
+**Notes**
+
+- This option is available only for Step 1 and affects all three right-column
+  callout boxes together.
+- It reduces their text size. It can help fit moderately long content, but does
+  not guarantee that unlimited content will fit on one page.
+
+---
+
 ## Page layout
 
 <a id="task-pagebreak-add"></a>

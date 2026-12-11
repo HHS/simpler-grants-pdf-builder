@@ -3150,6 +3150,40 @@ class SectionToggleTablesView(
         return JsonResponse({"success": True, "message": message, "state": new_state})
 
 
+class SectionToggleCompactCalloutsView(SectionToggleTablesView):
+    """Toggle compact text for the Step 1 portrait callout group."""
+
+    compact_callouts_class = "section--callouts-compact"
+
+    def post(self, request, pk, section_pk):
+        if self.section.order != 1:
+            return JsonResponse(
+                {
+                    "success": False,
+                    "message": "Compact callout text is available only for Step 1.",
+                },
+                status=400,
+            )
+
+        classes = (self.section.html_class or "").split()
+
+        if self.compact_callouts_class in classes:
+            classes = [
+                style for style in classes if style != self.compact_callouts_class
+            ]
+            message = "Step 1 callout boxes are now using the default text size"
+            new_state = "default"
+        else:
+            classes.append(self.compact_callouts_class)
+            message = "Step 1 callout boxes are now using compact text"
+            new_state = "compact"
+
+        self.section.html_class = " ".join(classes)
+        self.section.save()
+
+        return JsonResponse({"success": True, "message": message, "state": new_state})
+
+
 ###########################################################
 ################### SUBSECTION VIEWS ######################
 ###########################################################

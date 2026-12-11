@@ -217,6 +217,85 @@ class SectionToggleTablesViewTest(TestCase):
         self.assertEqual(response.status_code, 403)  # Forbidden
 
 
+class SectionToggleCompactCalloutsViewTest(TestCase):
+    """Test the Step 1-only compact callout setting."""
+
+    def setUp(self):
+        self.user = BloomUser.objects.create_user(
+            email="test@example.com",
+            password="testpass123",
+            group="bloom",
+            force_password_reset=False,
+        )
+        self.client = Client()
+        self.client.login(email="test@example.com", password="testpass123")
+        self.nofo = Nofo.objects.create(
+            title="Test NOFO",
+            short_name="test-nofo",
+            number="NOFO-TEST-001",
+            opdiv="TEST",
+            group="bloom",
+            status="draft",
+        )
+        self.step_one = Section.objects.create(
+            nofo=self.nofo,
+            name="Review the Opportunity",
+            html_id="review-the-opportunity",
+            order=1,
+        )
+        self.url = reverse(
+            "nofos:section_toggle_compact_callouts",
+            kwargs={"pk": self.nofo.id, "section_pk": self.step_one.id},
+        )
+
+    def test_toggle_compact_callouts_on_step_one(self):
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["state"], "compact")
+        self.assertIn("compact text", response.json()["message"])
+        self.step_one.refresh_from_db()
+        self.assertEqual(self.step_one.html_class, "section--callouts-compact")
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["state"], "default")
+        self.step_one.refresh_from_db()
+        self.assertEqual(self.step_one.html_class, "")
+
+    def test_compact_callouts_preserves_other_section_classes(self):
+        self.step_one.html_class = "bg-base-lightest padding-2"
+        self.step_one.save(update_fields=["html_class"])
+
+        self.client.post(self.url)
+        self.step_one.refresh_from_db()
+
+        self.assertEqual(
+            self.step_one.html_class,
+            "bg-base-lightest padding-2 section--callouts-compact",
+        )
+
+    def test_compact_callouts_rejects_other_sections(self):
+        other_section = Section.objects.create(
+            nofo=self.nofo,
+            name="Apply",
+            html_id="apply",
+            order=2,
+        )
+        url = reverse(
+            "nofos:section_toggle_compact_callouts",
+            kwargs={"pk": self.nofo.id, "section_pk": other_section.id},
+        )
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()["success"])
+        other_section.refresh_from_db()
+        self.assertEqual(other_section.html_class, "")
+
+
 class NofoSectionDetailViewTest(TestCase):
     """Test suite for section detail view functionality."""
 
@@ -325,3 +404,15 @@ class NofoSectionDetailViewTest(TestCase):
         self.assertContains(response, "Subsection 2")
         self.assertContains(response, "Content 1")
         self.assertContains(response, "Content 2")
+
+    def test_compact_callout_option_is_available_only_for_step_one(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "Use compact text for Step 1 callout boxes")
+        self.assertContains(response, "toggle-compact-callouts")
+
+        self.section.order = 2
+        self.section.save(update_fields=["order"])
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, "Use compact text for Step 1 callout boxes")

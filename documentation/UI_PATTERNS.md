@@ -150,6 +150,20 @@ subsection editor after a destination save. If status checking is enabled, the
 edited row shows **Checking…** until its result arrives or **Couldn’t check** if
 the check fails. Other rows keep their results while the page remains usable.
 
+### Section-option checkbox toggles
+
+The **Configure section** page uses asynchronous checkboxes for options that
+apply to an entire section, including full-width tables and compact Step 1
+callout text. After the server confirms the change, insert a
+`usa-alert--slim` alert directly after the **Section options** summary box and
+return focus to the checkbox. The alert dismisses after four seconds. On an
+error, restore the checkbox's previous state and show the corresponding error
+alert in the same location.
+
+Keep the endpoint's authorization and scope checks on the server. A control
+that only appears for a particular section must also have no effect when a
+request targets another section.
+
 ### Errors and verification
 
 Use the shared field component's red inline validation message, preserve the
