@@ -4,6 +4,7 @@ import logging
 import time
 import uuid
 from datetime import datetime
+from urllib.parse import urlparse
 
 from bloom_nofos.error_helpers import (
     MistaggedHeadingError,
@@ -25,9 +26,11 @@ from constance import config
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.core.paginator import Paginator
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Q, prefetch_related_objects
 from django.forms.models import model_to_dict
@@ -95,6 +98,7 @@ from .forms import (
     SubsectionCreateForm,
     SubsectionEditForm,
 )
+from .link_destination import body_revision, render_link_body, replace_link_destination
 from .metrics import (
     METRICS_SINCE,
     active_users_by_month,
@@ -137,6 +141,7 @@ from .nofo import (
     add_line_breaks_to_key_dates_values,
     add_page_breaks_to_headings,
     builder_import_content,
+    check_external_link_status,
     count_page_breaks_nofo,
     count_page_breaks_subsection,
     create_nofo,
@@ -153,6 +158,8 @@ from .nofo import (
     get_side_nav_links,
     get_subsection_action_availability,
     get_theme_warning_opdiv,
+    has_external_destination,
+    is_external_link,
     is_hrsa_nofo_import,
     modifications_update_announcement_text,
     nofo_has_appendix_section,
@@ -2589,15 +2596,173 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
     model = Nofo
     template_name = "nofos/nofo_check_links.html"
 
+    edit_token_salt = "nofo-link-destination"
+    check_token_salt = "nofo-link-status"
+    stale_link_message = "This subsection changed while you were editing. Review the current link before trying again."
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         with_status = cast_to_boolean(self.request.GET.get("with_status", ""))
-        context["links"] = find_external_links(self.object, with_status)
+        availability = get_subsection_action_availability(self.object)
+        can_edit = availability["can_edit_subsections"]
+        links = find_external_links(
+            self.object, with_status, include_anchor_index=can_edit
+        )
+        if can_edit:
+            revisions = {}
+            for link in links:
+                if link["invalid_destination"]:
+                    continue
+                subsection = link["subsection"]
+                if subsection.pk not in revisions:
+                    revisions[subsection.pk] = body_revision(subsection.body)
+                index = link["anchor_index"]
+                link["row_id"] = f"link-{subsection.pk}-{index}"
+                link["revision"] = revisions[subsection.pk]
+                link["edit_token"] = self.edit_token(
+                    subsection.pk, index, link["revision"]
+                )
+
+        if failed_row := context.get("failed_link_row"):
+            failed_link = next(
+                (link for link in links if link.get("row_id") == failed_row), None
+            )
+            if (
+                failed_link is not None
+                and revisions[failed_link["subsection"].pk]
+                == context["failed_revision"]
+            ):
+                failed_link["edit_token"] = context["failed_token"]
+            else:
+                context["failed_link_row"] = None
+                context["link_edit_error"] = self.stale_link_message
+
+        context.update(availability)
+        context["links"] = links
         context["invalid_destination_links"] = [
-            link for link in context["links"] if link.get("invalid_destination")
+            link for link in links if link["invalid_destination"]
         ]
         context["with_status"] = with_status
         return context
+
+    def edit_token(self, subsection_id, index, revision):
+        return signing.dumps(
+            [str(subsection_id), index, revision], salt=self.edit_token_salt
+        )
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if request.POST.get("action") == "check":
+            return self.check_saved_destination(request.POST.get("check_token", ""))
+        occurrence = request.POST.get("occurrence", "")
+        try:
+            subsection_id, index, revision = signing.loads(
+                occurrence, salt=self.edit_token_salt
+            )
+        except signing.BadSignature:
+            return self.link_edit_error("Choose a link from the external links table.")
+
+        row_id = f"link-{subsection_id}-{index}"
+        url = request.POST.get("destination", "").strip()
+        try:
+            URLValidator(schemes=["http", "https"])(url)
+            if not has_external_destination(url):
+                raise ValidationError("Enter an external URL.")
+        except ValidationError:
+            return self.link_edit_error(
+                "Enter a full external URL starting with https:// or http://.",
+                failed_link_row=row_id,
+                attempted_destination=url,
+                failed_revision=revision,
+                failed_token=occurrence,
+            )
+
+        try:
+            updated_body = self.save_destination(subsection_id, index, revision, url)
+        except ValidationError as error:
+            return self.link_edit_error(error.messages[0])
+
+        with_status = cast_to_boolean(request.GET.get("with_status", ""))
+        if request.headers.get("Accept") == "application/json":
+            new_revision = body_revision(updated_body)
+            tokens = {
+                f"link-{subsection_id}-{anchor_index}": self.edit_token(
+                    subsection_id, anchor_index, new_revision
+                )
+                for anchor_index, anchor in enumerate(
+                    render_link_body(updated_body).find_all("a")
+                )
+                if is_external_link(anchor)
+            }
+            check_token = None
+            if with_status:
+                check_token = signing.dumps(
+                    [str(self.object.pk), url], salt=self.check_token_salt
+                )
+            return JsonResponse(
+                {
+                    "url": url,
+                    "domain": urlparse(url).hostname,
+                    "revision": new_revision,
+                    "tokens": tokens,
+                    "check_token": check_token,
+                }
+            )
+
+        messages.success(request, "The destination URL was saved.")
+        status_query = "?with_status=True" if with_status else ""
+        return redirect(f"{request.path}{status_query}#{row_id}")
+
+    def link_edit_error(self, error, **context):
+        if self.request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": error}, status=400)
+        return self.render_to_response(
+            self.get_context_data(link_edit_error=error, **context), status=400
+        )
+
+    def check_saved_destination(self, token):
+        if not get_subsection_action_availability(self.object)["can_edit_subsections"]:
+            raise PermissionDenied
+        try:
+            nofo_id, url = signing.loads(token, salt=self.check_token_salt, max_age=300)
+        except signing.BadSignature:
+            return JsonResponse({"error": "This link check has expired."}, status=400)
+        if nofo_id != str(self.object.pk):
+            raise PermissionDenied
+
+        link = check_external_link_status(
+            {"url": url, "status": None, "redirect_url": ""}
+        )
+        return JsonResponse(
+            {"status": link["status"], "redirected": bool(link["redirect_url"])}
+        )
+
+    @transaction.atomic
+    def save_destination(self, subsection_id, index, revision, url):
+        subsection = get_object_or_404(
+            Subsection.objects.select_for_update(of=("self",)),
+            pk=subsection_id,
+            section__nofo=self.object,
+        )
+        nofo = Nofo.objects.select_for_update().get(pk=self.object.pk)
+        if not has_group_permission_func(self.request.user, nofo):
+            raise PermissionDenied
+        if not get_subsection_action_availability(nofo)["can_edit_subsections"]:
+            raise PermissionDenied
+        if body_revision(subsection.body) != revision:
+            raise ValidationError(self.stale_link_message)
+
+        updated = replace_link_destination(
+            subsection.body, index, url, is_external_link
+        )
+        if updated is None:
+            raise ValidationError(
+                "This link can’t be edited on its own here. Open the subsection to change it."
+            )
+        if updated != subsection.body:
+            subsection.body = updated
+            subsection.save(update_fields=["body"])
+        return updated
 
 
 class PrintNofoAsPDFView(GroupAccessObjectMixin, DetailView):

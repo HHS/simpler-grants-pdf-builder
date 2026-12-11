@@ -764,15 +764,30 @@ the list only contains email issues.
 
 1. On the NOFO edit page, select **Check external links** when it appears
    (the button is shown only when external links are present).
-2. Fix any failing links using the content editor ([TASK-SUBSECTION-EDIT](#task-subsection-edit)).
+2. Select **Get link statuses** to check the destinations. Open a URL to
+   verify it manually if the checker reports a problem.
+3. In the affected row, expand **Edit link**. Enter the full address in
+   **Destination URL** and select **Save**. Each save updates the link in that row
+   only. **Link updated** confirms the save. If you already requested statuses,
+   that row shows **Checking…** while Builder checks the new URL. Other rows
+   keep their results, and you can keep working. If the subsection changed
+   since you opened the checker, review the current link before trying again.
+4. Use the link in the **Location** column to open the subsection if you need
+   to change the link text, remove the link, or edit a destination that the
+   checker cannot update on its own. See [Edit a subsection](#task-subsection-edit).
 
-**Missing destinations:** the **Check missing link destinations** tab under
-**Before publishing, address the following** lists each affected link and its
-subsection. Open that subsection, add the intended destination inside the link's
-parentheses (for example, `[See eligibility](#eligibility)`), then select
-**Save subsection**. If ordinary text is intended, remove the link markup instead.
-Clearing only the destination leaves a warning; these are separate from broken
-internal links and are not requested over the network.
+**Where missing destinations appear**
+
+| Location | What you’ll see |
+| --- | --- |
+| NOFO edit page, under **Before publishing, address the following** | A **Check missing link destinations** tab with a count. Its warning lists the affected links and lets you jump to each subsection. |
+| NOFO edit page, in the subsection | The link text is highlighted with the tooltip **Link with no destination**. |
+| **Check external links** page, above the table | A warning counts the links with missing destinations. Editors can use the **Location** column to open the affected subsection. |
+| **Check external links** page, in each affected row | The **Domain** column shows **No destination** and the **Status** column shows **Not checked**. |
+
+Use the subsection editor to add an external URL or an internal destination
+(for example, `[See eligibility](#eligibility)`) or remove the link markup if
+ordinary text is intended.
 
 <a id="task-endnote-review"></a>
 

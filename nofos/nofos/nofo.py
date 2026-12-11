@@ -115,6 +115,7 @@ from .import_transforms import (
     omit_leading_word_title,
     transform_word_document,
 )
+from .link_destination import render_link_body
 from .models import (
     GROUP_DEFAULT_THEMES,
     PER_NOTICE_COVER_IMAGE_THEMES,
@@ -1089,53 +1090,55 @@ def is_dangling_link_anchor(tag):
     return _is_invalid_link_destination(href)
 
 
+def check_external_link_status(link):
+    logger = logging.getLogger(__name__)
+    if link.get("invalid_destination"):
+        # Nothing to request: there is no destination to resolve.
+        return link
+
+    try:
+        # First try HEAD request
+        response = requests.head(
+            link["url"], timeout=5, allow_redirects=True, headers=REQUEST_HEADERS
+        )
+
+        # If we get certain error codes that often work with GET, retry with GET
+        if response.status_code in [403, 405, 500, 501, 502, 503]:
+            try:
+                response = requests.get(
+                    link["url"],
+                    timeout=5,
+                    allow_redirects=True,
+                    headers=REQUEST_HEADERS,
+                )
+            except requests.RequestException:
+                # If GET also fails, use original HEAD response
+                pass
+
+        link["status"] = response.status_code
+        if len(response.history):
+            link["redirect_url"] = response.url
+    except requests.RequestException as e:
+        link["error"] = "Error: " + str(e)
+        # print out warning to console if not running tests
+        if not "test" in sys.argv:
+            logger.warning(
+                "Request failed for URL: {} - {}".format(link["url"], link["error"])
+            )
+
+    return link
+
+
 def _update_link_statuses(all_links):
     logging.basicConfig(
         level=logging.WARNING
     )  # You can adjust the level to DEBUG, ERROR, etc.
-    logger = logging.getLogger(__name__)
-
-    def check_link_status(link):
-        if link.get("invalid_destination"):
-            # Nothing to request: there is no destination to resolve.
-            return link
-
-        try:
-            # First try HEAD request
-            response = requests.head(
-                link["url"], timeout=5, allow_redirects=True, headers=REQUEST_HEADERS
-            )
-
-            # If we get certain error codes that often work with GET, retry with GET
-            if response.status_code in [403, 405, 500, 501, 502, 503]:
-                try:
-                    response = requests.get(
-                        link["url"],
-                        timeout=5,
-                        allow_redirects=True,
-                        headers=REQUEST_HEADERS,
-                    )
-                except requests.RequestException:
-                    # If GET also fails, use original HEAD response
-                    pass
-
-            link["status"] = response.status_code
-            if len(response.history):
-                link["redirect_url"] = response.url
-        except requests.RequestException as e:
-            link["error"] = "Error: " + str(e)
-            # print out warning to console if not running tests
-            if not "test" in sys.argv:
-                logger.warning(
-                    "Request failed for URL: {} - {}".format(link["url"], link["error"])
-                )
-
-        return link
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         # Submit all tasks and create a dictionary to track future to link mapping
         future_to_link = {
-            executor.submit(check_link_status, link): link for link in all_links
+            executor.submit(check_external_link_status, link): link
+            for link in all_links
         }
 
         for future in as_completed(future_to_link):
@@ -1404,7 +1407,15 @@ def find_external_link(url):
         return {"url": url, "error": error_string}
 
 
-def find_external_links(nofo, with_status=False):
+def is_external_link(anchor):
+    return has_external_destination(anchor.get("href"))
+
+
+def has_external_destination(url):
+    return bool(url) and url.startswith("http") and "nofo.rodeo" not in url
+
+
+def find_external_links(nofo, with_status=False, *, include_anchor_index=False):
     """
     Returns a list of external hyperlink references found within the markdown content of a NOFO.
 
@@ -1434,47 +1445,32 @@ def find_external_links(nofo, with_status=False):
         subsections = section.subsections.all().order_by("order")
 
         for subsection in subsections:
-            soup = BeautifulSoup(
-                markdown.markdown(subsection.body, extensions=["extra"]),
-                "html.parser",
-            )
-            links = soup.find_all("a")
-            for link in links:
+            soup = render_link_body(subsection.body)
+            for anchor_index, link in enumerate(soup.find_all("a")):
                 href = link.get("href")
                 # "" when the anchor has no href attribute at all, so the row
                 # reports the literal (missing) destination rather than a "#"
                 # placeholder that was never in the document.
                 url = href if href is not None else ""
 
-                if is_dangling_link_anchor(link):
-                    all_links.append(
-                        {
-                            "url": url,
-                            "link_text": link.get_text(),
-                            "domain": "",
-                            "section": section,
-                            "subsection": subsection,
-                            "status": "",
-                            "error": INVALID_LINK_ERROR,
-                            "redirect_url": "",
-                            "invalid_destination": True,
-                        }
-                    )
-                elif url.startswith("http"):
-                    if not "nofo.rodeo" in url:
-                        all_links.append(
-                            {
-                                "url": url,
-                                "link_text": link.get_text(),
-                                "domain": urlparse(url).hostname,
-                                "section": section,
-                                "subsection": subsection,
-                                "status": "",
-                                "error": "",
-                                "redirect_url": "",
-                                "invalid_destination": False,
-                            }
-                        )
+                invalid = is_dangling_link_anchor(link)
+                if not invalid and not has_external_destination(url):
+                    continue
+
+                entry = {
+                    "url": url,
+                    "link_text": link.get_text(),
+                    "domain": "" if invalid else urlparse(url).hostname,
+                    "section": section,
+                    "subsection": subsection,
+                    "status": "",
+                    "error": INVALID_LINK_ERROR if invalid else "",
+                    "redirect_url": "",
+                    "invalid_destination": invalid,
+                }
+                if include_anchor_index:
+                    entry["anchor_index"] = anchor_index
+                all_links.append(entry)
 
     if with_status:
         _update_link_statuses(all_links)

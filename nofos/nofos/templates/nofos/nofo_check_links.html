@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load martortags nofo_name subsection_name_or_order get_value_or_none add_classes_to_tables %}
+{% load static martortags nofo_name subsection_name_or_order get_value_or_none add_classes_to_tables %}
 
 {% block title %}
   All links for “{{ nofo|nofo_name }}”
@@ -17,18 +17,29 @@
   {% endwith %}
   {% endwith %}
 
+  <div id="link-save-feedback">
+    {% include "includes/alerts.html" with messages=messages success_heading="Link updated" stick_to_bottom=True only %}
+  </div>
+  <template id="link-save-confirmation">
+    {% include "includes/success_alert.html" with success_heading="Link updated" success_message="The destination URL was saved." stick_to_bottom=True only %}
+  </template>
+
   <p>There are <strong>{{ links|length }} external links</strong> in this NOFO.</p>
 
   {% if invalid_destination_links %}
-    <div class="usa-alert usa-alert--warning usa-alert--slim">
+    <div class="usa-alert usa-alert--warning usa-alert--slim margin-bottom-2">
       <div class="usa-alert__body">
         <p class="usa-alert__text">
           {% if invalid_destination_links|length == 1 %}
-            1 of these links has <strong>no destination</strong> in the source document.
+            <strong>1 link is missing a destination.</strong>
           {% else %}
-            {{ invalid_destination_links|length }} of these links have <strong>no destination</strong> in the source document.
+            <strong>{{ invalid_destination_links|length }} links are missing a destination.</strong>
           {% endif %}
-          They can’t be checked automatically — fix them in the Word document, or remove the link.
+          {% if can_edit_subsections %}
+            Use the <strong>Location</strong> column to open the affected subsection and fix the link.
+          {% else %}
+            Links without a destination can’t be checked automatically.
+          {% endif %}
         </p>
       </div>
     </div>
@@ -105,7 +116,15 @@
     </p>
   {% endif %}
 
-  <table class="usa-table">
+  {% if link_edit_error and not failed_link_row %}
+    <div class="usa-alert usa-alert--error usa-alert--slim" role="alert">
+      <div class="usa-alert__body">
+        <p class="usa-alert__text" id="link-save-error">{{ link_edit_error }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  <table class="usa-table" id="external-links-table">
     <caption>
       External links in NOFO
     </caption>
@@ -121,13 +140,33 @@
     </thead>
     <tbody>
       {% for link in links %}
-        <tr>
+        <tr{% if link.row_id %} id="{{ link.row_id }}"{% endif %}>
           <td>{{ forloop.counter }}</td>
-          {% if link.invalid_destination %}
-            <td style="word-break: break-all;"><em>No destination</em> ({% if link.url %}<code>{{ link.url }}</code>{% else %}no <code>href</code>{% endif %})</td>
-          {% else %}
-            <td style="word-break: break-all;"><details><summary>{{ link.domain }}</summary><div><a href="{{ link.url }}">{{ link.url }}</a></div></details></td>
-          {% endif %}
+          <td style="word-break: break-all;">
+            {% if link.invalid_destination %}
+              <em>No destination</em> ({% if link.url %}<code>{{ link.url }}</code>{% else %}no <code>href</code>{% endif %})
+            {% else %}
+              <details><summary data-link-domain>{{ link.domain }}</summary><div><a data-link-destination href="{{ link.url }}">{{ link.url }}</a></div></details>
+            {% endif %}
+            {% if link.edit_token %}
+              <details name="edit-external-link" class="margin-top-1"{% if failed_link_row == link.row_id %} open{% endif %}>
+                <summary>
+                  Edit link
+                  <span class="usa-sr-only"> for link {{ forloop.counter }}{% if link.link_text %}, {{ link.link_text }}{% endif %}</span>
+                </summary>
+                <form data-link-edit data-revision="{{ link.revision }}" method="post" action="{% if with_status %}?with_status=True{% endif %}#{{ link.row_id }}">
+                  {% csrf_token %}
+                  <input type="hidden" name="occurrence" value="{{ link.edit_token }}">
+                  <label class="usa-label{% if failed_link_row == link.row_id %} usa-label--error{% endif %}" for="{{ link.row_id }}-destination">Destination URL</label>
+                  <span class="usa-error-message" id="{{ link.row_id }}-error" role="alert"{% if failed_link_row != link.row_id %} hidden{% endif %}>{% if failed_link_row == link.row_id %}{{ link_edit_error }}{% endif %}</span>
+                  <input class="usa-input{% if failed_link_row == link.row_id %} usa-input--error{% endif %}" id="{{ link.row_id }}-destination" type="url" name="destination" required
+                    {% if failed_link_row == link.row_id %}aria-invalid="true" aria-describedby="{{ link.row_id }}-error"{% endif %}
+                    value="{% if failed_link_row == link.row_id %}{{ attempted_destination }}{% else %}{{ link.url }}{% endif %}">
+                  <button class="usa-button usa-button--small margin-top-2 margin-bottom-2" type="submit" aria-label="Save destination URL">Save</button>
+                </form>
+              </details>
+            {% endif %}
+          </td>
           <td style="word-break: break-word;"><div>{{ link.link_text }}</div></td>
           <td class="nofo_links--location">
             {{ link.section.name }}
@@ -136,7 +175,7 @@
               <a href="{% url 'nofos:nofo_edit' object.id %}#{{ link.subsection.html_id }}" target="_blank">{{ link.subsection|subsection_name_or_order }}</a>
             </span>
           </td>
-          <td>
+          <td data-link-status aria-live="polite">
             {% if link.invalid_destination %}
               <span title="{{ link.error }}">Not checked</span>
               <span aria-hidden="true">⛔️</span>
@@ -149,9 +188,14 @@
               <span aria-hidden="true">{% if link.status < 300 %}🟢{% elif link.status < 400 %}🔵{% elif link.status < 500 %}⛔️{% elif link.status < 600 %}🟠{% elif link.error %}🟠{% endif %}</span>
             {% endif %}
           </td>
-          <td>{% if link.redirect_url %}Yes{% endif %}</td>
+          <td data-link-redirect>{% if link.redirect_url %}Yes{% endif %}</td>
         </tr>
       {% endfor %}
     </tbody>
   </table>
+{% endblock %}
+
+{% block js_footer %}
+  {{ block.super }}
+  <script src="{% static 'js/nofos/nofo_check_links.js' %}" defer></script>
 {% endblock %}
