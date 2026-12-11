@@ -169,6 +169,25 @@ and [nofo_readability_metrics.js](../nofos/bloom_nofos/static/js/nofos/nofo_read
 It is an existing implementation. This comparison-form change does not migrate
 that panel or other Builder forms.
 
+### External link editor messages
+
+Keep this copy with the save feedback pattern so future changes can compare
+wording and placement across components. The examples distinguish a save
+failure from a status check failure because each calls for a different response.
+
+| State | Text shown | Placement |
+| --- | --- | --- |
+| Destination saved | **Link updated** / “The destination URL was saved.” | Green success banner fixed to the bottom of the screen. |
+| Empty destination or malformed URL | Browser-provided validation. In Chromium, an empty field shows “Please fill out this field.” | The browser focuses **Destination URL** and blocks submission. Exact wording varies by browser and language. |
+| Destination rejected by Builder | “Enter a full external URL starting with https:// or http://.” | Inline error above **Destination URL**. |
+| Missing or invalid link edit token | “Choose a link from the external links table.” | Inline save error when saving in place. |
+| Subsection changed since the editor opened | “This subsection changed while you were editing. Review the current link before trying again.” | Inline save error when saving in place. |
+| Link cannot be edited individually | “This link can’t be edited on its own here. Open the subsection to change it.” | Inline save error when saving in place. |
+| Save could not be confirmed | “Couldn’t confirm the save. Please try again.” | Inline save error. The confirmation may have been lost after the server saved the change. |
+| Saved destination is being checked | **Checking…** | Status cell for the edited row, when status checking is enabled. |
+| Status check returns a result | HTTP status code, for example **200** or **404**. | Status cell for the edited row. |
+| Status check could not finish | **Couldn’t check** | Status cell for the edited row. The destination was already saved. |
+
 ## File-upload errors
 
 Use the shared [`file_input.html`](../nofos/bloom_nofos/templates/includes/file_input.html)
