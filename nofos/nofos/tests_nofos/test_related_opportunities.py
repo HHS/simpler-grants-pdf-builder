@@ -35,6 +35,15 @@ class RelatedOpportunitiesImportTests(TestCase):
                     suggest_nofo_related_opportunities(self.soup(content))
                 )
 
+    def test_preserves_word_soft_line_breaks_within_a_related_opportunity_block(self):
+        soup = self.soup(
+            "<p>Opportunity Number: TEST-1</p>"
+            "<p>TEST-2<br/>TEST-3</p>"
+            "<p>Application Deadline: May 1</p>"
+        )
+
+        self.assertEqual(suggest_nofo_related_opportunities(soup), "TEST-2\nTEST-3")
+
     def test_new_word_import_exposes_blank_optional_field_when_no_block_is_present(
         self,
     ):

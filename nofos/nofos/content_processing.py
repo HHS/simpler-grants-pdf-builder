@@ -1119,7 +1119,14 @@ def suggest_nofo_related_opportunities(soup):
     for sibling in element.find_next_siblings():
         if sibling.name != "p":
             break
-        value = sibling.get_text().strip()
+        # A Word soft line break is converted to <br>. Preserve it as a newline
+        # without treating ordinary inline formatting boundaries as line breaks.
+        value = "".join(
+            "\n" if getattr(child, "name", None) == "br" else str(child)
+            for child in sibling.descendants
+            if isinstance(child, NavigableString)
+            or getattr(child, "name", None) == "br"
+        ).strip()
         if not value or _looks_like_metadata_label(value):
             break
         values.append(value)

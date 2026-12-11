@@ -234,7 +234,7 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 ### IMPORT-083 — Related opportunities from an unlabeled Word cover-page block
 - **Type:** extraction
 - **Trigger:** On a Word import or re-import, one or more nonempty, unlabeled paragraph elements immediately follow the paragraph beginning `Opportunity Number:`.
-- **Action:** Store those paragraphs as newline-separated source text in the optional Related opportunity numbers field. The rule stops at a blank paragraph, non-paragraph element, or the next `Label:`-style metadata paragraph. It does not parse opportunity numbers or titles, infer relationships, or inspect a later document section. New records expose the optional field even when this pattern is absent; existing records remain hidden unless a matching Word re-import extracts a value.
+- **Action:** Store those paragraphs as newline-separated source text in the optional Related opportunity numbers field. Preserve an explicit Word soft line break inside a captured paragraph as a newline as well. The rule stops at a blank paragraph, non-paragraph element, or the next `Label:`-style metadata paragraph. It does not parse opportunity numbers or titles, infer relationships, or inspect a later document section. New records expose the optional field even when this pattern is absent; existing records remain hidden unless a matching Word re-import extracts a value.
 - **Source:** `content_processing.py::suggest_nofo_related_opportunities`, called by `nofo.py::suggest_all_nofo_fields`
 - **Status:** active
 
