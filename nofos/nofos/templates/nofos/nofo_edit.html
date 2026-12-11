@@ -518,6 +518,13 @@ Edit “{{ nofo|nofo_name }}”
       <td>{{ nofo.number|get_value_or_none:"number" }}</td>
       <td><a href="{% url 'nofos:nofo_edit_number' nofo.id %}">Edit<span class="usa-sr-only"> number</span></a></td>
     </tr>
+    {% if nofo.related_opportunities_enabled %}
+      <tr>
+        <th scope="row">Related opportunities</th>
+        <td>{{ nofo.related_opportunities|get_value_or_none:"related opportunities" }}</td>
+        <td><a href="{% url 'nofos:nofo_edit_related_opportunities' nofo.id %}">Edit<span class="usa-sr-only"> related opportunities</span></a></td>
+      </tr>
+    {% endif %}
     {% if assistance_listing_enabled %}
       <tr>
         <th scope="row">Assistance&nbsp;listing&nbsp;number</th>

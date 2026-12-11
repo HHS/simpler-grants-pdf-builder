@@ -119,6 +119,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-043 | extraction | Metadata Suggestion | Theme prefix → suggested cover style (text-only vs. medium) | `nofo.py` |
 | IMPORT-044 | extraction | Metadata Suggestion | New import defaults and SAMHSA Word import/re-import → "Before you begin" page variant | `nofo.py` |
 | IMPORT-045 | extraction | Metadata Suggestion | Opportunity number / title substring → suggested cover image | `nofo.py` |
+| IMPORT-083 | extraction | Metadata Suggestion | Word cover-page paragraphs directly below `Opportunity Number:` → related opportunities field | `content_processing.py`, `nofo.py` |
 | IMPORT-046 | tagging | Non-Visual Tagging | Subsection body vs. canonical policy-language templates → compliance status tag | `policy_language.py` |
 | IMPORT-047 | extraction | Non-Visual Tagging | `{Prompt}` / `{List: label}` syntax → Composer content-guide variables | `composer/models.py` |
 | IMPORT-048 | repair | Non-Visual Tagging | PDF metadata field is a whole-field `{placeholder}` → normalized to empty | `pdf_metadata.py` |
@@ -228,6 +229,13 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 - **Trigger:** Any metadata field value extracted during import (opportunity number, deadline, title, etc.).
 - **Action:** Unicode NFKC-normalize, strip all Unicode "control/format/invisible" category characters (including zero-width spaces), collapse whitespace, and trim.
 - **Source:** `content_processing.py::sanitize_imported_text`
+- **Status:** active
+
+### IMPORT-083 — Related opportunities from an unlabeled Word cover-page block
+- **Type:** extraction
+- **Trigger:** On a Word import or re-import, one or more nonempty, unlabeled paragraph elements immediately follow the paragraph beginning `Opportunity Number:`.
+- **Action:** Store those paragraphs as newline-separated source text in the optional Related opportunity numbers field. Preserve an explicit Word soft line break inside a captured paragraph as a newline as well. The rule stops at a blank paragraph, non-paragraph element, or the next `Label:`-style metadata paragraph. It does not parse opportunity numbers or titles, infer relationships, or inspect a later document section. New records expose the optional field even when this pattern is absent; existing records remain hidden unless a matching Word re-import extracts a value.
+- **Source:** `content_processing.py::suggest_nofo_related_opportunities`, called by `nofo.py::suggest_all_nofo_fields`
 - **Status:** active
 
 ---

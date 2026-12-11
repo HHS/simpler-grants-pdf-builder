@@ -944,12 +944,21 @@ Author, subject, and keywords are required by the NOFO metadata guidance.
 
 <a id="task-basic-info"></a>
 
-### TASK-BASIC-INFO — Change the title, number, deadline, agency, or tagline
+### TASK-BASIC-INFO — Change the title, number, related opportunity numbers, deadline, agency, or tagline
 
 New-template Tagline headings are imported into this existing field, not a
 Tagline subsection. Builder also removes a leading standalone `Tagline:`
 paragraph from an untitled Step 1 subsection while preserving following content.
 See [tagline import and re-import behavior](TAGLINE_IMPORT.md).
+
+**Related opportunity numbers** is optional. When it has text, it appears below
+the opportunity number on the cover; when blank, neither the value nor its label
+appears. For source Word documents, place related opportunities directly below
+the Opportunity Number field. Use one normal paragraph per opportunity when
+possible; an explicit Word soft line break is also preserved. Commas remain part
+of the text and do not separate values. New NOFOs can edit this field even when
+the source does not provide it. Existing NOFOs gain it only after a matching Word
+re-import. See [IMPORT-083](IMPORT_RULES.md#import-083--related-opportunities-from-an-unlabeled-word-cover-page-block).
 
 **Steps**
 

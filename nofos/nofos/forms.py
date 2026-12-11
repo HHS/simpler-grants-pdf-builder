@@ -56,6 +56,9 @@ NofoShortNameForm = create_nofo_form_class(["short_name"])
 NofoAgencyForm = create_nofo_form_class(["agency"], not_required_labels=["Agency"])
 NofoApplicationDeadlineForm = create_nofo_form_class(["application_deadline"])
 NofoNumberForm = create_nofo_form_class(["number"])
+NofoRelatedOpportunitiesForm = create_nofo_form_class(
+    ["related_opportunities"], not_required_labels=["Related opportunity numbers"]
+)
 NofoAssistanceListingNumberForm = create_nofo_form_class(
     ["assistance_listing_number"], not_required_labels=["Assistance listing number"]
 )

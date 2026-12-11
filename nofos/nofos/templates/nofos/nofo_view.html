@@ -165,6 +165,16 @@
               {{ nofo.number }}
             </span>
           </span>
+          {% if nofo.related_opportunities %}
+            <span class="nofo--cover-page--title--subheading-intro nofo--cover-page--title--related-opportunities">
+              <span class="nofo--cover-page--title--subheading-intro--label">
+                Related opportunities:
+              </span>
+              <span class="nofo--cover-page--title--subheading-intro--text">
+                {{ nofo.related_opportunities }}
+              </span>
+            </span>
+          {% endif %}
           {% if assistance_listing_on_cover_enabled and nofo.assistance_listing_number %}
             <span class="nofo--cover-page--title--subheading-intro">
               <span class="nofo--cover-page--title--subheading-intro--label">
