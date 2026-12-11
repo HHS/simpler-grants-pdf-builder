@@ -703,6 +703,19 @@ div[role="heading"] {
   font-weight: 400;
 }
 
+.nofo--cover-page--title--related-opportunities {
+  display: block;
+  margin-top: 0.45em;
+  font-size: 0.9em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.nofo--cover-page--title--related-opportunities
+  .nofo--cover-page--title--subheading-intro--text {
+  white-space: pre-line;
+}
+
 /* Cover page: medium image */
 
 .nofo--cover-page--medium .nofo--cover-page--title--logo,

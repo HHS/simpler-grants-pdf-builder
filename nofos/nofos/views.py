@@ -83,6 +83,7 @@ from .forms import (
     NofoMetadataForm,
     NofoNumberForm,
     NofoOpDivForm,
+    NofoRelatedOpportunitiesForm,
     NofoSearchForm,
     NofoShortNameForm,
     NofoStatusForm,
@@ -1852,6 +1853,17 @@ class NofoEditNumberView(BaseNofoEditView):
         messages.success(self.request, success_message)
 
         return response
+
+
+class NofoEditRelatedOpportunitiesView(BaseNofoEditView):
+    form_class = NofoRelatedOpportunitiesForm
+    template_name = "nofos/nofo_edit_related_opportunities.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.object.related_opportunities_enabled:
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
 
 
 class NofoEditAssistanceListingNumberView(BaseNofoEditView):

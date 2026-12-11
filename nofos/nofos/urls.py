@@ -123,6 +123,11 @@ urlpatterns = [
         name="nofo_edit_number",
     ),
     path(
+        "<uuid:pk>/edit/related-opportunities",
+        views.NofoEditRelatedOpportunitiesView.as_view(),
+        name="nofo_edit_related_opportunities",
+    ),
+    path(
         "<uuid:pk>/edit/assistance-listing-number",
         views.NofoEditAssistanceListingNumberView.as_view(),
         name="nofo_edit_assistance_listing_number",

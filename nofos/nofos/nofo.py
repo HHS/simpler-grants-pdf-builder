@@ -97,6 +97,7 @@ from .content_processing import (
     sanitize_imported_text,
     suggest_nofo_opdiv,
     suggest_nofo_opportunity_number,
+    suggest_nofo_related_opportunities,
     unwrap_empty_elements,
     unwrap_heading_containers,
     unwrap_nested_lists,
@@ -1952,6 +1953,23 @@ def suggest_all_nofo_fields(
 
     nofo_number = suggest_nofo_opportunity_number(soup)  # guess the NOFO number
     nofo.number = nofo_number
+    suggested_related_opportunities = (
+        suggest_nofo_related_opportunities(soup) if word_import else None
+    )
+    if first_time_import:
+        # New records expose this optional field even when the imported cover
+        # page does not include related opportunities.
+        nofo.related_opportunities_enabled = True
+        nofo.related_opportunities = suggested_related_opportunities or ""
+    elif suggested_related_opportunities is not None:
+        # A matching Word re-import is the explicit migration path for legacy
+        # records, which otherwise keep this new field hidden.
+        nofo.related_opportunities_enabled = True
+        nofo.related_opportunities = suggested_related_opportunities
+    elif nofo.related_opportunities_enabled:
+        # Keep the field visible on newer records but clear a value no longer
+        # present in its re-imported source.
+        nofo.related_opportunities = ""
     # Only overwrite on a real suggestion: a disabled flag or an unrecognized
     # label both return "", and re-import must not erase an existing value.
     suggested_assistance_listing_number = suggest_nofo_assistance_listing_number(soup)

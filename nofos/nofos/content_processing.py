@@ -1094,6 +1094,39 @@ def suggest_nofo_opportunity_number(soup):
     return suggestion or opportunity_number_default
 
 
+def suggest_nofo_related_opportunities(soup):
+    """Return the unlabeled cover-page block immediately after Opportunity Number.
+
+    Some Word source documents list related opportunities in one or more plain
+    paragraphs directly below the labelled opportunity number.  This is kept as
+    source text rather than parsed as structured opportunity data.  A blank
+    paragraph, a non-paragraph element, or the next labelled metadata field
+    ends the block so a later document section cannot be mistaken for cover
+    metadata.
+    """
+    regex = re.compile(r"^\s*Opportunity Number:\s*", re.IGNORECASE)
+    element = soup.find(string=regex)
+    if element and element.name != "p":
+        for parent in element.parents:
+            if parent.name == "p":
+                element = parent
+                break
+
+    if getattr(element, "name", None) != "p":
+        return None
+
+    values = []
+    for sibling in element.find_next_siblings():
+        if sibling.name != "p":
+            break
+        value = sibling.get_text().strip()
+        if not value or _looks_like_metadata_label(value):
+            break
+        values.append(value)
+
+    return "\n".join(values) or None
+
+
 def suggest_nofo_opdiv(soup):
     suggestion = _suggest_by_startswith_string(soup, "Opdiv:", use_next_paragraph=True)
     return suggestion or ""
