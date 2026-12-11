@@ -234,6 +234,11 @@ urlpatterns = [
         name="section_toggle_tables",
     ),
     path(
+        "<uuid:pk>/section/<uuid:section_pk>/toggle-compact-callouts",
+        views.SectionToggleCompactCalloutsView.as_view(),
+        name="section_toggle_compact_callouts",
+    ),
+    path(
         "<uuid:pk>/section/<uuid:section_pk>/subsection/<uuid:subsection_pk>/edit",
         views.NofoSubsectionEditView.as_view(),
         name="subsection_edit",
