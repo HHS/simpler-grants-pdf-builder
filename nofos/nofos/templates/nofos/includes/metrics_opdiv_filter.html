@@ -10,13 +10,17 @@
 <div id="metrics-filter" class="metrics-filter margin-bottom-3">
   <div class="metrics-filter-control">
     <label class="usa-label margin-top-0" for="metrics-group">OpDiv group</label>
-    <select class="usa-select" name="group" id="metrics-group" aria-describedby="metrics-filter-hint">
+    <select class="usa-select" name="group" id="metrics-group" aria-describedby="metrics-filter-hint"{% if metrics_scope_locked %} disabled{% endif %}>
+      {% if metrics_scope_locked %}
+      <option value="{{ selected_group }}" selected>{{ selected_group_label }}</option>
+      {% else %}
       <option value="all" {% if selected_group == 'all' %}selected{% endif %}>All OpDivs</option>
       {% for value, label in opdiv_choices %}
       <option value="{{ value }}" {% if selected_group == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
+      {% endif %}
     </select>
   </div>
 </div>
-<span id="metrics-filter-hint" class="usa-sr-only">{{ hint }}</span>
+<span id="metrics-filter-hint" class="usa-sr-only">{% if metrics_scope_locked %}Your reports are limited to your assigned OpDiv.{% else %}{{ hint }}{% endif %}</span>
 <p id="metrics-filter-status" role="status" aria-live="polite" class="usa-sr-only"></p>

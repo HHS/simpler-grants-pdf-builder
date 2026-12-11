@@ -27,6 +27,11 @@
   color: var(--color--white);
 }
 
+.callout-box.callout-box--questions {
+  background-color: #ebf5f9;
+  color: var(--color--fda-dark-blue);
+}
+
 :is(h1, h2, h3, h4, h5, h6),
 .toc .toc--section-name .toc--section-name--a,
 .section--content a {

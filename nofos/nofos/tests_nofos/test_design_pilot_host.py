@@ -26,6 +26,22 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
+    def test_launcher_discovery_shows_current_start_command(self):
+        repo = Path(__file__).resolve().parents[3]
+        result = subprocess.run(
+            [sys.executable, "scripts/design_nofo.py"],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        self.assertIn(
+            "python3 scripts/design_nofo.py start --source <file.docx>",
+            result.stdout,
+        )
+        self.assertNotIn("local_builder.py", result.stdout)
+
     def run_profile(self, root, **environment):
         return subprocess.run(
             [sys.executable, "-c", "import django; django.setup()"],
@@ -387,7 +403,7 @@ class ConnectedDesignPilotTests(TestCase):
         real_render = host._safe_document
         count = 0
 
-        def fail_second(nofo):
+        def fail_second(nofo, **kwargs):
             nonlocal count
             count += 1
             if count == 2:
@@ -437,11 +453,28 @@ class ConnectedDesignPilotTests(TestCase):
 
         from nofos.design_pilot_views import LocalPilotBoundary
 
-        response = self.client.post(
-            reverse("design_pilot:index"), {"synthetic": "yes", "source": self.upload()}
+        upload_url = reverse("design_pilot:index")
+        page = self.client.get(upload_url)
+        self.assertContains(page, "Upload Word")
+        form = BeautifulSoup(page.content, "html.parser")
+        source = form.select_one('input[type="file"][name="source"][id="source"]')
+        self.assertIsNotNone(source)
+        self.assertEqual(source.get("accept"), ".docx")
+        self.assertIn("source--hint", source.get("aria-describedby", "").split())
+        self.assertEqual(
+            form.select_one("#source--hint").get_text(strip=True),
+            "Choose a .docx file, no larger than 1 MB.",
         )
+        self.assertNotContains(page, 'name="synthetic"')
+        missing = self.client.post(upload_url)
+        self.assertContains(missing, "Choose one NOFO Word file", status_code=400)
+        self.assertContains(missing, 'aria-invalid="true"', status_code=400)
+        self.assertFalse(Nofo.objects.exists())
+        response = self.client.post(upload_url, {"source": self.upload()})
         self.assertEqual(response.status_code, 302)
         run = DesignPilotCandidate.objects.get()
+        self.assertEqual(run.nofo.short_name, "Local design candidate")
+        self.assertContains(self.client.get(response.url), "Review design candidate")
         command = self.command(run)
         command["value"] = "true"
         self.assertEqual(

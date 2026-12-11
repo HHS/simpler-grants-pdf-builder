@@ -5,21 +5,43 @@
   .scores-scroll { overflow-x: auto; }
   .scores-table { width: 100%; }
   .scores-table th, .scores-table td { vertical-align: top; }
+  .metrics-filter { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 1rem; }
+  .metrics-filter .usa-select { max-width: 100%; }
+  .metrics-filter-control { width: 24rem; max-width: 100%; }
+  .metrics-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+  .metrics-chart-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+  .metrics-chart-card h3 { font-size: .95rem; font-weight: 700; margin: 0; }
+  .metrics-chart-card svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .metrics-grid-line { stroke: var(--color--light-grey); stroke-width: 1; }
+  .metrics-axis-label { fill: var(--color--text-grey); font-size: 9.5px; }
+  .metrics-hit-target { fill: transparent; cursor: crosshair; }
+  .metrics-data-table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
+  .metrics-data-table caption { text-align: left; font-weight: 700; }
+  .metrics-data-table th, .metrics-data-table td { text-align: left; padding: .25rem; }
+  #readability-metrics-tooltip {
+    position: fixed; pointer-events: none; z-index: 50;
+    background: var(--color--usa-link-hover); color: #fff;
+    font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.6rem; border-radius: 4px;
+    max-width: calc(100vw - 1rem); opacity: 0; transition: opacity 0.08s ease;
+    white-space: normal;
+  }
+  #readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }
+  #readability-metrics-tooltip .sub { display: block; font-weight: 500; opacity: 0.85; font-size: 0.7rem; }
   @media print {
     .scores-scroll { overflow: visible; }
-    .scores-pagination, .metrics-report-print, .back-link, header.usa-header, footer.usa-footer { display: none !important; }
+    .scores-pagination, .metrics-report-print, .back-link, header.usa-header, footer.usa-footer, #readability-metrics-tooltip { display: none !important; }
     .scores-table { font-size: 9pt; }
   }
 </style>
 {% endblock %}
 {% block content %}
 {% url 'nofos:builder_metrics' as metrics_href %}
-{% include 'includes/page_heading.html' with title='Saved readability metrics' back_text='Back to usage & quality metrics' back_href=metrics_href only %}
+{% include 'includes/page_heading.html' with eyebrow='Reports' title='Saved readability metrics' back_text='Back to usage & quality metrics' back_href=metrics_href only %}
 <div class="usa-prose">
+  <p><span class="text-bold">Fiscal year:</span> FY {{ fiscal_year }} reporting period ({{ fiscal_year_start|date:"F j, Y" }}–present).</p>
   <p>Review checkpoints saved by NOFO editors, plus ones saved automatically when a NOFO is imported or re-imported, or its PDF is downloaded. Each action saves once for the current NOFO. Calculations that have not been saved are not listed.
     NOFOs in the Bloomworks or staging group are excluded, matching the usage &amp; quality metrics.</p>
-  <p>Each row shows the latest saved results, which may differ from the current NOFO. Changes compare the latest two saved records using the current targets. Unavailable values are not compared.</p>
-  <p>{{ scores_page.paginator.count }} NOFO{{ scores_page.paginator.count|pluralize }} with saved results. Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}.</p>
+  <p class="margin-bottom-3">Each row shows the latest saved results, which may differ from the current NOFO. Changes compare the latest two saved records using the current targets. Unavailable values are not compared.</p>
 </div>
 <details class="margin-y-3 border-1px border-base-lighter radius-md padding-2">
   <summary class="text-bold">How saved readability metrics are preserved</summary>
@@ -30,10 +52,40 @@
     excluded: NOFOs in the Bloomworks or staging group are not listed. Moving a
     NOFO into either group removes it from this page, and moving it out lists it
     again with all of its saved checkpoints.</p>
-  <p>There is no automatic age-based cutoff for saved checkpoints.
+  <p>Only checkpoints saved during the current fiscal year appear in this report. There is no automatic age-based cutoff for saved checkpoints.
     This history is separate from application logs and database backups.</p>
 </details>
 {% include "nofos/includes/metrics_print_button.html" only %}
+{% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group selected_group_label=selected_group_label metrics_scope_locked=metrics_scope_locked hint="Selecting an OpDiv reloads this page with that group's saved readability results." only %}
+<section class="margin-y-4">
+  <h2>FY {{ fiscal_year }} portfolio summary</h2>
+  <div class="grid-row grid-gap-2">
+    <div class="tablet:grid-col-6 desktop:grid-col-3 margin-bottom-2">
+      <div class="border-1px border-base-lighter radius-md padding-2 height-full">
+        <div class="font-sans-2xs text-bold">NOFOs with saved results</div>
+        <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ scores_page.paginator.count }}</div>
+        <div class="font-sans-2xs text-base-dark margin-top-05">In the selected OpDiv scope</div>
+      </div>
+    </div>
+    {% for item in portfolio_summary %}
+    <div class="tablet:grid-col-6 desktop:grid-col-3 margin-bottom-2">
+      <div class="border-1px border-base-lighter radius-md padding-2 height-full">
+        <div class="font-sans-2xs text-bold">{{ item.label }}</div>
+        <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ item.value }}</div>
+        <div class="font-sans-2xs text-base-dark margin-top-05">{{ item.detail }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+<section class="margin-y-4">
+  <h2>Monthly readability trends</h2>
+  <p>Each value is the monthly average of one latest saved checkpoint per NOFO. A metric is omitted from a month when its result was unavailable.</p>
+  <div class="metrics-chart-grid" id="readability-chart-grid"></div>
+</section>
+<section class="margin-top-4">
+<h2>Saved readability metrics by NOFO</h2>
+<p class="margin-bottom-1">{{ scores_page.paginator.count }} NOFO{{ scores_page.paginator.count|pluralize }} with saved results during this fiscal year. Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}.</p>
 <div class="scores-scroll" tabindex="0" role="region" aria-label="Saved readability metrics table">
   <table class="usa-table scores-table">
     <caption>Latest saved readability metrics by NOFO</caption>
@@ -44,7 +96,7 @@
     </tr></thead>
     <tbody>
       {% for row in score_rows %}<tr>
-        <th scope="row"><a href="{% url 'nofos:nofo_readability_history' row.nofo.id %}">{{ row.nofo.title|default:row.nofo.short_name }}</a>
+        <th scope="row"><a href="{% url 'nofos:nofo_readability_history' row.nofo.id %}?group={{ selected_group }}">{{ row.nofo.title|default:row.nofo.short_name }}</a>
           {% if row.nofo.short_name and row.nofo.title %}<div class="text-normal">{{ row.nofo.short_name }}</div>{% endif %}
         </th>
         <td>{{ row.nofo.get_group_display }}{% if row.nofo.opdiv %}<div>{{ row.nofo.opdiv }}</div>{% endif %}</td>
@@ -56,11 +108,135 @@
     </tbody>
   </table>
 </div>
+</section>
 {% if scores_page.has_other_pages %}
 <nav class="scores-pagination margin-top-2" aria-label="Saved readability metrics pages">
-  {% if scores_page.has_previous %}<a href="?page={{ scores_page.previous_page_number }}">Previous</a>{% endif %}
+  {% if scores_page.has_previous %}<a href="?group={{ selected_group }}&amp;page={{ scores_page.previous_page_number }}">Previous</a>{% endif %}
   Page {{ scores_page.number }} of {{ scores_page.paginator.num_pages }}
-  {% if scores_page.has_next %}<a href="?page={{ scores_page.next_page_number }}">Next</a>{% endif %}
+  {% if scores_page.has_next %}<a href="?group={{ selected_group }}&amp;page={{ scores_page.next_page_number }}">Next</a>{% endif %}
 </nav>
 {% endif %}
+{{ monthly_trends|json_script:"readability-trends-data" }}
+<div id="readability-metrics-tooltip"><span class="main"></span><span class="sub"></span></div>
+<script>
+  (function () {
+    var group = document.getElementById("metrics-group");
+    if (group && !group.disabled) {
+      group.addEventListener("change", function () {
+        var url = new URL(window.location.href);
+        url.searchParams.set("group", group.value);
+        url.searchParams.delete("page");
+        window.location.assign(url);
+      });
+    }
+
+    var data = JSON.parse(document.getElementById("readability-trends-data").textContent);
+    var grid = document.getElementById("readability-chart-grid");
+    var W = 460, H = 190, PAD = { top: 14, right: 12, bottom: 24, left: 8 };
+    var plotW = W - PAD.left - PAD.right, plotH = H - PAD.top - PAD.bottom;
+    function x(date, first, last) { return first === last ? PAD.left + plotW / 2 : PAD.left + ((date - first) / (last - first)) * plotW; }
+    function y(value, minimum, maximum) { return PAD.top + plotH - ((value - minimum) / (maximum - minimum)) * plotH; }
+    function format(trend, value) { return value.toFixed(1) + (trend.id === "passive_sentence_percentage" ? "%" : ""); }
+    function monthLabel(month, short) { return new Intl.DateTimeFormat("en-US", { month: "short", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" }).format(new Date(month)); }
+    var tooltip = document.getElementById("readability-metrics-tooltip");
+    var tooltipHideTimer = null;
+    var TOOLTIP_MARGIN = 8;
+    function keepTipVisible() {
+      window.clearTimeout(tooltipHideTimer);
+      tooltipHideTimer = null;
+    }
+    function showTip(event, title, detail) {
+      keepTipVisible();
+      tooltip.querySelector(".main").textContent = title;
+      tooltip.querySelector(".sub").textContent = detail;
+      // Reveal it at a neutral position first so its wrapped dimensions can be
+      // measured before clamping it to the viewport.
+      tooltip.style.left = "0px";
+      tooltip.style.top = "0px";
+      tooltip.classList.add("show");
+      var rect = tooltip.getBoundingClientRect();
+      var left = Math.max(
+        TOOLTIP_MARGIN,
+        Math.min(
+          event.clientX - rect.width / 2,
+          window.innerWidth - rect.width - TOOLTIP_MARGIN
+        )
+      );
+      var top = event.clientY - rect.height - TOOLTIP_MARGIN;
+      if (top < TOOLTIP_MARGIN) {
+        top = Math.min(
+          event.clientY + TOOLTIP_MARGIN,
+          window.innerHeight - rect.height - TOOLTIP_MARGIN
+        );
+      }
+      tooltip.style.left = left + "px";
+      tooltip.style.top = Math.max(TOOLTIP_MARGIN, top) + "px";
+    }
+    function hideTip() {
+      keepTipVisible();
+      tooltip.classList.remove("show");
+    }
+    function scheduleTipHide() {
+      keepTipVisible();
+      tooltipHideTimer = window.setTimeout(function () {
+        hideTip();
+      }, 250);
+    }
+    data.forEach(function (trend) {
+      var values = trend.points.map(function (point) { return point.value; });
+      var minimum = values.length ? Math.min.apply(null, values) : 0;
+      var maximum = values.length ? Math.max.apply(null, values) : 1;
+      if (minimum === maximum) { minimum -= 1; maximum += 1; }
+      var padding = (maximum - minimum) * 0.18;
+      minimum -= padding;
+      maximum += padding;
+      var dates = trend.points.map(function (point) { return new Date(point.month).getTime(); });
+      var firstDate = dates[0], lastDate = dates[dates.length - 1];
+      var path = "";
+      trend.points.forEach(function (point, index) { path += (index ? "L" : "M") + x(dates[index], firstDate, lastDate) + "," + y(point.value, minimum, maximum) + " "; });
+      var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + trend.label + ' by month">';
+      for (var line = 0; line <= 2; line++) { var gy = PAD.top + (plotH / 2) * line; svg += '<line class="metrics-grid-line" x1="' + PAD.left + '" x2="' + (W - PAD.right) + '" y1="' + gy + '" y2="' + gy + '" />'; }
+      svg += '<path d="' + path.trim() + '" fill="none" stroke="var(--color--usa-link)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
+      trend.points.forEach(function (point, index) {
+        var pointX = x(dates[index], firstDate, lastDate), pointY = y(point.value, minimum, maximum);
+        svg += '<circle cx="' + pointX + '" cy="' + pointY + '" r="3.5" fill="var(--color--usa-link)"/><circle class="metrics-hit-target" data-month="' + monthLabel(point.month) + '" data-value="' + format(trend, point.value) + '" data-count="' + point.count + '" cx="' + pointX + '" cy="' + pointY + '" r="12"/><text class="metrics-axis-label" x="' + pointX + '" y="' + (H - 6) + '" text-anchor="middle">' + monthLabel(point.month, true) + '</text><text class="metrics-axis-label" x="' + pointX + '" y="' + (pointY - 8) + '" text-anchor="middle">' + format(trend, point.value) + '</text>';
+      });
+      svg += '</svg>';
+      var table = trend.points.map(function (point) { return '<tr><th scope="row">' + monthLabel(point.month) + '</th><td>' + format(trend, point.value) + '</td><td>' + point.count + '</td></tr>'; }).join("") || '<tr><td colspan="3">No saved results yet.</td></tr>';
+      var card = document.createElement("div");
+      card.className = "metrics-chart-card border-1px border-base-lighter radius-md padding-2";
+      card.innerHTML = '<header><h3>' + trend.label + '</h3><span class="font-sans-2xs">monthly average</span></header><p class="font-sans-2xs text-italic margin-y-05">Latest saved checkpoint per NOFO</p>' + svg + '<details class="metrics-data-details margin-top-2 font-sans-2xs"><summary><span>View monthly data<span class="usa-sr-only"> for ' + trend.label + '</span></span></summary><table class="metrics-data-table"><caption>' + trend.label + ' monthly values</caption><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>' + table + '</tbody></table></details>';
+      grid.appendChild(card);
+    });
+    grid.querySelectorAll(".metrics-hit-target").forEach(function (point) {
+      point.addEventListener("mousemove", function (event) {
+        showTip(
+          event,
+          point.dataset.month,
+          point.dataset.value + " monthly average · " + point.dataset.count + " NOFO" + (point.dataset.count === "1" ? "" : "s")
+        );
+      });
+      point.addEventListener("mouseleave", scheduleTipHide);
+    });
+    tooltip.addEventListener("mouseenter", keepTipVisible);
+    tooltip.addEventListener("mouseleave", scheduleTipHide);
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") hideTip();
+    });
+    var printedDetails = null;
+    window.addEventListener("beforeprint", function () {
+      if (printedDetails !== null) return;
+      printedDetails = Array.from(grid.querySelectorAll("details")).map(function (detail) {
+        var state = { detail: detail, open: detail.open };
+        detail.open = true;
+        return state;
+      });
+    });
+    window.addEventListener("afterprint", function () {
+      if (printedDetails === null) return;
+      printedDetails.forEach(function (state) { state.detail.open = state.open; });
+      printedDetails = null;
+    });
+  }());
+</script>
 {% endblock %}

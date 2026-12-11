@@ -216,6 +216,9 @@ class ComparisonTests(TestCase):
 
         soup = BeautifulSoup(response.content, "html.parser")
         self.assertEqual(soup.h1.get_text(strip=True), "Passive sentence comparisons")
+        self.assertEqual(
+            soup.h1.find_previous_sibling("p").get_text(strip=True), "Reports"
+        )
         back_link = soup.select_one(".back-link a")
         self.assertEqual(
             back_link.get_text(strip=True), "Back to Readability Checker usage"
@@ -429,6 +432,23 @@ class SingleCheckerComparisonAccessTests(TestCase):
         )
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(WordComparison.objects.get().word_passive, 4.2)
+
+    def test_non_bloom_user_with_permission_does_not_see_comparison_controls(self):
+        viewer = BloomUser.objects.create_user(
+            email="cdc-comparer@example.test",
+            group="cdc",
+            password="test",
+            force_password_reset=False,
+        )
+        viewer.user_permissions.add(
+            Permission.objects.get(codename="manage_word_comparisons")
+        )
+        self.client.force_login(viewer)
+
+        response = self.analyze()
+
+        self.assertNotIn("comparison_run", response.context)
+        self.assertNotContains(response, "Compare with Microsoft Word for Windows")
 
     def test_pdf_and_non_word_profiles_do_not_offer_comparison(self):
         self.grant()

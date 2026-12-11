@@ -10,7 +10,7 @@
       </div>
     {% endif %}
     <p>Check the NOFO and destination group before creating an editable draft. This does not publish anything.</p>
-    {% if trusted_receiver %}<p>Builder verified that the trusted local source sealed this accepted design for this instance.</p>{% endif %}
+    {% if trusted_receiver %}<p>Builder verified that the trusted {% if local_receiver %}local {% endif %}source sealed this accepted design for this instance.</p>{% endif %}
     <dl>
       <dt>Title</dt><dd>{{ proposal.title }}</dd>
       <dt>Opportunity number</dt><dd>{{ proposal.number }}</dd>
@@ -23,7 +23,8 @@
         <dt>OpDiv</dt><dd>{{ proposal.opdiv }}</dd>
         <dt>Assistance Listing number</dt><dd>{{ proposal.assistance_listing_number|default:"Not provided" }}</dd>
         <dt>Theme</dt><dd>{{ proposal.theme }}</dd>
-        <dt>Cover</dt><dd>Text only</dd>
+        <dt>Cover</dt><dd>{{ cover_asset_label|default:"Text only" }}</dd>
+        {% if cover_asset_label %}<dt>Cover image alt text</dt><dd>{{ cover_alt_text }}</dd>{% endif %}
         {% for label, value in metadata %}
           <dt>{{ label }}</dt><dd>{{ value|default:"Not provided" }}</dd>
         {% endfor %}

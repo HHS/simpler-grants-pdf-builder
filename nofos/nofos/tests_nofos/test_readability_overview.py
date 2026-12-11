@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from bs4 import BeautifulSoup
@@ -13,7 +13,12 @@ from users.models import BloomUser
 
 from nofos.models import Nofo, NofoReadabilityCheckpoint, NofoReadabilityScore
 from nofos.readability import INPUT_CONTRACT_VERSION, PROFILE_REFERENCE
-from nofos.readability_overview import readability_overview_page
+from nofos.readability_overview import (
+    SUMMARY_METRIC_IDS,
+    fiscal_year_start,
+    readability_overview_page,
+    reporting_summary_and_trends,
+)
 
 
 @override_config(HHS_NOFO_METRICS_ENABLED=True)
@@ -22,7 +27,7 @@ class ReadabilityOverviewTests(TestCase):
         self.viewer = BloomUser.objects.create_user(
             email="metrics-viewer@example.com",
             password="testpass123",
-            group="hrsa",
+            group="cdc",
             force_password_reset=False,
         )
         self.viewer.user_permissions.add(
@@ -37,7 +42,9 @@ class ReadabilityOverviewTests(TestCase):
             group="cdc",
         )
 
-    def checkpoint(self, nofo=None, value=100, complete=True, saved=True, offset=0):
+    def checkpoint(
+        self, nofo=None, value=100, complete=True, saved=True, offset=0, metrics=None
+    ):
         nofo = nofo or self.nofo
         score = NofoReadabilityScore.objects.create(
             nofo=nofo,
@@ -47,7 +54,8 @@ class ReadabilityOverviewTests(TestCase):
             input_contract_version=INPUT_CONTRACT_VERSION,
             is_complete=complete,
             result={
-                "metrics": {
+                "metrics": metrics
+                or {
                     "word_count": {
                         "status": "calculated" if complete else "unavailable",
                         "value": value if complete else None,
@@ -75,7 +83,7 @@ class ReadabilityOverviewTests(TestCase):
             (
                 self.url(),
                 "How saved readability metrics are preserved",
-                ".scores-scroll",
+                "#metrics-filter",
                 None,
             ),
         ):
@@ -114,6 +122,134 @@ class ReadabilityOverviewTests(TestCase):
         self.assertFalse(rows[0]["latest"]["is_complete"])
         self.assertEqual(rows[0]["latest"]["metrics"][0]["display"], "Unavailable")
 
+    def test_overview_compares_with_the_previous_fiscal_year_checkpoint(self):
+        start = fiscal_year_start()
+        previous = self.checkpoint(value=120)
+        NofoReadabilityCheckpoint.objects.filter(pk=previous.pk).update(
+            saved_at=start - timedelta(seconds=1)
+        )
+        _, rows = readability_overview_page(None, group="cdc", start=start)
+        self.assertEqual(rows, [])
+
+        current = self.checkpoint(value=100, offset=1)
+        NofoReadabilityCheckpoint.objects.filter(pk=current.pk).update(saved_at=start)
+        _, rows = readability_overview_page(None, group="cdc", start=start)
+
+        (row,) = rows
+        self.assertEqual(row["count"], 1)
+        self.assertEqual(row["latest"]["id"], current.pk)
+        self.assertEqual(row["latest"]["change_summary"]["improved"], 1)
+
+    def test_portfolio_summary_has_the_four_requested_cards(self):
+        self.assertSetEqual(
+            set(SUMMARY_METRIC_IDS),
+            {
+                "word_count",
+                "flesch_kincaid_grade_level",
+                "passive_sentence_percentage",
+            },
+        )
+
+    def test_portfolio_summary_keeps_cards_for_unavailable_metrics(self):
+        self.checkpoint()
+
+        summary, _trends = reporting_summary_and_trends("cdc", fiscal_year_start())
+
+        by_id = {item["id"]: item for item in summary}
+        self.assertEqual(len(summary), 3)
+        self.assertEqual(by_id["word_count"]["value"], "100")
+        self.assertEqual(by_id["flesch_kincaid_grade_level"]["value"], "Unavailable")
+        self.assertEqual(
+            by_id["passive_sentence_percentage"]["detail"], "No saved value"
+        )
+
+    def test_monthly_trends_use_one_latest_saved_result_per_nofo(self):
+        start = timezone.make_aware(datetime(2026, 10, 1))
+        offsets = iter(range(9))
+
+        def metrics(grade, passive):
+            def value(metric):
+                return {
+                    "status": "calculated" if metric is not None else "unavailable",
+                    "value": metric,
+                }
+
+            return {
+                "flesch_kincaid_grade_level": value(grade),
+                "passive_sentence_percentage": value(passive),
+            }
+
+        def save(nofo, saved_at, grade, passive):
+            checkpoint = self.checkpoint(
+                nofo, metrics=metrics(grade, passive), offset=next(offsets)
+            )
+            NofoReadabilityCheckpoint.objects.filter(pk=checkpoint.pk).update(
+                saved_at=saved_at
+            )
+
+        second_cdc_nofo = Nofo.objects.create(
+            title="Second synthetic CDC NOFO",
+            number="TEST-CDC-002",
+            opdiv="CDC",
+            group="cdc",
+        )
+        third_cdc_nofo = Nofo.objects.create(
+            title="Third synthetic CDC NOFO",
+            number="TEST-CDC-003",
+            opdiv="CDC",
+            group="cdc",
+        )
+        hrsa_nofo = Nofo.objects.create(
+            title="Synthetic HRSA NOFO",
+            number="TEST-HRSA-001",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        internal_nofo = Nofo.objects.create(
+            title="Synthetic internal NOFO",
+            number="TEST-BLOOM-001",
+            opdiv="CDC",
+            group="bloom",
+        )
+        october_early = timezone.make_aware(datetime(2026, 10, 5))
+        october_late = timezone.make_aware(datetime(2026, 10, 20))
+        november = timezone.make_aware(datetime(2026, 11, 5))
+
+        save(self.nofo, start - timedelta(seconds=1), 99, 99)
+        save(self.nofo, october_early, 8, 10)
+        save(self.nofo, october_late, 10, 20)
+        save(second_cdc_nofo, timezone.make_aware(datetime(2026, 10, 15)), 14, None)
+        save(self.nofo, november, 12, 30)
+        save(second_cdc_nofo, timezone.make_aware(datetime(2026, 11, 15)), 16, 40)
+        save(third_cdc_nofo, timezone.make_aware(datetime(2026, 11, 20)), 100, 90)
+        save(hrsa_nofo, october_late, 50, 50)
+        save(internal_nofo, october_late, 60, 60)
+
+        summary, trends = reporting_summary_and_trends("cdc", start)
+        summary_by_id = {item["id"]: item for item in summary}
+        trend_points = {
+            trend["id"]: [
+                (point["month"].month, point["value"], point["count"])
+                for point in trend["points"]
+            ]
+            for trend in trends
+        }
+
+        self.assertEqual(
+            trend_points["flesch_kincaid_grade_level"],
+            [(10, 12, 2), (11, 128 / 3, 3)],
+        )
+        self.assertEqual(
+            trend_points["passive_sentence_percentage"],
+            [(10, 20, 1), (11, 160 / 3, 3)],
+        )
+        self.assertEqual(summary_by_id["flesch_kincaid_grade_level"]["value"], "16.0")
+        self.assertEqual(
+            summary_by_id["flesch_kincaid_grade_level"]["detail"],
+            "Latest saved value · 3 NOFOs",
+        )
+        self.assertEqual(summary_by_id["passive_sentence_percentage"]["value"], "40.0%")
+
     def test_bloomworks_and_staging_nofos_are_excluded(self):
         self.checkpoint()
         for group in ("bloom", "staging"):
@@ -131,7 +267,9 @@ class ReadabilityOverviewTests(TestCase):
         self.assertContains(response, "Synthetic CDC NOFO")
         self.assertNotContains(response, "Synthetic bloom NOFO")
         self.assertNotContains(response, "Synthetic staging NOFO")
-        self.assertContains(response, "1 NOFO with saved results.")
+        self.assertContains(
+            response, "1 NOFO with saved results during this fiscal year."
+        )
 
     def test_exclusion_follows_current_group(self):
         self.checkpoint()
@@ -140,6 +278,59 @@ class ReadabilityOverviewTests(TestCase):
         Nofo.objects.filter(pk=self.nofo.pk).update(group="cdc")
         self.assertEqual(readability_overview_page(None)[0].paginator.count, 1)
 
+    def test_non_bloom_viewer_only_sees_current_group_and_cannot_override_it(self):
+        self.checkpoint()
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA NOFO",
+            number="TEST-HRSA-001",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa)
+
+        response = self.client.get(self.url(), {"group": "hrsa"})
+
+        self.assertContains(response, "Synthetic CDC NOFO")
+        self.assertNotContains(response, "Synthetic HRSA NOFO")
+        self.assertContains(
+            response, "Your reports are limited to your assigned OpDiv."
+        )
+
+    def test_central_viewer_pagination_preserves_the_selected_group(self):
+        self.checkpoint()
+        for index in range(50):
+            nofo = Nofo.objects.create(
+                title=f"Synthetic CDC {index}",
+                number=f"TEST-PAGE-CDC-{index}",
+                opdiv="CDC",
+                group="cdc",
+            )
+            self.checkpoint(nofo)
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA outside the filter",
+            number="TEST-PAGE-HRSA",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa)
+        bloom_viewer = BloomUser.objects.create_user(
+            email="bloom-metrics-viewer@example.com",
+            password="testpass123",
+            group="bloom",
+            force_password_reset=False,
+        )
+        bloom_viewer.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(bloom_viewer)
+
+        first = self.client.get(self.url(), {"group": "cdc"})
+
+        self.assertContains(first, "?group=cdc&amp;page=2")
+        second = self.client.get(self.url(), {"group": "cdc", "page": 2})
+        self.assertContains(second, "Synthetic CDC NOFO")
+        self.assertNotContains(second, "Synthetic HRSA outside the filter")
+
     def test_explains_exclusions_and_preservation(self):
         response = self.client.get(self.url())
         self.assertContains(
@@ -147,6 +338,104 @@ class ReadabilityOverviewTests(TestCase):
             "NOFOs in the Bloomworks or staging group are excluded",
         )
         self.assertContains(response, "How saved readability metrics are preserved")
+
+    def test_reports_eyebrow_follows_the_back_link(self):
+        response = self.client.get(self.url())
+        heading = BeautifulSoup(response.content, "html.parser").h1
+        eyebrow = heading.find_previous_sibling("p")
+
+        self.assertEqual(heading.get_text(strip=True), "Saved readability metrics")
+        self.assertEqual(eyebrow.get_text(strip=True), "Reports")
+        self.assertEqual(
+            eyebrow.find_previous_sibling("div").a.get_text(strip=True),
+            "Back to usage & quality metrics",
+        )
+
+    def test_report_has_the_shared_opdiv_filter_and_fiscal_year_summary(self):
+        self.checkpoint(value=200)
+
+        response = self.client.get(self.url())
+        soup = BeautifulSoup(response.content, "html.parser")
+
+        self.assertEqual(soup.select_one("#metrics-group").get("name"), "group")
+        self.assertIn("Fiscal year:", response.content.decode())
+        now = timezone.now()
+        expected_fiscal_year = now.year + (now.month >= 10)
+        self.assertIn(
+            f"FY {expected_fiscal_year} portfolio summary", response.content.decode()
+        )
+        self.assertIn("Typical word count", response.content.decode())
+        self.assertIn("Typical Flesch-Kincaid Grade Level", response.content.decode())
+        self.assertIn(
+            '"label": "Flesch-Kincaid Grade Level"', response.content.decode()
+        )
+        self.assertIn("Monthly readability trends", response.content.decode())
+        self.assertIn("Saved readability metrics by NOFO", response.content.decode())
+        self.assertIn("readability-metrics-tooltip", response.content.decode())
+        self.assertIn("pointer-events: none", response.content.decode())
+        self.assertIn("max-width: calc(100vw - 1rem)", response.content.decode())
+        self.assertIn(
+            "#readability-metrics-tooltip.show { opacity: 1; pointer-events: auto; }",
+            response.content.decode(),
+        )
+        self.assertIn(
+            "#readability-metrics-tooltip { display: none !important; }",
+            response.content.decode(),
+        )
+        self.assertIn('class="metrics-hit-target"', response.content.decode())
+        self.assertIn(
+            'tooltip.addEventListener("mouseenter", keepTipVisible)',
+            response.content.decode(),
+        )
+        self.assertIn(
+            'document.addEventListener("keydown", function (event)',
+            response.content.decode(),
+        )
+        self.assertIn(
+            'if (event.key === "Escape") hideTip()', response.content.decode()
+        )
+        self.assertIn(
+            "window.innerWidth - rect.width - TOOLTIP_MARGIN", response.content.decode()
+        )
+        self.assertIn(
+            "window.innerHeight - rect.height - TOOLTIP_MARGIN",
+            response.content.decode(),
+        )
+        self.assertIn("<summary><span>View monthly data", response.content.decode())
+        summary_cards = soup.select(".grid-row.grid-gap-2 .height-full")
+        self.assertEqual(len(summary_cards), 4)
+        for card in summary_cards:
+            self.assertIsNotNone(card.select_one(".font-sans-2xs.text-bold"))
+            self.assertIsNotNone(
+                card.select_one(".font-heading-lg.line-height-sans-2.margin-top-05")
+            )
+
+    def test_report_respects_the_opdiv_filter_for_summary_and_rows(self):
+        self.checkpoint(value=200)
+        hrsa = Nofo.objects.create(
+            title="Synthetic HRSA NOFO",
+            number="TEST-HRSA-001",
+            opdiv="HRSA",
+            group="hrsa",
+        )
+        self.checkpoint(hrsa, value=999)
+        bloom = BloomUser.objects.create_user(
+            email="bloom-summary@example.com",
+            password="testpass123",
+            group="bloom",
+            force_password_reset=False,
+        )
+        bloom.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(bloom)
+
+        response = self.client.get(self.url(), {"group": "cdc"})
+
+        self.assertContains(response, "Synthetic CDC NOFO")
+        self.assertNotContains(response, "Synthetic HRSA NOFO")
+        self.assertContains(response, "200")
+        self.assertNotContains(response, "999")
 
     def test_permissions_and_private_response(self):
         self.checkpoint()
@@ -220,11 +509,12 @@ class ReadabilityOverviewTests(TestCase):
         self.checkpoint(complete=False)
         response = self.client.get(self.url())
         soup = BeautifulSoup(response.content, "html.parser")
-        headers = [th.get_text() for th in soup.select("table thead th")]
+        headers = [th.get_text() for th in soup.select(".scores-table thead th")]
         self.assertEqual(len(headers), 10)
         self.assertNotIn("Current status", headers)
         self.assertNotIn("Flesch Reading Ease", headers)
         self.assertIn("Change from previous save", headers)
+        self.assertIn("Flesch-Kincaid Grade Level", headers)
         self.assertNotIn(
             "Some metrics unavailable", soup.select_one("tbody th").get_text()
         )

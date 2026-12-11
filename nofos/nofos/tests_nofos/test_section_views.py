@@ -104,6 +104,22 @@ class SectionToggleTablesViewTest(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.url)
 
+    def test_toggling_table_width_preserves_other_section_classes(self):
+        styles = "bg-base-lightest padding-2"
+        self.section.html_class = styles
+        self.section.save(update_fields=["html_class"])
+
+        for state, expected in (
+            ("full-width", f"{styles} section--tables-full-width"),
+            ("default", styles),
+        ):
+            with self.subTest(state=state):
+                response = self.client.post(self.url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["state"], state)
+                self.section.refresh_from_db()
+                self.assertEqual(self.section.html_class, expected)
+
     def test_toggle_tables_requires_post_method(self):
         """Test that only POST method is allowed."""
         response = self.client.get(self.url)

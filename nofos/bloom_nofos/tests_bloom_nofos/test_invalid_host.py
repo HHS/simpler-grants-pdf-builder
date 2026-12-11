@@ -59,5 +59,10 @@ class InvalidHostTests(SimpleTestCase):
         self.assertFalse(hasattr(request, "user"))
         self.assertEqual(
             get_site_menu(request),
-            {"section": None, "current": None, "checker_available": False},
+            {
+                "section": None,
+                "current": None,
+                "checker_available": False,
+                "reports_available": False,
+            },
         )

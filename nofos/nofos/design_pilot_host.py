@@ -1,4 +1,4 @@
-"""Trusted local synthetic host. No agent credentials or production transport."""
+"""Isolated local candidate host. No production credentials or direct transfer."""
 
 import hashlib
 import json
@@ -18,8 +18,16 @@ from django.template.loader import render_to_string
 from django.utils.crypto import salted_hmac
 from users.models import BloomUser
 
-from .design_candidate import DesignCandidate, DesignRequestError, apply_design_request
+from . import design_cover_asset as pilot_cover
+from . import design_layout_stylesheet as stylesheet
+from .design_candidate import (
+    DesignCandidate,
+    DesignRequestError,
+    apply_design_request,
+    require_handoff_recovery_slot,
+)
 from .design_candidate_choices import design_capabilities
+from .design_table_border import CSS_RULE, retain_rule
 from .document_processing import process_document_content
 from .forms import NofoThemeOptionsForm
 from .metadata_provenance import check_trace, package_trace
@@ -37,6 +45,17 @@ from .word_readability import word_html
 
 WIDTH_CLASS = "section--tables-full-width"
 WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def section_width_classes(classes, enabled):
+    """Keep every other section class when changing width."""
+    tokens = (classes or "").split()
+    if (WIDTH_CLASS in tokens) == enabled:
+        return classes
+    tokens = [token for token in tokens if token != WIDTH_CLASS]
+    if enabled:
+        tokens.append(WIDTH_CLASS)
+    return " ".join(tokens)
 
 
 def require_profile():
@@ -88,7 +107,10 @@ def candidate_capabilities(user, run):
         # A bound form includes restrictions for both the stored document and
         # resulting theme. Field validation does not mutate the model instance.
         form = NofoThemeOptionsForm(
-            data={"theme": theme}, instance=run.nofo, user=owner
+            data={"theme": theme},
+            instance=run.nofo,
+            user=owner,
+            include_contents_layout=False,
         )
         try:
             form.fields["theme"].clean(theme)
@@ -112,8 +134,36 @@ def _values(record, excluded=()):
     }
 
 
-def content_snapshot(nofo):
+def content_snapshot(
+    nofo,
+    *,
+    baseline=None,
+    subsection_design=None,
+    table_border=None,
+    cover_asset=None,
+    layout=None,
+):
     data = {"nofo": _values(nofo, ("theme", "cover")), "sections": []}
+    applied_css = layout or table_border
+    if applied_css is not None:
+        if nofo.inline_css != applied_css["css"]:
+            raise DesignRequestError("The stylesheet changed outside this workflow")
+        data["nofo"]["inline_css"] = baseline["nofo"]["inline_css"]
+    if cover_asset is not None:
+        if (
+            nofo.cover != pilot_cover.IMAGE
+            or nofo.cover_image != pilot_cover.MARKER
+            or nofo.cover_image_alt_text != cover_asset["alt_text"]
+        ):
+            raise DesignRequestError("Cover presentation changed outside this workflow")
+        for field in ("cover_image", "cover_image_alt_text"):
+            data["nofo"][field] = baseline["nofo"][field]
+    original = {
+        str(sub["id"]): sub
+        for section in (baseline or {}).get("sections", [])
+        for sub in section["subsections"]
+    }
+    pending = dict(subsection_design or {})
     for section in nofo.sections.order_by("order", "pk"):
         values = _values(section)
         values["html_class"] = " ".join(
@@ -122,7 +172,19 @@ def content_snapshot(nofo):
         values["subsections"] = [
             _values(sub) for sub in section.subsections.order_by("order", "pk")
         ]
+        for sub in values["subsections"]:
+            key = str(sub["id"])
+            if key not in pending:
+                continue
+            for field, expected in pending.pop(key).items():
+                if sub[field] != expected:
+                    raise DesignRequestError(
+                        "Subsection presentation changed outside this workflow"
+                    )
+                sub[field] = original[key][field]
         data["sections"].append(values)
+    if pending:
+        raise DesignRequestError("A designed subsection is missing")
     return json.dumps(
         data, cls=DjangoJSONEncoder, sort_keys=True, separators=(",", ":")
     )
@@ -131,7 +193,26 @@ def content_snapshot(nofo):
 def snapshot(run):
     if hashlib.sha256(bytes(run.source_bytes)).hexdigest() != run.source_sha256:
         raise DesignRequestError("Stored source failed its integrity check")
-    if content_snapshot(run.nofo) != run.content_json:
+    presentation = json.loads(run.presentation_json)
+    subsection_design = presentation.get("subsection_design")
+    table_border = presentation.get("table_top_border")
+    layout = presentation.get("layout_stylesheet")
+    cover_asset = presentation.get("cover_asset")
+    if (
+        content_snapshot(
+            run.nofo,
+            baseline=(
+                json.loads(run.content_json)
+                if subsection_design or table_border or cover_asset or layout
+                else None
+            ),
+            subsection_design=subsection_design,
+            table_border=table_border,
+            cover_asset=cover_asset,
+            layout=layout,
+        )
+        != run.content_json
+    ):
         raise DesignRequestError(
             "This candidate’s content changed outside the pilot and can no longer be used. "
             "Uploading the same file again will not repair it. "
@@ -148,7 +229,6 @@ def snapshot(run):
     )
     if candidate.revision != run.revision:
         raise DesignRequestError("Candidate state failed its integrity check")
-    presentation = json.loads(run.presentation_json)
     if (
         run.nofo.theme != presentation["theme"]
         or run.nofo.cover != presentation["cover"]
@@ -162,16 +242,38 @@ def snapshot(run):
     return candidate
 
 
-def _safe_document(nofo):
-    # This slice owns no cover assets. Never invoke S3/external cover resolution.
-    if nofo.cover_image or nofo.inline_css:
+def _safe_document(nofo, *, layout=None):
+    local_asset = (
+        nofo.cover_image == pilot_cover.MARKER
+        and nofo.cover == pilot_cover.IMAGE
+        and pilot_cover.profile_allows("issuer")
+    )
+    # Never invoke S3 or external cover resolution for a pilot candidate.
+    if layout is not None:
+        css = stylesheet.compile_rules(
+            layout["rules"],
+            allowed_roots=stylesheet.roots(
+                s.html_id for s in nofo.sections.all() if not s.is_introduction
+            ),
+        )
+        if local_asset or css != layout["css"] or css != nofo.inline_css:
+            raise DesignRequestError(
+                "The layout stylesheet no longer matches the document."
+            )
+    if (nofo.cover_image and not local_asset) or (
+        layout is None and nofo.inline_css and not CSS_RULE.fullmatch(nofo.inline_css)
+    ):
         raise DesignRequestError(
             "External cover assets and custom CSS are unsupported in this local slice"
         )
+    try:
+        document_context = get_nofo_document_context(nofo)
+    except ValidationError as exc:
+        raise DesignRequestError(exc.messages[0]) from None
     context = {
         "nofo": nofo,
         "object": nofo,
-        **get_nofo_document_context(nofo),
+        **document_context,
         **template_context(None),
     }
     soup = BeautifulSoup(
@@ -209,6 +311,10 @@ def _safe_document(nofo):
             or "@import" in str(node.get("style", "")).lower()
         ):
             del node["style"]
+    if layout is not None:
+        stylesheet.retain_stylesheet(soup, css, layout["rules"])
+    elif nofo.inline_css:
+        retain_rule(soup, nofo.inline_css)
     return str(soup)
 
 
@@ -259,16 +365,22 @@ def review_artifact(run):
         raise DesignRequestError(
             "Metadata trace failed its source/destination binding check"
         ) from None
-    html = _safe_document(run.nofo)
+    html = _safe_document(
+        run.nofo, layout=candidate.read()["presentation"].get("layout_stylesheet")
+    )
+    return render_revision(run, candidate, html, _render_inputs()), html
+
+
+def render_revision(run, candidate, html, inputs):
     revision = hashlib.sha256(
         (
             candidate.revision
-            + _render_inputs()
+            + inputs
             + hashlib.sha256(html.encode()).hexdigest()
             + hashlib.sha256(run.metadata_trace_json.encode()).hexdigest()
         ).encode()
     ).hexdigest()
-    return revision, html
+    return revision
 
 
 def source_retry_fingerprint(owner, digest):
@@ -284,7 +396,7 @@ def _reject_discarded_source(owner, digest):
         owner=owner, source_fingerprint=source_retry_fingerprint(owner, digest)
     ).exists():
         raise DesignRequestError(
-            "This source was already discarded. Use a revised synthetic Word file."
+            "This source was already discarded. Use a revised Word file."
         )
 
 
@@ -295,9 +407,7 @@ def import_candidate(user, upload):
         or not upload.name.lower().endswith(".docx")
         or upload.size > 1024 * 1024
     ):
-        raise ValidationError(
-            "Choose one synthetic NOFO Word file (.docx), no larger than 1 MB."
-        )
+        raise ValidationError("Choose one NOFO Word file (.docx), no larger than 1 MB.")
     data = upload.read(1024 * 1024 + 1)
     if len(data) > 1024 * 1024:
         raise ValidationError("Choose a Word file no larger than 1 MB.")
@@ -327,7 +437,7 @@ def import_candidate(user, upload):
         ) from None
     warnings = []
     html, count = parse_uploaded_file_as_html_string(
-        SimpleUploadedFile("synthetic.docx", data, content_type=WORD_TYPE),
+        SimpleUploadedFile("candidate.docx", data, content_type=WORD_TYPE),
         omit_leading_title=True,
         review_warnings=warnings,
         list_review_warnings=warnings,
@@ -346,7 +456,7 @@ def import_candidate(user, upload):
             owner = current_owner(user)
             _reject_discarded_source(owner, digest)
             nofo = create_nofo(
-                "Synthetic design candidate",
+                "Design candidate",
                 content.sections,
                 suggest_nofo_opdiv(content.soup),
                 group=owner.group,
@@ -359,7 +469,7 @@ def import_candidate(user, upload):
                 first_time_import=True,
                 imported_tagline=content.imported_tagline,
             )
-            nofo.short_name = "Synthetic local design candidate"
+            nofo.short_name = "Local design candidate"
             nofo.cover_image = ""
             nofo.cover = "nofo--cover-page--text"
             nofo.save()
@@ -431,6 +541,7 @@ def update_candidate(user, candidate_id, request):
         )
         if updated is current:
             return run
+        require_handoff_recovery_slot(updated)
         if not DesignPilotCandidate.objects.filter(
             pk=run.pk, revision=current.revision
         ).update(
@@ -446,10 +557,9 @@ def update_candidate(user, candidate_id, request):
         run.nofo.theme, run.nofo.cover = design["theme"], design["cover"]
         run.nofo.save(update_fields=["theme", "cover"])
         for section in run.nofo.sections.all():
-            classes = [c for c in section.html_class.split() if c != WIDTH_CLASS]
-            if design["section_table_width"][str(section.pk)]:
-                classes.append(WIDTH_CLASS)
-            section.html_class = " ".join(classes)
+            section.html_class = section_width_classes(
+                section.html_class, design["section_table_width"][str(section.pk)]
+            )
             section.save(update_fields=["html_class"])
         run.refresh_from_db()
         review_artifact(run)

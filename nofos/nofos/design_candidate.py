@@ -10,6 +10,8 @@ import hashlib
 import json
 from dataclasses import dataclass, replace
 
+MAX_OPERATIONS = 100
+
 
 class DesignRequestError(ValueError):
     """A request is outside the candidate's declared capabilities."""
@@ -127,9 +129,16 @@ def apply_design_request(candidate, request, *, choices):
             raise DesignRequestError("Value is not an application choice")
         before = presentation[target]
         presentation[target] = value
+    return record_change(
+        candidate, presentation, operation, target, before, value, reason
+    )
+
+
+def record_change(candidate, presentation, operation, target, before, value, reason):
+    """Record a validated presentation change against the trusted snapshot."""
     if before == value:
         return candidate
-    if candidate.sequence >= 100:
+    if candidate.sequence >= MAX_OPERATIONS:
         raise DesignRequestError("Candidate operation budget exhausted")
     changes = json.loads(candidate.changes_json)
     changes.append(
@@ -148,3 +157,15 @@ def apply_design_request(candidate, request, *, choices):
         changes_json=_json(changes),
         sequence=candidate.sequence + 1,
     )
+
+
+def require_handoff_recovery_slot(candidate):
+    """A local-only combination must leave room for one change to recover."""
+    if candidate.sequence < MAX_OPERATIONS:
+        return
+    design = json.loads(candidate.presentation_json)
+    if design.get("cover_asset") and design.get("table_top_border"):
+        raise DesignRequestError(
+            "The last design change is reserved for removing the table border "
+            "or returning to a text-only cover."
+        )

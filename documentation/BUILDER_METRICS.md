@@ -16,14 +16,54 @@ The dashboard itself has no feature toggle or additional environment variable to
 enable. Only the recorded editing time card has a switch (see
 [Turning the card on and off](#turning-the-card-on-and-off)). Access
 is controlled by the `nofos.view_builder_metrics` permission. Active superusers
-have access automatically.
+have access automatically. Signed-in users with this permission see **Reports**
+in the site Menu, which opens this dashboard.
 
-The dashboard defaults to **All OpDivs**. Selecting an agency updates all six
-metrics without leaving the page. The selected agency is preserved in the URL,
-for example `/nofos/metrics?group=cdc`.
+Bloom users can select **All OpDivs** or an agency; the selected agency is
+preserved in the URL, for example `/nofos/metrics?group=cdc`. A non-Bloom
+metrics viewer is always limited to the group assigned to their account. Their
+visible OpDiv control is locked, and a query string cannot change that scope.
 
-Metrics viewers can see all available OpDiv results. The filter does not restrict
-a viewer to their own agency.
+Bloom metrics viewers can see all available OpDiv results. Other metrics viewers
+can see only their own agency's results.
+
+## Saved readability reporting
+
+**Saved readability metrics** is a related report at
+`/nofos/metrics/readability-scores`. It uses the same
+`nofos.view_builder_metrics` permission and OpDiv rules as the dashboard. The
+Menu's **Reports** link opens the dashboard; from there, open **Saved readability
+metrics**.
+
+The report shows only checkpoints saved in the current federal fiscal-year
+reporting period, beginning October 1. It does not infer a fiscal year from a
+NOFO opportunity number. It excludes Bloomworks and staging NOFOs. The summary
+uses the latest saved checkpoint per NOFO in that period and shows the count of
+NOFOs with results plus typical word count, Flesch-Kincaid grade level, and
+passive sentences. Monthly trend tables use the latest saved checkpoint per
+NOFO/month, so repeated saves in a month do not overweight a NOFO.
+The change shown for each NOFO compares its latest save with the immediately
+preceding save, even if that save was in the prior fiscal year.
+
+Select a row to open **Saved readability snapshots** for that NOFO. For a
+reporting-capable viewer, the return link goes back to saved readability metrics
+and, for a central viewer, preserves the selected OpDiv. A separate **View NOFO
+in Builder** link appears only when the ordinary NOFO access rules permit it.
+
+An editor can also open saved snapshots from the NOFO's own **Readability
+metrics** panel without reporting permission. In that flow, the snapshot page
+keeps **Back to NOFO** rather than linking to a report they cannot open. This is
+a navigation choice, not an additional permission: it preserves the existing
+editor path and avoids sending that editor to a 403 page.
+
+As with the other reports, a non-Bloom metrics viewer sees a visible but locked
+OpDiv control. A Bloom viewer can select All OpDivs or an agency. The report
+filters saved checkpoints by the NOFO's current group; moving a NOFO changes the
+reporting group for all of its checkpoints. The detailed preservation note on
+the page explains this behavior.
+
+Before-and-after local evidence with synthetic NOFOs is in the [#1442 review
+record](review-evidence/1442/README.md).
 
 ## Seeing which import errors are behind the error rate
 
@@ -68,7 +108,10 @@ warning count, not the warning text, so there is nothing to list.
 The **Import → first PDF download: recorded editing time** card estimates how
 much staff time goes into a NOFO in NOFO Builder, from the time it's imported to
 the first time someone selects **Download PDF**. Each month shows the median for
-NOFOs imported that month. It was added in #1448, following the
+NOFOs imported that month. A NOFO joins its import month's result only after its
+first Download PDF, even if that happens in a later month. As more NOFOs reach
+their first Download PDF, the count for recent import months can increase and
+the typical editing-time value can move up or down. It was added in #1448, following the
 [#1446 spike](review-evidence/1446/README.md). The card is hidden until an
 administrator turns it on (see [Turning the card on and off](#turning-the-card-on-and-off)).
 
@@ -104,7 +147,8 @@ Saves count from the import up to, but not including, the first Download PDF.
 - Reading or reviewing without saving.
 - Long stretches of editing between saves, beyond the 5 minutes credited.
 - Work outside NOFO Builder, such as editing in Word, email or meetings.
-- Preview PDFs: the end point is the first Download PDF.
+- Preview PDFs: the end point is the first Download PDF, not counting downloads
+  by Bloomworks and staging accounts.
 - Copies of NOFOs, and Bloomworks and staging accounts. Accounts are judged by
   their group in the month they saved: someone who joins an OpDiv mid-month has
   that whole month counted, because NOFO Builder stores no group per save.
@@ -120,7 +164,7 @@ Open **View monthly data** on the card:
 | --- | --- |
 | Value | The median recorded editing time for NOFOs imported that month. |
 | NOFOs | How many NOFOs are behind the median: imported that month, with a first Download PDF. Fewer than 5 shows "No data", so a small group can't reveal one person's time. |
-| Time in 15–60 min gaps | Of all the time between a person's saves, the share that fell in gaps of 15 to 60 minutes. These gaps are credited only 5 minutes, so real work in them may be dropped. |
+| Time from uncertain pauses between saves | Of all time between a person's consecutive saves, the share in pauses longer than 15 minutes and up to 60 minutes. This percentage uses full pause durations, not credited editing minutes. We cannot tell how much of each pause was active work, so only five minutes—not the full pause—counts toward the editing-time estimate. |
 
 Use the last column as a warning sign: **a high share means the real figure is
 probably noticeably higher** than the number. A low share doesn't prove the number
@@ -187,7 +231,9 @@ either way.
    Download PDF and prints only aggregate results: outcomes, missed triggers
    (expected 0 once live capture is running), source loss, NOFOs with no eligible
    saves, invariant failures, median staff hours by OpDiv, and the counts and
-   minutes of time between saves under 15, 15–60 and over 60 minutes. It stops if
+   minutes of time between saves under 15, 15–60 and over 60 minutes. The dry run
+   reads without locking metrics fact rows; the write run locks each row before
+   saving updated totals. It stops if
    the History index is missing events, unless you pass
    `--allow-incomplete-index`.
 4. Read the output. If the numbers look believable and the 15–60 minute share
@@ -334,7 +380,10 @@ selects **Download PDF**.
   `MetricsNofo.first_download_at`. The print audit event records which button
   was used: `mode` is `inline` for Preview PDF and `attachment` for Download
   PDF. A Preview PDF is unwatermarked only while `DOCRAPTOR_LIVE_MODE` is on, and
-  never counts.
+  never counts. Neither does a download by a Bloomworks or staging account, for
+  example during support or QA: the end point is the first download by someone
+  else. The account's current group decides, because NOFO Builder stores no group
+  per download. A download whose account was deleted can't be checked and counts.
 - **Older prints:** events recorded before the mode was stored have none. A
   live one counts as a download, since Download PDF is always live and a live
   preview needs the admin switch. This is a small approximation for history
@@ -358,14 +407,29 @@ python manage.py backfill_metrics_first_download
 ```
 
 The dry run reports how many import events and live prints it found, how many
-prints had no recorded mode, how many live Preview PDFs it skipped, and how many
-NOFOs it would update. The command only ever moves a time earlier, so it's safe
-to run again: do so if prints were recorded while old and new application
-instances overlapped during the deploy. Until it has run, months before the
-deploy show "No data" on the card. New imports and downloads are captured as they
-happen. When it moves a time earlier, it also recalculates that NOFO's
-[recorded editing time](#recorded-editing-time) under the same lock as live
+prints had no recorded mode, how many live Preview PDFs and Bloomworks or staging
+downloads it skipped, and how many NOFOs it would update. The command moves a time
+earlier, so it's safe to run again: do so if prints were recorded while old and
+new application instances overlapped during the deploy. Until it has run, months
+before the deploy show "No data" on the card. New imports and downloads are
+captured as they happen. When it moves a time earlier, it also recalculates that
+NOFO's [recorded editing time](#recorded-editing-time) under the same lock as live
 capture.
+
+**Correcting Bloomworks and staging downloads.** Before these downloads were
+excluded, one could be stored as a NOFO's first download. Run the command again
+(dry run first) after deploying the exclusion. It moves a first-download time
+*later* only when the stored time matches a Bloomworks or staging download in the
+audit log: to that NOFO's first other download, recalculating its recorded editing
+time, or, if there isn't one yet, to empty, clearing the editing-time totals built
+for the old window. It rereads that NOFO's downloads under the same row lock that
+live capture takes for every counted download, so a download recorded while the
+command runs is used rather than cleared. Each NOFO is committed on its own, so a
+download waits at most for that one NOFO's update, not for the rest of the run; if
+the command stops partway, NOFOs already processed keep their changes and a rerun
+finishes the rest. Any other stored time is kept, including one whose audit event
+was deleted. The output reports how many NOFOs it replaced. Recent import months
+on both cards can change as a result.
 
 ## OpDiv filtering (#886)
 
@@ -442,7 +506,7 @@ With a retention window set, delete older rows with
 
 ### Word downloads page
 
-Metrics viewers open it from **Word downloads** in the link row under the
+Bloom metrics viewers open it from **Word downloads** in the link row under the
 Usage & quality metrics title, or from **Review Word downloads** on the Word
 downloads card in Monthly trends (successful downloads per month). Both links
 and the page's **Back to usage & quality metrics** link keep the OpDiv filter.
@@ -463,5 +527,6 @@ form and pagination, so switching back to another source restores it. The
 by-source table's selected row and the Checker signed-in/public counts use the
 same filters as the totals above them. Bloomworks and staging
 downloads are excluded everywhere, as on the dashboard. Add
-`Accept: application/json` for the same figures as JSON. Screenshots:
+`Accept: application/json` for the same figures as JSON. This page and its
+dashboard card are unavailable to non-Bloom metrics viewers. Screenshots:
 [review evidence for #1432](review-evidence/1432/README.md).

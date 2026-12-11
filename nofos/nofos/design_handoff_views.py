@@ -12,8 +12,10 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from . import design_cover_asset as pilot_cover
 from . import design_handoff as service
 from . import design_handoff_local as local
+from . import design_handoff_receiver as receiver
 from .design_handoff_seal import verify_envelope
 from .models import DesignHandoffReceipt, Nofo
 
@@ -29,11 +31,15 @@ def _authorize(user):
         or settings.SESSION_ENGINE == "django.contrib.sessions.backends.signed_cookies"
     ):
         raise Http404
-    if not user.is_active or not user.has_perm(PERMISSION):
+    if (
+        not user.is_active
+        or not user.has_perm(PERMISSION)
+        or not receiver.group_allows(user)
+    ):
         raise PermissionDenied
 
 
-def _page(request, *, error="", proposal=None, token="", status=200):
+def _page(request, *, error="", proposal=None, cover_asset=None, token="", status=200):
     metadata = [
         (Nofo._meta.get_field(field).verbose_name.capitalize(), value)
         for field, value in sorted((proposal or {}).items())
@@ -58,11 +64,14 @@ def _page(request, *, error="", proposal=None, token="", status=200):
             "error": error,
             "proposal": proposal,
             "metadata": metadata,
+            "cover_asset_label": pilot_cover.LABEL if cover_asset else "",
+            "cover_alt_text": cover_asset["alt_text"] if cover_asset else "",
             "token": token,
-            "trusted_receiver": local.receiver_mode(),
+            "trusted_receiver": receiver.signed_only(),
+            "local_receiver": local.receiver_mode(),
             "upload_hint": (
-                "Choose a sealed local design JSON from the trusted source (up to 256 KB)."
-                if local.receiver_mode()
+                "Choose a sealed design JSON from the trusted source (up to 256 KB)."
+                if receiver.signed_only()
                 else "Choose a Builder design JSON file with no images, up to 256 KB."
             ),
         },
@@ -100,18 +109,28 @@ def handoff(request):
     if action == "preview":
         request.session.pop(SESSION_KEY, None)
         try:
+            trust = receiver.trust()
             uploads = request.FILES.getlist("handoff")
             artifact = service.read_upload(uploads[0] if len(uploads) == 1 else None)
-            trust = local.trust("receiver") if local.receiver_mode() else None
             claims, package, identity = _unpack(artifact, trust)
-            service.validate(package, request.user)
+            service.validate(
+                package,
+                request.user,
+                allow_cover_asset=claims is not None and local.receiver_mode(),
+                allow_stylesheet=claims is not None,
+            )
         except ValidationError as exc:
             return _page(request, error=exc.messages[0], status=400)
         request.session[SESSION_KEY] = artifact
         token = signing.dumps(
             _binding(artifact, request.user, claims, identity), salt=SALT
         )
-        return _page(request, proposal=package["nofo"], token=token)
+        return _page(
+            request,
+            proposal=package["nofo"],
+            cover_asset=package.get("cover_asset"),
+            token=token,
+        )
     if action != "confirm":
         return _page(
             request, error="Choose a handoff file and review it first.", status=400
@@ -125,14 +144,14 @@ def handoff(request):
             error="This preview is no longer valid. Upload the file again.",
             status=400,
         )
-    proposal = None
+    proposal = cover_asset = None
     try:
         with transaction.atomic():
             user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
             _authorize(user)
             if binding["user"] != str(user.pk) or binding["group"] != user.group:
                 raise PermissionDenied
-            trust = local.trust("receiver") if local.receiver_mode() else None
+            trust = receiver.trust()
             if ("seal_id" in binding) != bool(trust) or (
                 trust and binding.get("trust") != f"{trust[0]}:{trust[2]}"
             ):
@@ -147,6 +166,7 @@ def handoff(request):
                         "A different preview is open. Review the intended file again."
                     )
                 proposal = package["nofo"]
+                cover_asset = package.get("cover_asset")
                 nofo = service.confirm(
                     package,
                     user,
@@ -182,6 +202,7 @@ def handoff(request):
             request,
             error="Builder could not confirm the import. Try again.",
             proposal=proposal,
+            cover_asset=cover_asset,
             token=token,
             status=503,
         )

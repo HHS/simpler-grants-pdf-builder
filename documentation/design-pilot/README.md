@@ -1,4 +1,4 @@
-# Local synthetic design pilot
+# Local design pilot
 
 Status reviewed October 28, 2026 against main at `8cac8f60`: the initial HTML-only
 synthetic-proof direction is accepted; local host, candidate access and review
@@ -11,11 +11,12 @@ shared-environment or production operating approval.
 - [Operation rules](DESIGN_CANDIDATE_OPERATIONS.md) — In-memory presentation operations and their integration boundary.
 - [Local host](DESIGN_PILOT_LOCAL_HOST.md) — Synthetic upload, candidate persistence and revision-bound HTML review.
 - [Candidate-only interface](DESIGN_CANDIDATE_INTERFACE.md) — Expiring/revocable access to one candidate.
+- [Design a NOFO from Word](../../.agents/skills/design-nofo/SKILL.md) — Design from Word, save the Builder design file, and optionally preview the local candidate.
 - [Candidate review](DESIGN_CANDIDATE_REVIEW.md) — Findings and human warning acknowledgments.
 - [Bounded fidelity evidence](DESIGN_FIDELITY_EVIDENCE.md) — Converted-content observations and direct local-resource checks; not complete source fidelity.
 - [Metadata provenance](DESIGN_METADATA_PROVENANCE.md) — Recognized block consumption and saved-field evidence; not independent Word extraction.
 - [Reviewed design handoff](DESIGN_HANDOFF.md) — Image-free operator upload, explicit confirmation, and retry behavior; disabled by default.
-- [Editor tasks](../EDITOR_TASKS.md#synthetic-local-design-pilot) — Current human-operated instructions.
+- [Editor tasks](../EDITOR_TASKS.md#local-design-pilot) — Current human-operated instructions.
 - [Fixture and baseline evidence](../review-evidence/design-pilot-1146/README.md) — Invented inputs, recorded checks and remaining baseline work.
 
 Update the relevant contract as implementation lands. Preserve dated test results

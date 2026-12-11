@@ -1,4 +1,4 @@
-"""Human-only UI for the isolated synthetic profile, not an agent transport."""
+"""Human-only UI for the isolated local profile, not an agent transport."""
 
 from functools import wraps
 
@@ -11,11 +11,13 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from . import design_cover_asset as pilot_cover
 from . import design_handoff_local as local
 from . import design_pilot_discard as candidate_discard
 from . import design_pilot_host as host
 from . import design_pilot_review as candidate_review
 from . import design_pilot_tools as tools
+from . import design_proposal
 from .design_candidate import DesignRequestError
 from .design_pilot_export import export_design, seal_design
 from .pdf_metadata import PDF_METADATA_FIELDS
@@ -109,18 +111,15 @@ def error(request, message, status=400, *, acknowledgment_reason=""):
 def index(request):
     message = ""
     if request.method == "POST":
-        if request.POST.get("synthetic") != "yes":
-            message = "Confirm that the file contains invented information only."
-        else:
-            try:
-                run = host.import_candidate(request.user, request.FILES.get("source"))
-                return redirect("design_pilot:review", candidate_id=run.pk)
-            except ValidationError as exc:
-                message = " ".join(exc.messages)
-            except DesignRequestError as exc:
-                message = str(exc)
-            except OperationalError:
-                message = "The local database is busy. Choose the file and try again."
+        try:
+            run = host.import_candidate(request.user, request.FILES.get("source"))
+            return redirect("design_pilot:review", candidate_id=run.pk)
+        except ValidationError as exc:
+            message = " ".join(exc.messages)
+        except DesignRequestError as exc:
+            message = str(exc)
+        except OperationalError:
+            message = "The local database is busy. Choose the file and try again."
     return render(
         request,
         "nofos/design_pilot_upload.html",
@@ -171,9 +170,11 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
     seal = getattr(run, "seal", None)
     try:
         local.trust("issuer")
-        can_seal = bool(report["acceptance"]) or seal is not None
     except (Http404, ValidationError):
-        can_seal = False
+        issuer_configured = False
+    else:
+        issuer_configured = True
+    can_seal = issuer_configured and (bool(report["acceptance"]) or seal is not None)
     if run.tool_token_digest:
         if not run.tool_expires_at or run.tool_expires_at <= timezone.now():
             access_status = "expired"
@@ -191,6 +192,10 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             "review_error": message,
             "seal": seal,
             "can_seal": can_seal,
+            "issuer_configured": issuer_configured,
+            "cover_asset_label": (
+                pilot_cover.LABEL if run.nofo.cover_image == pilot_cover.MARKER else ""
+            ),
             "acknowledgment_reason": (draft or {}).get("reason", ""),
             "draft_restored": draft_restored,
             "review_sections": run.nofo.sections.order_by(
@@ -293,7 +298,38 @@ def operation(request, candidate_id):
             return error(request, "Choose a table width.")
         command["value"] = command["value"] == "true"
     try:
-        host.update_candidate(request.user, candidate_id, command)
+        if command.get("operation") in {
+            "remove_table_top_border",
+            "remove_layout_stylesheet",
+        }:
+            border = command["operation"] == "remove_table_top_border"
+            fields = {"operation", "expected_revision"}
+            if border:
+                fields.add("section_id")
+            if set(command) != fields:
+                raise DesignRequestError(
+                    "Return to the current candidate before removing the design style."
+                )
+            proposal = {
+                "version": design_proposal.VERSION,
+                "expected_revision": command["expected_revision"],
+                "changes": [
+                    {
+                        "operation": (
+                            "set_table_top_border"
+                            if border
+                            else "set_layout_stylesheet"
+                        ),
+                        **({"section_id": command["section_id"]} if border else {}),
+                        "value": None if border else [],
+                        "reason": "Removed by the reviewer.",
+                    }
+                ],
+            }
+            preview = design_proposal.preflight(request.user, candidate_id, proposal)
+            design_proposal.apply(request.user, candidate_id, proposal, preview.receipt)
+        else:
+            host.update_candidate(request.user, candidate_id, command)
     except DesignRequestError as exc:
         return error(request, str(exc), 409)
     except OperationalError:

@@ -11,7 +11,7 @@ import re
 from cryptography.exceptions import InvalidSignature
 from django.core.exceptions import ValidationError
 
-from .design_handoff import HEX_DIGEST, V2, digest
+from .design_handoff import ASSET_VERSION, HEX_DIGEST, STYLESHEET_VERSION, V2, digest
 
 KIND = "builder-local-accepted-design-v1"
 ID = re.compile(r"[0-9a-f]{32}")
@@ -99,7 +99,7 @@ def verify_envelope(envelope, *, recipient, key):
     if (
         not isinstance(payload, dict)
         or type(payload.get("version")) is not int
-        or payload["version"] != V2
+        or payload["version"] not in {V2, ASSET_VERSION, STYLESHEET_VERSION}
         or payload.get("source_revision") != claims["source_revision"]
         or digest(payload) != claims["payload_digest"]
     ):

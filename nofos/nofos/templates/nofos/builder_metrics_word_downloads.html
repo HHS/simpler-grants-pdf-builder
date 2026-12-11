@@ -28,7 +28,7 @@
 </style>
 {% endblock %}
 {% block content %}
-{% include "includes/page_heading.html" with title="Word downloads" back_text="Back to usage &amp; quality metrics" back_href=metrics_href only %}
+{% include "includes/page_heading.html" with eyebrow="Reports" title="Word downloads" back_text="Back to usage &amp; quality metrics" back_href=metrics_href only %}
 <p class="margin-top-3">These metrics count Word (.docx) download attempts from the NOFO export page, the readability metrics panel and the Readability Checker. A download counts as successful when NOFO Builder returns a Word document. Downloads that fail in the browser after that are not counted.</p>
 <details class="margin-top-2 margin-bottom-3 border-1px border-base-lighter radius-md padding-2">
   <summary class="text-bold">About these metrics</summary>
@@ -44,7 +44,7 @@
     <span class="usa-hint" id="word-downloads-source-hint">Where the download started.</span>
     <select class="usa-select" id="word-downloads-source" name="source" aria-describedby="word-downloads-source-hint">
       <option value="all" {% if metrics.source == 'all' %}selected{% endif %}>All sources</option>
-      {% for code, label in source_choices %}<option value="{{ code }}" {% if metrics.source == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% for code, label in source_choices %}{% if not metrics_scope_locked or code != 'readability_checker' %}<option value="{{ code }}" {% if metrics.source == code %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
     </select>
   </div>
   {% if metrics.source == 'readability_checker' %}
@@ -62,9 +62,11 @@
   <div class="pilot-source-filter margin-bottom-2">
     <label class="usa-label margin-top-0" for="word-downloads-group">OpDiv group</label>
     <span class="usa-hint" id="word-downloads-group-hint">Signed-in downloads by this OpDiv’s users.</span>
-    <select class="usa-select" id="word-downloads-group" name="group" aria-describedby="word-downloads-group-hint">
+    <select class="usa-select" id="word-downloads-group" name="group" aria-describedby="word-downloads-group-hint"{% if metrics_scope_locked %} disabled{% endif %}>
+      {% if metrics_scope_locked %}<option value="{{ metrics.group }}" selected>{{ metrics.group_label }}</option>{% else %}
       <option value="all" {% if metrics.group == 'all' %}selected{% endif %}>All OpDivs</option>
       {% for value, label in opdiv_choices %}<option value="{{ value }}" {% if metrics.group == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% endif %}
     </select>
   </div>
   {% endif %}
@@ -79,7 +81,7 @@
 </div>
 <h2 class="font-heading-md margin-top-4">Downloads by source</h2>
 <div class="pilot-scroll"><table class="pilot-table"><thead><tr><th scope="col">Source</th><th scope="col">Attempts</th><th scope="col">Returned</th><th scope="col">Failed</th><th scope="col">Success rate</th><th scope="col">Median time</th></tr></thead><tbody>{% for row in metrics.by_source %}<tr{% if not row.selected %} class="word-downloads-row-muted"{% endif %}><th scope="row">{{ row.label }}<span class="word-downloads-source-location font-sans-2xs">{{ row.location }}</span></th><td>{{ row.attempts }}</td><td>{{ row.successes }}</td><td>{{ row.failed }}</td><td>{% if row.success_rate_pct is None %}No data{% else %}{{ row.success_rate_pct }}%{% endif %}</td><td>{% if row.p50_seconds is None %}No data{% else %}{{ row.p50_seconds }} s{% endif %}</td></tr>{% endfor %}</tbody></table></div>
-<p class="font-sans-2xs">Readability Checker downloads: signed in {{ metrics.checker_split.authenticated }} · public {{ metrics.checker_split.public }}.{% if metrics.group != 'all' %} Rows above count only downloads by {{ metrics.group_label }} users.{% endif %}</p>
+{% if not metrics_scope_locked %}<p class="font-sans-2xs">Readability Checker downloads: signed in {{ metrics.checker_split.authenticated }} · public {{ metrics.checker_split.public }}.{% if metrics.group != 'all' %} Rows above count only downloads by {{ metrics.group_label }} users.{% endif %}</p>{% endif %}
 <h2 class="font-heading-md margin-top-4">What prevented a download</h2>
 {% if metrics.failed %}
 <div class="pilot-scroll"><table class="pilot-table"><thead><tr><th scope="col">Reason</th><th scope="col">Attempts</th><th scope="col">Share of all attempts</th></tr></thead><tbody>{% for row in metrics.outcomes %}{% if row.code != 'success' and row.attempts %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.attempts }}</td><td>{{ row.rate_pct }}%</td></tr>{% endif %}{% endfor %}</tbody></table></div>

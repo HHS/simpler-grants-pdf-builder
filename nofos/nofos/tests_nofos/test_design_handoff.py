@@ -1,7 +1,14 @@
+import importlib.util
 import json
+import os
+import subprocess
+import sys
 import tempfile
+import time
+from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 from constance.test import override_config
@@ -12,8 +19,18 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
+from nofos import design_handoff
 from nofos import design_pilot_host as host
+from nofos.design_pilot_export import export_design, export_error_message
 from nofos.models import DesignHandoffReceipt, DesignPilotCandidate, Nofo
+
+
+def launcher_module():
+    path = Path(__file__).resolve().parents[3] / "scripts" / "design_nofo.py"
+    spec = importlib.util.spec_from_file_location("design_nofo", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def package():
@@ -110,6 +127,261 @@ class DesignHandoffTests(TestCase):
 
     def confirm(self, token):
         return self.client.post(self.url, {"action": "confirm", "preview_token": token})
+
+    def start_launcher(self, fixture):
+        repo = Path(__file__).resolve().parents[3]
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+
+        def cli(*args, check=True):
+            return subprocess.run(
+                [sys.executable, "scripts/design_nofo.py", *args],
+                cwd=repo,
+                env={**os.environ, "TMPDIR": str(work)},
+                capture_output=True,
+                text=True,
+                check=check,
+                timeout=180,
+            )
+
+        start = dict(
+            (key, json.loads(value))
+            for key, value in (
+                line.split(": ", 1)
+                for line in cli("start", "--source", fixture).stdout.splitlines()
+            )
+        )
+        run = Path(start["run"])
+        self.addCleanup(cli, "stop", "--run", run, check=False)
+        return cli, start, run, work
+
+    def test_launcher_stop_uses_linux_proc_command_line_without_ps(self):
+        launcher = launcher_module()
+        root = Path("/tmp/nofo-design-test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        command = b"\0".join(
+            [
+                b"/usr/bin/python",
+                str(launcher.SCRIPT).encode(),
+                b"_serve",
+                str(root).encode(),
+                data["nonce"].encode(),
+                b"",
+            ]
+        )
+        with (
+            patch.object(launcher.Path, "read_bytes", return_value=command),
+            patch.object(launcher.os, "kill") as kill,
+            patch.object(launcher.subprocess, "run") as ps,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
+        ps.assert_not_called()
+
+    def test_launcher_stop_preserves_ps_marker_for_paths_with_spaces(self):
+        launcher = launcher_module()
+        root = Path("/tmp/nofo design's test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        marker = f"{launcher.SCRIPT} _serve {root} {data['nonce']} "
+        with (
+            patch.object(launcher.Path, "read_bytes", side_effect=FileNotFoundError),
+            patch.object(
+                launcher.subprocess,
+                "run",
+                return_value=type("Result", (), {"returncode": 0, "stdout": marker})(),
+            ),
+            patch.object(launcher.os, "kill") as kill,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
+
+    def test_launcher_reports_native_word_list_blocker_without_writing_file(self):
+        cli, _, run, _ = self.start_launcher(
+            "documentation/review-evidence/native-word-lists-1121/synthetic-native-lists.docx"
+        )
+        cli("read", "--run", run, "--out", run / "before.json")
+        baseline = run / "baseline-design.json"
+        result = cli(
+            "export",
+            "--run",
+            run,
+            "--revision",
+            json.loads((run / "before.json").read_text())["revision"],
+            "--out",
+            baseline,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Handoff content cannot contain raw HTML", result.stdout)
+        self.assertNotIn("design file ready", result.stdout)
+        self.assertFalse(baseline.exists())
+        cli("read", "--run", run, "--out", run / "preview-still-available.json")
+
+    @override_settings(DESIGN_HANDOFF_RECEIVER=("", "", ""))
+    def test_launcher_file_opens_as_editable_draft_after_preview_stops(self):
+        cli, start, run, work = self.start_launcher(
+            "nofos/nofos/fixtures/design_pilot/full_fy27_review.docx"
+        )
+        cli("read", "--run", run, "--out", run / "before.json")
+        before = json.loads((run / "before.json").read_text())
+        checklist = next(
+            section
+            for section in before["content"]["sections"]
+            if any(s["name"] == "Application checklist" for s in section["subsections"])
+        )
+        baseline = run / "baseline-design.json"
+        cli("export", "--run", run, "--revision", before["revision"], "--out", baseline)
+        baseline_bytes = baseline.read_bytes()
+        blocked = run / "blocked.json"
+        blocked.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "expected_revision": before["revision"],
+                    "changes": [
+                        {
+                            "operation": "set_layout_stylesheet",
+                            "value": [
+                                {
+                                    "root": f"section--{checklist['html_id']}",
+                                    "target": "td",
+                                    "declarations": {"white-space": "nowrap"},
+                                }
+                            ],
+                            "reason": "Keep the sample checklist values on one line.",
+                        }
+                    ],
+                }
+            )
+        )
+        blocked_preview = run / "blocked-preview.json"
+        cli("preflight", "--run", run, "--proposal", blocked, "--out", blocked_preview)
+        ordinary_export = json.loads(blocked_preview.read_text())["ordinary_export"]
+        self.assertFalse(ordinary_export["ready"])
+        self.assertIn("layout stylesheet", ordinary_export["reason"])
+        blocked_result = run / "blocked-result.json"
+        refusal = cli(
+            "apply",
+            "--run",
+            run,
+            "--proposal",
+            blocked,
+            "--preview",
+            blocked_preview,
+            "--out",
+            blocked_result,
+            "--require-exportable",
+            check=False,
+        )
+        self.assertEqual(refusal.returncode, 1, refusal.stdout)
+        self.assertIn("ordinary_export.reason", refusal.stdout)
+        self.assertFalse(blocked_result.exists())
+        self.assertEqual(baseline.read_bytes(), baseline_bytes)
+        cli("read", "--run", run, "--out", run / "still-baseline.json")
+        self.assertEqual(
+            json.loads((run / "still-baseline.json").read_text())["revision"],
+            before["revision"],
+        )
+        proposal = run / "proposal.json"
+        proposal.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "expected_revision": before["revision"],
+                    "changes": [
+                        {
+                            "operation": "set_table_width",
+                            "section_id": checklist["id"],
+                            "value": True,
+                            "reason": "Make the application checklist easier to scan.",
+                        }
+                    ],
+                }
+            )
+        )
+        preview = run / "preview.json"
+        cli("preflight", "--run", run, "--proposal", proposal, "--out", preview)
+        self.assertEqual(
+            json.loads(preview.read_text())["ordinary_export"], {"ready": True}
+        )
+        cli(
+            "apply",
+            "--run",
+            run,
+            "--proposal",
+            proposal,
+            "--preview",
+            preview,
+            "--out",
+            run / "saved.json",
+            "--require-exportable",
+        )
+        saved = json.loads((run / "saved.json").read_text())
+        output = work / "application-builder-design.json"
+
+        def export(revision, *, check=True):
+            return cli(
+                "export",
+                "--run",
+                run,
+                "--revision",
+                revision,
+                "--out",
+                output,
+                check=check,
+            )
+
+        self.assertNotEqual(export(before["revision"], check=False).returncode, 0)
+        self.assertFalse(output.exists())
+        exported = export(saved["revision"], check=False)
+        self.assertEqual(exported.returncode, 0, exported.stdout)
+        self.assertIn("design file ready", exported.stdout)
+        artifact = output.read_bytes()
+        self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertNotEqual(export(saved["revision"], check=False).returncode, 0)
+        self.assertEqual(output.read_bytes(), artifact)
+
+        cli("stop", "--run", run)
+        url = urlsplit(start["review_url"])
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            connection = HTTPConnection(url.hostname, url.port, timeout=1)
+            try:
+                connection.connect()
+            except ConnectionRefusedError:
+                break
+            finally:
+                connection.close()
+            time.sleep(0.05)
+        else:
+            self.fail("The source preview was still running.")
+
+        response = self.client.post(
+            self.url,
+            {
+                "action": "preview",
+                "handoff": SimpleUploadedFile(output.name, output.read_bytes()),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Nofo.objects.exists())
+        self.assertEqual(self.confirm(response.context["token"]).status_code, 302)
+        draft = Nofo.objects.get()
+        self.assertEqual(draft.status, "draft")
+        self.assertEqual(draft.group, self.user.group)
+        source_bodies = [
+            (s["name"], s["body"])
+            for section in before["content"]["sections"]
+            for s in section["subsections"]
+        ]
+        received_bodies = [
+            (s.name, s.body)
+            for section in draft.sections.order_by("order")
+            for s in section.subsections.order_by("order")
+        ]
+        self.assertEqual(received_bodies, source_bodies)
+        self.assertIn(
+            host.WIDTH_CLASS, draft.sections.get(name=checklist["name"]).html_class
+        )
 
     def test_preserves_editable_introduction_and_native_table_width_markers(self):
         data = v2_package()
@@ -415,6 +687,15 @@ class DesignPilotDownloadTests(TestCase):
             )
         bookmark = received.find("a", string="See the sample milestone schedule.")
         self.assertIsNotNone(received.find(id=bookmark["href"][1:]))
+
+    def test_export_reports_size_limit_without_exposing_unclassified_validation(self):
+        payload = export_design(self.owner, self.run.pk, self.revision)
+        with patch.object(design_handoff, "MAX_BYTES", len(payload) - 1):
+            with self.assertRaises(ValidationError) as raised:
+                export_design(self.owner, self.run.pk, self.revision)
+        self.assertIn("256 KB maximum", export_error_message(raised.exception))
+        private = ValidationError({"body": ["private source fragment"]})
+        self.assertNotIn("private source fragment", export_error_message(private))
 
     def test_export_requires_owner_csrf_and_current_review_revision(self):
         self.assertEqual(self.client.get(self.export_url).status_code, 405)

@@ -8,6 +8,63 @@ the shared [ADR template](template.md), and link the record here when relevant.
 
 ---
 
+## 2026-12-09 — Focus the dashboard overview on the six metrics OpDivs review
+
+**Context:** **This month at a glance** showed seven cards, including an
+**Error rate** summary. OpDiv reviewers need the non-blocking **Warnings per
+import** signal in the overview, but the Error rate tile duplicated the more
+useful **Blocking import errors** monthly trend and its **Review import errors**
+drill-down.
+
+**Decision:**
+
+- Remove only the **Error rate** card from the overview for every reports
+  viewer, leaving five cards when recorded editing time is off (six when it is
+  on).
+- Keep **Warnings per import** in the overview.
+- Keep the error-rate data, **Blocking import errors** monthly trend, and
+  **Review import errors** page unchanged so viewers can investigate failures.
+
+**Alternatives considered:** removing the error-rate calculation or import-errors
+page (would remove the trend and investigation path needed to understand
+blocking failures); removing Warnings per import instead (would hide the
+non-blocking document-quality signal OpDiv reviewers need at a glance).
+
+---
+
+## 2026-12-08 — Leave Bloomworks and staging downloads out of the first-download end point
+
+**Context:** Both "Import → first PDF download" cards end at
+`MetricsNofo.first_download_at`. Bloomworks and staging NOFOs and saves were
+already excluded, but a Download PDF by one of those accounts on an OpDiv NOFO
+(for example during support or QA) still set the end point. That stopped both
+clocks early, and because the earliest time is kept, a later OpDiv download
+couldn't correct it.
+
+**Decision:**
+
+- Ignore a Download PDF by an account whose group is in `EXCLUDED_GROUPS`, in
+  live capture and in `backfill_metrics_first_download`.
+- Judge the account by its current group, because NOFO Builder stores no group
+  per download. A download whose account was deleted can't be judged and counts.
+- Let the backfill move a stored first download later only when the stored time
+  matches an excluded download in the audit log: to the first other download, or
+  to empty (clearing that NOFO's recorded editing time totals) when there isn't
+  one. Any other stored time is kept, so deleted audit records lose nothing.
+- Make live capture lock the NOFO's fact row for every counted download, and have
+  the backfill reread that NOFO's downloads under the same lock before replacing
+  or clearing, so a download recorded during the backfill is never lost. The
+  backfill commits each NOFO separately, so that lock never outlasts one NOFO's
+  update.
+
+**Alternatives considered:** judging downloads by monthly `MetricsActivity`
+eligibility, like saves (the account's group gives the same answer for live
+capture, and matches how NOFOs and import attempts are already excluded);
+clearing and rebuilding every first-download time (would lose times whose audit
+events were deleted).
+
+---
+
 ## 2026-12-02 — Estimate recorded editing time from saved changes
 
 **Context:** #1446 asked how much hands-on staff time goes into a NOFO between

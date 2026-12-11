@@ -321,17 +321,18 @@ def _apply(fact, dry_run=False, using="default"):
 
 
 def recalculate(fact_id, dry_run=False, using="default"):
-    """Lock one NOFO's fact row and recalculate its totals."""
-    with transaction.atomic(using=using):
-        fact = (
-            MetricsNofo.objects.using(using)
-            .select_for_update()
-            .filter(pk=fact_id)
-            .first()
-        )
+    """Recalculate one NOFO's totals, locking only when the result may be saved."""
+    facts = MetricsNofo.objects.using(using)
+    if dry_run:
+        fact = facts.filter(pk=fact_id).first()
         if fact is None:
             return SKIPPED, None
-        return _apply(fact, dry_run, using)
+        return _apply(fact, dry_run=True, using=using)
+    with transaction.atomic(using=using):
+        fact = facts.select_for_update().filter(pk=fact_id).first()
+        if fact is None:
+            return SKIPPED, None
+        return _apply(fact, using=using)
 
 
 def recalculate_after_commit(fact_id, using="default"):

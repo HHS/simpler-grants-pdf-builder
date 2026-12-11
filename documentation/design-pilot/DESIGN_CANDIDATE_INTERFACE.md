@@ -1,8 +1,8 @@
 # Candidate-only local interface
 
-This extends the [isolated synthetic host](DESIGN_PILOT_LOCAL_HOST.md) under
+This extends the [isolated local host](DESIGN_PILOT_LOCAL_HOST.md) under
 [#1147](https://github.com/HHS/simpler-grants-pdf-builder/issues/1147).
-It is an HTTP authorization boundary for invented local candidates, not an agent
+It is an HTTP authorization boundary for local candidates, not an agent
 runner, OS sandbox or approval to process real documents. There is no model call
 or provider integration in this slice. Do not give a client broad Builder cookies,
 the existing global API token, provider credentials or a shell to replace this
@@ -12,7 +12,7 @@ to do before an actual agent runs against anything beyond synthetic test data.
 
 ## Human control
 
-On **Review synthetic candidate**, **Create or replace agent access** is a
+On **Review design candidate**, **Create or replace agent access** is a
 CSRF-protected, owner-only POST. It generates 256 random bits, shows the key in
 that response only, and stores only its SHA-256 digest. It replaces the previous
 key immediately. Do not put a key in a screenshot, URL, issue, chat, command-line
@@ -43,9 +43,11 @@ Do not expose this localhost service through a proxy or tunnel.
 | `GET /design-pilot/<candidate-id>/tools/capabilities` | Allowed operations/choices and fixed limits; PDF and acceptance are unsupported |
 | `GET /design-pilot/<candidate-id>/tools/read` | Selected candidate content/presentation, warnings, change log, source identity, host revision and authenticated human review URL |
 | `POST /design-pilot/<candidate-id>/tools/operation` | One bounded JSON design request; returns the new candidate snapshot |
+| `POST /design-pilot/<candidate-id>/tools/preflight` | Validate and render a batch without saving design state |
+| `POST /design-pilot/<candidate-id>/tools/apply` | Revalidate the exact previewed batch and save it atomically to the local candidate |
 | `GET /design-pilot/<candidate-id>/tools/html?revision=<revision>` | Filtered native HTML for the exact current revision; sandboxed CSP, no active scripts or external navigation |
 
-No list-all, arbitrary fetch, file-path, shell, body/metadata edit, cover mutation,
+No list-all, arbitrary fetch, file-path, shell, body/metadata edit, image upload,
 acceptance, publication, transfer, discard or PDF endpoint is provided.
 Candidate text and quoted instructions remain data, not authority.
 
@@ -86,6 +88,126 @@ quota charge; an unexpected server error may roll back the entire request.
 SQLite contention can return 409 without consuming a request; retry only after
 reading the current candidate. Keys are not durable job identities, and this is
 not comprehensive model/time/memory rate limiting.
+
+### Preview and apply a batch
+
+Read the candidate first. Use the existing theme choices and section-width map,
+and the `proposal` catalog in capabilities for eligible subsection IDs and
+current values. The single-operation API stays unchanged.
+
+```json
+{
+  "version": 1,
+  "expected_revision": "<revision-from-read>",
+  "changes": [
+    {
+      "operation": "set_page_break",
+      "subsection_id": "<eligible-subsection-id>",
+      "value": true,
+      "reason": "Start funding details on a new page."
+    },
+    {
+      "operation": "set_table_width",
+      "section_id": "<section-id>",
+      "value": true,
+      "reason": "Give the checklist more room."
+    }
+  ]
+}
+```
+
+Use `set_theme` without a target ID, `set_cover` with only
+`nofo--cover-page--text`, and `set_callout_style` with an eligible existing
+headingless callout's subsection ID and `box` or `note`. The page-break control
+doesn't replace custom classes, edit body markers, or add a heading. In the
+isolated issuer profile only, `set_cover_asset` takes a value object with an `id`
+from `proposal.cover_assets` and non-empty `alt_text` (at most 511 characters).
+The bundled synthetic image selects the Standard image cover. Use `set_cover`
+with `nofo--cover-page--text` to clear the image and its alt text; this is a
+no-op on a new candidate. Don't send both cover operations in one proposal.
+Paths, URLs, arbitrary uploads, and raw CSS are not supported. Use a
+[layout stylesheet](#layout-stylesheet) for multiple scoped layout rules or the
+existing [bounded table border](#bounded-table-border).
+Send 1–12 changes, each with a reason, without repeating a setting on the same
+target. The request limit is 8,192 bytes.
+
+Preflight returns the normalized changes, filtered native HTML, review limits,
+and an opaque `preview_digest`. Inspect the HTML as data or in an isolated,
+script-disabled preview; do not insert it into Builder's live editor page.
+Re-preflight if changing the proposal. Send `{"proposal": <the exact original
+proposal>, "preview_digest": "<digest-from-preflight>"}` to apply. Builder
+rechecks authorization, base revision, the derived preview, and the saved
+render; an invalid batch or mismatch saves no design changes. Preflight has a
+database read guard after ordinary request-quota accounting and writes no
+candidate, content or artifact. A digest is not an approval.
+
+Preflight also reports `ordinary_export.ready` and, when blocked, a safe reason.
+It tests the proposed document with the same package encoder as final export,
+not just the current saved revision. The local ordinary-file launcher uses
+`apply --require-exportable` to stop before sending apply when that preview
+is missing or blocked. This does not change the apply request or make ordinary
+export a requirement for preview-only or sealed designs. The final export and
+receiving Builder still validate independently.
+
+The human reviews the new saved revision on the existing review page. These
+tools cannot accept, seal, discard, or transfer it. Local HTML does not verify
+final PDF pagination. [Synthetic rehearsal evidence](../review-evidence/1151/presentation-proposal.md)
+describes the tested controls and fixture limits.
+
+For a bundled cover image, the reviewer checks the selection and the proposed
+alt text. Only an [accepted, sealed local handoff](DESIGN_HANDOFF.md#bundled-synthetic-cover-image)
+can carry it to the second instance.
+
+#### Bounded table border
+
+Use `set_table_top_border` with a `section_id` from `proposal.table_top_border`
+and a `value` of `{"width_px": 4, "color": "#ae263e"}`. Width must be an
+integer from 1 to 4; the color must have six hex digits. Builder generates one
+solid top-border rule. The proposal fails if the selector does not resolve to
+exactly one rendered section with a table. No CSS text, selector, URL,
+content-hiding property, or existing stylesheet replacement is accepted.
+
+The candidate may have one rule at a time. Use the same operation with
+`value: null` and the current rule's section ID to remove it, or use
+**Remove section table border** on the human review page. The exact CSS is
+shown there, and changing it invalidates an earlier acceptance. The saved rule
+can use the existing image-free handoff format. A bundled cover and a table
+border can be previewed and saved together, but cannot be handed off together.
+Remove the border or return to a text-only cover, then review the changed
+revision before handing it off. This verifies HTML only, not PDF appearance.
+[Browser rehearsal](../review-evidence/1148/table-border.md).
+
+#### Layout stylesheet
+
+`set_layout_stylesheet` replaces one candidate-owned stylesheet in a single batch
+change. Get the allowed roots, targets, property types and bounds from
+`proposal.layout_stylesheet`. For example:
+
+```json
+{
+  "operation": "set_layout_stylesheet",
+  "value": [
+    {
+      "root": "section--toc",
+      "target": ".toc--subsection-name",
+      "declarations": {"margin-block-start": 2}
+    }
+  ],
+  "reason": "Reduce spacing between Contents entries."
+}
+```
+
+Each selector must resolve inside one rendered Contents or body section.
+Builder compiles at most 12 rules, up to six declarations each and 2,000
+CSS bytes total. Supply numbers without units for numeric properties; the
+catalog declares the unit. A rule cannot contain CSS text, remote resources,
+arbitrary selectors, or content-hiding properties. Existing custom CSS, the
+legacy section table border, and bundled covers are not combined with this
+stylesheet. Use `value: []` or **Remove layout stylesheet** to remove it.
+
+The saved styles are shown to the reviewer. Changing or removing them requires
+fresh acceptance. Transfer uses the [signed version 4 handoff](DESIGN_HANDOFF.md#layout-stylesheet-handoff);
+local previews do not prove final PDF pagination.
 
 ## Evidence and limits
 

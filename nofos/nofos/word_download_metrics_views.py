@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.generic import TemplateView
 
 from .metrics import eligible_word_downloads, opdiv_choices
-from .mixins import MetricsViewerRequiredMixin
+from .mixins import CentralMetricsViewerRequiredMixin
 from .models import WordDownloadAttempt
 from .word_download_metrics import retention_days
 
@@ -70,14 +70,14 @@ def _percentile(attempts, total, fraction):
     return values[0] if values else None
 
 
-class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
+class WordDownloadMetricsView(CentralMetricsViewerRequiredMixin, TemplateView):
     template_name = "nofos/builder_metrics_word_downloads.html"
     attempts_per_page = 50
 
     def get(self, request, *args, **kwargs):
         # The OpDiv the reader arrived with. It is kept in the back link, the
         # filter form and pagination even when it doesn't apply to the figures.
-        nav_group = request.GET.get("group", "all")
+        nav_group = self.metrics_group_for_request(request)
         if nav_group not in {"all", *dict(opdiv_choices())}:
             return HttpResponseBadRequest("Choose a valid OpDiv group.")
         source = request.GET.get("source", "all")
@@ -88,11 +88,22 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
             # Every Builder download requires sign-in, so the split only
             # means something for the Readability Checker.
             signed_in = "all"
-        # Checker downloads have no NOFO, and public ones have no group, so the
-        # OpDiv filter doesn't apply to their figures.
+        if self.metrics_scope_is_locked(request) and source == "readability_checker":
+            return HttpResponseBadRequest(
+                "Readability Checker downloads are not available by OpDiv."
+            )
+        # Checker downloads have no NOFO/OpDiv attribution. Central viewers
+        # retain the existing all-Checker report; OpDiv viewers are rejected
+        # above instead of being shown a misleading empty result.
         group = "all" if source == "readability_checker" else nav_group
 
-        data, page = self.metrics(request, group, source, signed_in)
+        data, page = self.metrics(
+            request,
+            group,
+            source,
+            signed_in,
+            exclude_checker=self.metrics_scope_is_locked(request),
+        )
         data["nav_group"] = nav_group
         if request.headers.get("Accept") == "application/json":
             response = JsonResponse(data)
@@ -104,6 +115,7 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
                     "opdiv_choices": opdiv_choices(),
                     "source_choices": WordDownloadAttempt.SOURCE_CHOICES,
                     "signed_in_choices": SIGNED_IN_CHOICES,
+                    "metrics_scope_locked": self.metrics_scope_is_locked(request),
                     "metrics_href": "{}?group={}".format(
                         reverse("nofos:builder_metrics"), nav_group
                     ),
@@ -113,10 +125,12 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
         response["Vary"] = "Accept, Cookie"
         return response
 
-    def metrics(self, request, group, source, signed_in):
+    def metrics(self, request, group, source, signed_in, exclude_checker=False):
         scoped = eligible_word_downloads()
         if group != "all":
             scoped = scoped.filter(metrics_group=group)
+        if exclude_checker:
+            scoped = scoped.exclude(source="readability_checker")
 
         attempts = scoped
         if source != "all":
@@ -142,6 +156,8 @@ class WordDownloadMetricsView(MetricsViewerRequiredMixin, TemplateView):
 
         by_source = []
         for code, label in WordDownloadAttempt.SOURCE_CHOICES:
+            if exclude_checker and code == "readability_checker":
+                continue
             rows = source_rows(code)
             row_total = rows.count()
             row_success = rows.filter(outcome="success").count()

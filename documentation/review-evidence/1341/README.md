@@ -63,3 +63,17 @@ and the [FDA USWDS Theme](https://github.com/FDA/FDA-USWDS-Theme).
 Use Builder’s existing PDF export to spot-check the final text-only cover,
 logo alternative text and reading order. The template tests exercise PDF
 source HTML. Initial account provisioning and live export are rollout steps.
+
+## December 2026 help callout color follow-up
+
+The FDA theme uses a pale-blue fill (`#EBF5F9`) and FDA Dark Blue
+(`#222C67`) text for the shared contact callout class. This covers “Have
+questions?” boxes, including the Step 1 sidebar, and inline “Need help?”
+boxes that direct readers to Contacts and Support. Standard content boxes and
+Adobe Reader tips use the theme's dark-blue fill. The cover update box uses
+white. The captures above record the original onboarding design.
+
+Calculated contrast on the pale-blue fill is **11.67:1** for dark-blue text,
+links, and the regular contact icon, and **8.44:1** for the thin icon's
+dark artwork (`#264A64`). These ratios were calculated from the stylesheet
+and SVG colors.

@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from . import design_pilot_host as host
+from . import design_proposal
 from .design_candidate import DesignRequestError
 from .models import DesignPilotCandidate
 
@@ -22,7 +23,7 @@ LIFETIME = timedelta(minutes=20)
 MAX_REQUESTS = 100
 # A token-bearing request never reaches ordinary human pages or Builder APIs.
 TOOL_PATH = re.compile(
-    r"/design-pilot/[0-9a-f-]{36}/tools/(?:read|capabilities|operation|html)\Z"
+    r"/design-pilot/[0-9a-f-]{36}/tools/(?:read|capabilities|operation|html|preflight|apply)\Z"
 )
 
 
@@ -54,18 +55,21 @@ class CredentialRejected(Exception):
     pass
 
 
-def _claim(request, candidate_id):
-    """Call inside the transaction that executes the selected operation."""
+def _credential(request, candidate_id):
     header = request.headers.get("Authorization", "")
     if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}", header):
         raise CredentialRejected
     digest = hashlib.sha256(header[7:].encode()).hexdigest()
-    active = DesignPilotCandidate.objects.filter(
+    return DesignPilotCandidate.objects.filter(
         pk=candidate_id,
         tool_token_digest=digest,
         tool_expires_at__gt=timezone.now(),
-        tool_requests__lt=MAX_REQUESTS,
     )
+
+
+def _claim(request, candidate_id):
+    """Call inside a transaction. Charge a request once before execution."""
+    active = _credential(request, candidate_id).filter(tool_requests__lt=MAX_REQUESTS)
     run = active.select_related("owner").first()
     if run is None:
         raise CredentialRejected
@@ -113,7 +117,7 @@ def _read(run):
 
 
 def _dispatch(request, run, action):
-    method = "POST" if action == "operation" else "GET"
+    method = "POST" if action in {"operation", "preflight", "apply"} else "GET"
     if request.method != method:
         response = _error("Method not supported", 405)
         response["Allow"] = method
@@ -124,6 +128,7 @@ def _dispatch(request, run, action):
         catalog = host.candidate_capabilities(run.owner, run)
         catalog["operations"] = ["read", "set_theme", "set_table_width", "html_review"]
         catalog["choices"].pop("cover")
+        catalog["proposal"] = design_proposal.describe(run)
         catalog["html_review"] = {"supported": True, "requires_current_revision": True}
         catalog["limits"] = {
             "requests": MAX_REQUESTS,
@@ -140,10 +145,11 @@ def _dispatch(request, run, action):
             "sandbox; default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         )
         return response
-    if action == "operation":
-        if request.content_type != "application/json" or len(request.body) > 4096:
+    if method == "POST":
+        limit = 4096 if action == "operation" else design_proposal.MAX_BYTES
+        if request.content_type != "application/json" or len(request.body) > limit:
             return _error(
-                "Use an application/json operation no larger than 4096 bytes", 400
+                f"Use an application/json request no larger than {limit} bytes", 400
             )
         try:
             command = json.loads(
@@ -153,7 +159,20 @@ def _dispatch(request, run, action):
             )
         except (ValueError, UnicodeError, RecursionError):
             return _error("Use a JSON object with unique fields and finite values", 400)
-        run = host.update_candidate(run.owner, run.pk, command)
+        if action == "preflight":
+            preview = design_proposal.preflight(run.owner, run.pk, command)
+            return JsonResponse(preview.response())
+        if action == "apply":
+            if not isinstance(command, dict) or set(command) != {
+                "proposal",
+                "preview_digest",
+            }:
+                return _error("Send the proposal and its preview_digest", 400)
+            run = design_proposal.apply(
+                run.owner, run.pk, command["proposal"], command["preview_digest"]
+            )
+        else:
+            run = host.update_candidate(run.owner, run.pk, command)
     return _read(run)
 
 
@@ -162,15 +181,27 @@ def tool(request, candidate_id, action):
     """No session fallback, token issuance, arbitrary command or human authority."""
     host.require_profile()
     try:
-        with transaction.atomic():
-            run = _claim(request, candidate_id)
-            # Savepoint ensures any rendering/CAS failure undoes the design
-            # mutation but still consumes the admitted request's quota.
+        if action == "preflight":
+            # Release SQLite's quota-write lock before running the read-only
+            # render. Refuse to return it if the key was replaced or revoked.
+            with transaction.atomic():
+                run = _claim(request, candidate_id)
             try:
-                with transaction.atomic():
-                    response = _dispatch(request, run, action)
+                response = _dispatch(request, run, action)
             except DesignRequestError as exc:
                 response = _error(str(exc), 409)
+            if not _credential(request, candidate_id).exists():
+                raise CredentialRejected
+        else:
+            with transaction.atomic():
+                run = _claim(request, candidate_id)
+                # Any rendering/CAS failure undoes the design mutation but
+                # still consumes the admitted request's quota.
+                try:
+                    with transaction.atomic():
+                        response = _dispatch(request, run, action)
+                except DesignRequestError as exc:
+                    response = _error(str(exc), 409)
     except CredentialRejected:
         response = _error("Candidate credential is invalid, expired or exhausted", 401)
     except OperationalError:
