@@ -2206,6 +2206,11 @@ main .back-link a::before,
   .nofo_links .usa-table .nofo_links--domain {
     min-width: 16rem;
   }
+
+  .nofo_links [data-link-edit] .usa-button {
+    width: auto;
+    padding-inline: 0.75rem;
+  }
 }
 
 .nofo_links .usa-table .nofo_links--location span.link-wrapper {
