@@ -2209,7 +2209,7 @@ main .back-link a::before,
 
   .nofo_links [data-link-edit] .usa-button {
     width: auto;
-    padding-inline: 0.75rem;
+    padding-inline: 1rem;
   }
 }
 

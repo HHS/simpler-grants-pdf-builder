@@ -39,7 +39,7 @@ In local Chromium with Playwright, render the Check links table header and
 a synthetic row using the project stylesheets at 393 × 800 CSS pixels.
 Expand **Edit link** for bphc.hrsa.gov and compare the Domain header
 with and without the mobile styles. The column grew from 87 to 256 pixels.
-The URL label fits on one line. Save uses 12 pixels of padding on each
-side and measures 64 × 39 pixels. The table still
+The URL label fits on one line. Save uses 16 pixels of padding on each
+side and measures 72 × 39 pixels. The table still
 requires horizontal scrolling. These captures isolate layout and do
 not exercise the deployed page or saving.
