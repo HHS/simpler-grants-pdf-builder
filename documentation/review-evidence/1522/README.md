@@ -28,3 +28,17 @@ second row kept its URL and status.
 
 The browser supplies the empty-field wording. The unsupported scheme was
 submitted to Django to capture the actual validation response.
+
+## Mobile width follow-up (2026-12-12)
+
+For [#1522](https://github.com/HHS/simpler-grants-pdf-builder/issues/1522),
+compare [before](mobile-before.png) and [after](mobile-after.png) on
+`codex/mobile-domain-width` against `723edf3`.
+
+In local Chromium with Playwright, render the Check links table header and
+a synthetic row using the project stylesheets at 393 × 800 CSS pixels.
+Expand **Edit link** for bphc.hrsa.gov and compare the Domain header
+with and without the new class. The column grew from 87 to 256 pixels.
+The URL label and Save button each fit on one line. The table still
+requires horizontal scrolling. These captures isolate layout and do
+not exercise the deployed page or saving.
