@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.72.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.71.0...nofos-v3.72.0) (2026-12-12)
+
+
+### Features
+
+* add compact Step 1 callout option ([#1528](https://github.com/HHS/simpler-grants-pdf-builder/issues/1528)) ([723edf3](https://github.com/HHS/simpler-grants-pdf-builder/commit/723edf373ea2f043f3c7cd24005261477f14b0f3))
+
+
+### Bug Fixes
+
+* widen the Domain column on mobile in Check links ([#1530](https://github.com/HHS/simpler-grants-pdf-builder/issues/1530)) ([71e4041](https://github.com/HHS/simpler-grants-pdf-builder/commit/71e4041fda49d19cc041438d78447e5d783380e3))
+
+
+### Documentation
+
+* align public FAQ guidance ([9e1b1c2](https://github.com/HHS/simpler-grants-pdf-builder/commit/9e1b1c23b7d4f22894f67b88190f12692c802a54))
+
 ## [3.71.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.70.0...nofos-v3.71.0) (2026-12-11)
 
 
