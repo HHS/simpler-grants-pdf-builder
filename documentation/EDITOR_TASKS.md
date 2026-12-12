@@ -1190,9 +1190,10 @@ been separately approved.
    is still available.
 
 If the confirmation expires or its settings no longer match your account, upload
-the file again. An unsupported file is rejected rather than partially
-imported. See the [handoff guide](design-pilot/DESIGN_HANDOFF.md) for the current
-format and limits.
+the file again. A receiving Builder with matching support preserves supported
+list numbering and merged table cells rather than flattening them. An
+unsupported file is rejected rather than partially imported. See the
+[handoff guide](design-pilot/DESIGN_HANDOFF.md) for the current format and limits.
 
 <a id="synthetic-local-design-pilot"></a>
 

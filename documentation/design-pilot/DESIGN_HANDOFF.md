@@ -15,9 +15,17 @@ rechecks the file and the operator's destination access.
 
 Version 2 preserves the editable **Before you get started** section, including
 its fixed anchor and position, and the narrow table-header width markers
-emitted by Builder's Word converter. It does not support raw HTML, images,
-template variables, or arbitrary table attributes. Version 1 files are still
-accepted without these version 2 fields and markers.
+emitted by Builder's Word converter. It also carries bounded subsection
+list and table markup, including native list starts and marker types and
+merged table cells. Builder checks elements, nesting, attributes, and links
+at both ends and keeps the supported body unchanged. Plain comparison text
+such as `> 3` doesn't require a special escape.
+
+Arbitrary HTML, attributes, template variables, and ordinary-file images are
+not supported. This is not full Word fidelity: for example, raw note and
+bookmark markup is not added by the list/table change. Files containing the
+newly supported markup require a receiver with matching support. Version 1
+files are still accepted without the version 2 fields and markup.
 
 ## Synthetic pilot contract: carry an accepted snapshot between two local instances
 
@@ -246,7 +254,8 @@ traceability, not proof of authorship or prior approval. This is not a raw expor
 from the legacy Builder API. It explicitly includes the Assistance Listing
 number (or an empty value when not provided) and excludes access, publication,
 image/asset, and unsupported document fields. The pilot accepts plain Markdown
-with supported links, no raw HTML or template variables, text-only covers, and
+with supported links and bounded list/table HTML in version 2 subsection bodies
+(no arbitrary markup or template variables), text-only covers, and
 one narrowly scoped table top-border CSS rule. Unsupported content or layout is
 rejected rather than guessed. Enabling the importer does not broaden the local
 agent's permissions or require giving it any Builder credential.

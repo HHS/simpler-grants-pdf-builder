@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
@@ -72,6 +73,25 @@ TABLE_WIDTH_MARKER = re.compile(
     rf"\{{: \.(?:w-(?:15|20|25|33|40|45)|{re.escape(POINTS_COLUMN_CLASS)}) \}}(?=\s*\|)"
 )
 TABLE_DIVIDER_CELL = re.compile(r":?-{3,}:?")
+TABLE_WIDTH_CLASS = re.compile(r"w-(?:15|20|25|33|40|45)")
+LIST_NUMBER = re.compile(r"-?[0-9]{1,9}")
+CELL_SPAN = re.compile(r"[1-9][0-9]{0,2}")
+RICH_ROOTS = {"ol", "ul", "table"}
+INLINE = {"a", "b", "br", "del", "em", "i", "strong", "sub", "sup", "u"}
+RICH_CHILDREN = {
+    "ol": {"li"},
+    "ul": {"li"},
+    "li": INLINE | {"p", "ol", "ul"},
+    "table": {"thead", "tbody", "tfoot", "tr"},
+    "thead": {"tr"},
+    "tbody": {"tr"},
+    "tfoot": {"tr"},
+    "tr": {"th", "td"},
+    "th": INLINE | {"p", "ol", "ul"},
+    "td": INLINE | {"p", "ol", "ul"},
+    "p": INLINE,
+    **{tag: INLINE - ({"a"} if tag == "a" else set()) for tag in INLINE},
+}
 
 
 class HandoffValidationError(ValidationError):
@@ -146,28 +166,116 @@ def _table_header_width_markers_removed(value):
     return "\n".join(lines)
 
 
-def _check_markdown(value, targets, *, allow_table_widths=False):
+def _check_link(href, targets):
+    if href.startswith("#") and href[1:] in targets:
+        return
+    try:
+        url = urlsplit(href)
+    except ValueError:
+        _error("The handoff contains an invalid link.")
+    if (url.scheme in {"https", "http"} and url.netloc) or (
+        url.scheme == "mailto" and url.path
+    ):
+        return
+    _error("The handoff contains an unsupported or unresolved link.")
+
+
+class _HandoffHTML(HTMLParser):
+    """Check the limited raw list/table markup before Markdown renders it."""
+
+    def __init__(self, targets, *, allow_rich_content):
+        super().__init__()
+        self.targets = targets
+        self.roots = RICH_ROOTS if allow_rich_content else set()
+        self.stack = []
+
+    @staticmethod
+    def _unsupported(*_):
+        _error(
+            "The handoff contains unsupported HTML outside its list and table format."
+        )
+
+    handle_comment = handle_decl = handle_pi = unknown_decl = _unsupported
+
+    def handle_starttag(self, tag, attrs):
+        allowed = RICH_CHILDREN[self.stack[-1]] if self.stack else self.roots
+        if tag not in allowed or (tag == "a" and "a" in self.stack):
+            self._unsupported()
+        seen = set()
+        for name, value in attrs:
+            if name in seen:
+                self._unsupported()
+            seen.add(name)
+            if tag == "ol" and name == "reversed" and value in (None, "", "reversed"):
+                continue
+            if value is None:
+                self._unsupported()
+            if tag == "ol" and name == "type" and value in {"1", "a", "A", "i", "I"}:
+                continue
+            if tag == "ol" and name == "start" and LIST_NUMBER.fullmatch(value):
+                continue
+            if (
+                tag in {"td", "th"}
+                and name in {"colspan", "rowspan"}
+                and CELL_SPAN.fullmatch(value)
+            ):
+                continue
+            if (
+                tag == "th"
+                and name == "scope"
+                and value in {"row", "col", "rowgroup", "colgroup"}
+            ):
+                continue
+            if tag == "th" and name == "class" and TABLE_WIDTH_CLASS.fullmatch(value):
+                continue
+            if tag == "a" and name == "href":
+                _check_link(value, self.targets)
+                continue
+            self._unsupported()
+        if tag == "a" and "href" not in seen:
+            self._unsupported()
+        if tag != "br":
+            self.stack.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        if tag != "br":
+            self._unsupported()
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack.pop() != tag:
+            self._unsupported()
+
+    def handle_data(self, data):
+        if (
+            self.stack
+            and self.stack[-1] in {"ol", "ul", "table", "thead", "tbody", "tfoot", "tr"}
+            and data.strip()
+        ):
+            self._unsupported()
+
+    def close(self):
+        super().close()
+        if self.stack:
+            self._unsupported()
+
+
+def _check_markdown(value, targets, *, allow_rich_content=False):
     inspected = (
-        _table_header_width_markers_removed(value) if allow_table_widths else value
+        _table_header_width_markers_removed(value) if allow_rich_content else value
     )
-    if any(marker in inspected for marker in "<>{}"):
-        _error("Handoff content cannot contain raw HTML or template variables.")
+    if "{" in inspected or "}" in inspected:
+        _error(
+            "Handoff content cannot contain template or unsupported Markdown attributes."
+        )
+    parser = _HandoffHTML(targets, allow_rich_content=allow_rich_content)
+    parser.feed(inspected)
+    parser.close()
     soup = BeautifulSoup(markdownify(value), "html.parser")
     if soup.find("img"):
         _error("The first handoff format does not support images.")
     for link in soup.find_all("a"):
-        href = link.get("href", "")
-        if href.startswith("#") and href[1:] in targets:
-            continue
-        try:
-            url = urlsplit(href)
-        except ValueError:
-            _error("The handoff contains an invalid link.")
-        if (url.scheme in {"https", "http"} and url.netloc) or (
-            url.scheme == "mailto" and url.path
-        ):
-            continue
-        _error("The handoff contains an unsupported or unresolved link.")
+        _check_link(link.get("href", ""), targets)
 
 
 def validate(package, user, *, allow_cover_asset=False, allow_stylesheet=False):
@@ -374,7 +482,7 @@ def validate(package, user, *, allow_cover_asset=False, allow_stylesheet=False):
     if mode == "imported":
         targets.add(f"{INTRO_ANCHOR}--heading")
     for body in bodies:
-        _check_markdown(body, targets, allow_table_widths=version == V2)
+        _check_markdown(body, targets, allow_rich_content=version == V2)
     _check_markdown(fields.get("tagline", ""), targets)
     return nofo, sections
 
