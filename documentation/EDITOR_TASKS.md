@@ -1111,7 +1111,7 @@ then try again. If it's still unavailable, contact the checker operator.
 
 1. Review **Document requirements** and **How we handle your document**.
    Upload only documents you’re authorized to share.
-2. Choose one supported text-based HHS NOFO PDF up to 5 MiB or unlocked Word
+2. Choose one supported text-based HHS NOFO PDF up to 5 MiB or Word
    `.docx` up to 15 MiB, then
    select **Analyze document**. Legacy `.doc` and macro-enabled formats are not
    supported. For PDFs, keep genuine NOFO identifiers in the first five pages;
@@ -1122,8 +1122,13 @@ then try again. If it's still unavailable, contact the checker operator.
    notes**. For Word, **Why “Estimated”?** under Measurement scope explains the
    metric labels. Word conversion may omit text boxes, headers, footers and image text;
    the report lists recognized cover, contents, template instructions and
-   Builder metadata it excluded. Other writer notes and unused options may
-   still count.
+   Builder metadata it excluded. If the report says **Word content controls
+   detected**, it found controls in the main document body, including any
+   editing restrictions. It cannot verify whether all controlled text was
+   recovered or how it affected the metrics, and does not remove those controls
+   or treat them as template instructions. Use a review copy to confirm the
+   intended content before comparing revisions. Other writer notes and unused
+   options may still count.
    A Word report without a reliability rating explains the tool's limitation;
    it does not mean a problem was detected in your upload.
 5. Select **Download Word**, when available, for a short report with the Tier 2

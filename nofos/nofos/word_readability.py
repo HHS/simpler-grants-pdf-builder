@@ -17,6 +17,11 @@ from .word_instruction_boxes import clean_instruction_boxes
 
 _WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 _SCOPE_ATTR = "data-checker-instruction"
+_RESTRICTIVE_CONTENT_CONTROL_LOCKS = {
+    "sdtLocked",
+    "contentLocked",
+    "sdtContentLocked",
+}
 
 MAX_EXPANDED_BYTES = 45 * 1024 * 1024
 MAX_ZIP_ENTRIES = 2000
@@ -25,12 +30,44 @@ DOCX_CONTENT_TYPE = (
 )
 
 
+def content_control_summary(document) -> dict:
+    """Return content-free facts about body controls in ``word/document.xml``.
+
+    Word content controls (``w:sdt``) can wrap ordinary applicant-facing text.
+    Their presence, including a ``w:lock`` editing restriction, does not prove
+    that their text is an instruction or that Mammoth recovered it completely.
+    The Checker therefore reports only aggregate source facts and deliberately
+    does not use these controls as a scope exclusion.
+    """
+    controls = document.getElementsByTagNameNS(_WORD_NS, "sdt")
+    locked = 0
+    for control in controls:
+        properties = next(
+            (
+                child
+                for child in control.childNodes
+                if child.namespaceURI == _WORD_NS and child.localName == "sdtPr"
+            ),
+            None,
+        )
+        if properties and any(
+            child.namespaceURI == _WORD_NS
+            and child.localName == "lock"
+            and child.getAttributeNS(_WORD_NS, "val")
+            in _RESTRICTIVE_CONTENT_CONTROL_LOCKS
+            for child in properties.childNodes
+        ):
+            locked += 1
+    return {"detected": len(controls), "locked": locked}
+
+
 def word_html(
     path: Path,
     *,
     require_nofo_recognition=True,
     scope_boundaries=None,
     recognition=None,
+    content_controls=None,
 ) -> tuple[str, bool]:
     """Validate the container before the installed converter reads any members.
 
@@ -91,6 +128,15 @@ def word_html(
                 for item in overrides
             ):
                 raise ValueError("invalid_word")
+            if content_controls is not None:
+                # Inspect the validated source, not the temporary conversion copy.
+                # The latter can repair or clone DrawingML structures, which would
+                # make a source-level count inaccurate.
+                source_document = _word_xml(archive.read("word/document.xml"))
+                try:
+                    content_controls.update(content_control_summary(source_document))
+                finally:
+                    source_document.unlink()
         marked = None
         if scope_boundaries is not None:
             from hhs_nofo_metrics.adapters.word_structure import (

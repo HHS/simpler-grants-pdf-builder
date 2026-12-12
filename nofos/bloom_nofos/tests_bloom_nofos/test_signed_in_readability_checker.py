@@ -226,6 +226,8 @@ class SignedInCheckerTests(TestCase):
     def test_draft_requirements_explain_scope_without_requiring_design(self):
         self.login()
         response = self.client.get(self.url)
+        self.assertContains(response, "Read document requirements")
+        response = self.client.get(reverse("pdf_readability_requirements"))
         self.assertContains(response, "it does not need to be designed for publication")
         self.assertContains(response, "Blank templates without identifying details")
 
@@ -301,6 +303,29 @@ class SignedInCheckerTests(TestCase):
         self.assertEqual((row.source, row.outcome), ("authenticated", "success"))
         self.assertNotIn("SECRET", str(row.__dict__))
 
+    def test_word_result_explains_detected_content_controls_without_text(self):
+        from nofos.tests_nofos.test_word_readability import content_control_docx
+
+        self.login()
+        response = self.client.post(
+            self.url,
+            {"pdf": SimpleUploadedFile("controls.docx", content_control_docx())},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="readability-content-controls"')
+        self.assertContains(response, "Word content controls detected")
+        self.assertContains(
+            response, "4 content controls, including 1 with an editing restriction"
+        )
+        self.assertContains(
+            response, "cannot verify whether all text inside them was recovered"
+        )
+        self.assertContains(response, "not treated as a template instruction")
+        self.assertNotContains(response, "Locked label and value")
+        self.assertEqual(
+            response.context["report"]["content_controls"], {"detected": 4, "locked": 1}
+        )
+
     def test_word_conversion_warning_is_separate_from_general_scope(self):
         self.login()
         report = {
@@ -361,9 +386,13 @@ class SignedInCheckerTests(TestCase):
             'accept=".pdf,.docx,',
             "as a PDF or Word (.docx) document",
             "Analyzing your document",
-            "Legacy .doc and macro-enabled files are not supported",
+            "Read document requirements",
         ):
             self.assertContains(response, text)
+        response = self.client.get(reverse("pdf_readability_requirements"))
+        self.assertContains(
+            response, "Legacy .doc and macro-enabled files are not supported"
+        )
 
     def test_csrf_failure_has_no_analysis_or_outcome(self):
         self.login()

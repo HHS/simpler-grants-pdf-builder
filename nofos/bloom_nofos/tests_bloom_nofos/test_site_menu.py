@@ -189,6 +189,13 @@ class SiteMenuTests(TestCase):
             ("nofos:nofo_index", {}, "index", "Home", True),
             ("nofos:nofo_edit", {"pk": self.nofo.pk}, "index", "Home", False),
             ("compare:compare_index", {}, "compare:compare_index", "Compare", True),
+            (
+                "pdf_readability_requirements",
+                {},
+                "pdf_readability",
+                "Readability Checker",
+                False,
+            ),
             ("users:user_view", {}, None, "Account", True),
         ]
         for name, kwargs, link_name, label, page in cases:

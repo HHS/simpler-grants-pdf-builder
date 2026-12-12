@@ -50,5 +50,10 @@
       They exclude fragments such as some headings, labels, list items, and table cells.
     {% endif %}
   </p>
+  {% if details.content_controls %}
+  <h2 style="font-size: 14pt;">Word content controls</h2>
+  <p>This document has {{ details.content_controls.detected }} content control{{ details.content_controls.detected|pluralize }}{% if details.content_controls.locked %}, including {{ details.content_controls.locked }} with an editing restriction{% endif %}. A content control can wrap ordinary document text. The checker cannot verify whether all text inside these controls was recovered or how each control affected the measures. It did not automatically remove the controls or treat them as template instructions.</p>
+  <p>For a comparison, use a review copy after confirming the intended content is present.</p>
+  {% endif %}
 </body>
 </html>

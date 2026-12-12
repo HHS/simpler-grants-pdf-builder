@@ -248,14 +248,7 @@ class PdfReadabilityPageTests(TestCase):
         self.assertContains(response, 'accept=".pdf,.docx,')
         self.assertContains(response, "Upload an HHS notice of funding opportunity")
         self.assertNotContains(response, "Upload one draft NOFO PDF")
-        self.assertContains(
-            response,
-            "Use a text-based HHS NOFO PDF",
-        )
-        self.assertContains(
-            response,
-            "Keep the agency name, opportunity number, Assistance Listing number, and Grants.gov reference in the first five pages when possible",
-        )
+        self.assertContains(response, "Read document requirements")
         self.assertNotContains(response, "make a clearance decision")
         # Same site menu as the Builder header; Sign in returns to the checker.
         self.assertContains(
@@ -275,7 +268,10 @@ class PdfReadabilityPageTests(TestCase):
         self.assertContains(response, "How we handle your document")
         self.assertContains(response, "optical character recognition (OCR)")
         self.assertContains(
-            response, "<summary><span>Document requirements</span></summary>", html=True
+            response, 'href="/readability-checker/document-requirements/"'
+        )
+        self.assertNotContains(
+            response, "<summary><span>Document requirements</span></summary>"
         )
         self.assertContains(
             response,
@@ -329,6 +325,20 @@ class PdfReadabilityPageTests(TestCase):
             content.index('id="readability-privacy-notice"'),
             content.index('id="analyze-pdf-button"'),
         )
+
+    @override_config(HHS_NOFO_PDF_METRICS_PILOT_ENABLED=True)
+    def test_document_requirements_have_a_dedicated_page(self):
+        response = self.client.get("/readability-checker/document-requirements/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Document requirements")
+        self.assertContains(response, "Use this page to prepare a review copy")
+        self.assertContains(response, "Use a text-based HHS NOFO PDF")
+        self.assertContains(
+            response,
+            "Keep the agency name, opportunity number, Assistance Listing number, and Grants.gov reference in the first five pages when possible",
+        )
+        self.assertContains(response, "Back to Readability Checker", count=2)
+        self.assertIn("no-store", response["Cache-Control"])
 
     def test_noindex_headers_cover_disabled_errors_and_unsupported_methods(self):
         directives = "noindex, nofollow, noarchive, nosnippet"
@@ -425,6 +435,13 @@ class PdfReadabilityPageTests(TestCase):
         self.assertContains(response, "How to read these results")
         self.assertContains(
             response, "not a compliance, accessibility, or clearance determination"
+        )
+        content = response.content.decode()
+        self.assertContains(response, "How these estimates were calculated")
+        self.assertContains(response, "Text was reconstructed from page layout")
+        self.assertLess(
+            content.index('id="readability-reliability"'),
+            content.index('id="readability-method-details"'),
         )
         self.assertNotContains(response, "theme-base.css")
         self.assertNotContains(response, "Print / Save as PDF")
