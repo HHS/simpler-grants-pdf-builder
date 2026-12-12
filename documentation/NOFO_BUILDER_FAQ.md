@@ -745,8 +745,7 @@ the PDF's accessibility metadata.
 - **Subject:** one sentence that adds detail beyond the title. Follow the formula
   in the style guide: "A notice of funding opportunity from the [agency] to [the
   purpose of the NOFO]."
-- **Keywords:** specific terms from the title, subject, and main section
-  headings, separated by semicolons.
+- **Keywords:** 8 to 10 specific terms from the NOFO, separated by commas.
 - **Author:** the full name of the agency, followed by its acronym in
   parentheses.
 

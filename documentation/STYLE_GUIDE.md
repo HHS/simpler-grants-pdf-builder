@@ -637,12 +637,13 @@ To choose your keywords, think about what words you’d put into a search bar to
 
 - Use specific terms or phrases that come directly from the language of the NOFO.
 - Address the more specific details of the NOFO.
-- Separate terms with semicolons.
+- Separate terms with commas.
+- Suggested length: 8-10 keywords.
 
 **Examples**
 
-- Metadata keywords: Administration for Children and Families; Office of Family Assistance; READY4Life; youth; parenting youth; healthy marriage and relationship education; pregnant youth
-- Metadata keywords: Application guide; HRSA HIV/AIDS Bureau; mental health; people with HIV; notice of funding opportunity; HIV and mental health; mental health care
+- Metadata keywords: Administration for Children and Families, Office of Family Assistance, READY4Life, youth, parenting youth, healthy marriage and relationship education, pregnant youth
+- Metadata keywords: Application guide, HRSA HIV/AIDS Bureau, mental health, people with HIV, notice of funding opportunity, HIV and mental health, mental health care
 
 #### Metadata author
 
