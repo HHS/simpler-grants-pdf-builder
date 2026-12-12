@@ -22,8 +22,9 @@ writing and style questions, see the [SimplerNOFOs Style Guide](STYLE_GUIDE.md).
 ### What's NOFO Builder?
 
 NOFO Builder is a tool that transforms structured NOFO content into consistent,
-accessible, and branded outputs, like designed HTML pages and Section
-508-compliant PDFs, using the SimplerNOFOs design system.
+branded outputs, like designed HTML pages and PDFs built to support accessible
+publishing, using the SimplerNOFOs design system. Your agency's required review
+and approval process still determines whether a PDF is ready to publish.
 
 ### Where does NOFO Builder fit in the NOFO process?
 
@@ -171,6 +172,17 @@ design system.
 
 Make content and formatting changes in the source and generate a new PDF.
 
+### How can I reduce my NOFO PDF's file size?
+
+Check the file size of the final PDF before publishing, especially if it
+contains images, charts, maps, or screenshots. Aim for 5 MB or less when you
+can, so applicants with slower internet connections can download it more
+easily.
+
+If you compress a PDF, save a separate copy and compare it with the original.
+Confirm that text, charts, maps, and screenshots remain readable, then complete
+your agency's required accessibility and publishing review.
+
 ### I can't find my NOFO on the home page. Where is it?
 
 By default, the home page shows NOFOs that are in progress. If yours isn't
@@ -291,6 +303,31 @@ expected, and using `+` for second-level items makes the nesting easier to see.
 Use the **Preview** tab in the text editor to check your nesting before
 downloading the PDF.
 
+### How do I create a complex nested list?
+
+Use HTML when a list needs numbered items inside bullets, lettered or Roman
+numeral markers, or several different marker types. Keep the whole list in HTML
+instead of mixing Markdown and HTML list items. Put each nested `<ul>` or `<ol>`
+inside its parent `<li>`, and let the list markup create the markers rather than
+typing numbers or letters yourself.
+
+For example, a numbered sub-list inside a bulleted item looks like this:
+
+```html
+<ul>
+  <li>Parent item
+    <ol>
+      <li>First sub-item</li>
+      <li>Second sub-item</li>
+    </ol>
+  </li>
+  <li>Next parent item</li>
+</ul>
+```
+
+Preview the list and then check the downloaded PDF. Complex lists can render
+differently in the PDF than in the editor preview.
+
 ### How do I add a link to a website?
 
 Use either format:
@@ -329,6 +366,36 @@ Then link to the ID with a standard Markdown link:
 ```markdown
 [Read about program priorities](#your-custom-id)
 ```
+
+### How do I link to a specific page in a PDF?
+
+Add `#page=` followed by the page number to the end of the PDF URL. For example:
+
+```text
+https://example.gov/document.pdf#page=96
+```
+
+Support varies by browser and PDF viewer. Use descriptive link text that tells
+readers what they will find on that page, so they can still find the information
+if their viewer does not open the PDF at the requested page.
+
+### Can I use underscores for signature lines or fill-in-the-blank spaces?
+
+Avoid using a line of underscores by itself. Screen readers may skip it or
+announce it inconsistently, and it does not tell an applicant what to provide.
+Use descriptive text instead, such as:
+
+```markdown
+**Authorized representative**
+
+Name: [Enter full name]
+Signature: [Sign here]
+Date: [Enter date]
+```
+
+These are ordinary text placeholders, not fillable fields. If applicants must
+complete and sign a document electronically, provide an accessible form or
+signing service with appropriately labelled fields and clear instructions.
 
 To fix a broken internal link, see
 [TASK-LINK-FIX-BROKEN](EDITOR_TASKS.md#task-link-fix-broken).
@@ -678,7 +745,8 @@ the PDF's accessibility metadata.
 - **Subject:** one sentence that adds detail beyond the title. Follow the formula
   in the style guide: "A notice of funding opportunity from the [agency] to [the
   purpose of the NOFO]."
-- **Keywords:** 8 to 10 specific terms from the NOFO, separated by commas.
+- **Keywords:** specific terms from the title, subject, and main section
+  headings, separated by semicolons.
 - **Author:** the full name of the agency, followed by its acronym in
   parentheses.
 
