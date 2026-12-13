@@ -64,6 +64,10 @@ When you use a task in a suggestion, report, or comment:
 | Subsection content | Written in **Markdown** in a text editor. Simple tables and lists are Markdown; merged-cell tables and lists requiring source marker semantics are stored as HTML. See [Word list editing](WORD_LIST_IMPORT.md). | Body text, lists, tables |
 | Page break | A per-subsection setting that starts it on a new page. | New page before the heading |
 
+For why NOFO Builder uses Markdown and preserved HTML, and how a future
+rich-text editor could work, see [Text editor and
+Markdown](NOFO_BUILDER_FAQ.md#text-editor-and-markdown).
+
 ### Before you start: NOFO status
 
 The status shows in the summary box near the top of the NOFO edit page.
