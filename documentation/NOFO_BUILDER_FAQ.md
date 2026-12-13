@@ -201,11 +201,34 @@ Markdown is a lightweight plain-text formatting language that uses simple
 symbols to show structure, such as `**bold**` for bold text, `#` for headings,
 and `*` for bullet points.
 
-NOFO Builder uses Markdown because it gives a structured, standard way to write
-headings, lists, tables, and links without managing fonts, spacing, or layout by
-hand. Because content is stored in a simpler, standard format, NOFO Builder can
-reliably turn it into consistent, accessible outputs and move it between Word,
-GrantSolutions, PDFs, and future systems with fewer formatting problems.
+NOFO Builder currently stores most subsection content as Markdown. It retains
+HTML when Markdown cannot represent the needed structure, such as tables with
+merged cells. That stored structure supports NOFO Builder's workflow: import a
+Word document, resolve its headings, lists, tables, links, and notes, then
+render the saved content as the web NOFO and designed PDF.
+
+This is not a claim that Markdown is the best authoring experience for every
+user. Research for NOFO Composer found that many administrative users expect a
+Word-like experience and recommended eventual rich-text editing.
+
+### Could NOFO Builder use a WYSIWYG editor instead?
+
+Yes. A rich-text editor could give authors a more familiar editing experience.
+The constraint is that it must preserve the content structure NOFO Builder
+needs; it is not enough to make the text look similar in the editor.
+
+NOFOs can include nested lists in table cells, multi-level headings, internal
+links, endnotes, and tables with merged cells. A rich-text editor must preserve
+those structures through Word import, editing, accessibility checks, and PDF
+and Word export. For example, changing a table so it looks similar while losing
+its header cells, or flattening a nested list in a table cell, can change how
+applicants and assistive technology understand a requirement.
+
+A future rich-text editor should work with NOFO Builder's structured content
+model, or replace it with an equally well-defined model and migration path. The
+goal is not to require authors to write Markdown; it is to keep a reliable,
+structured representation of the NOFO while providing an authoring experience
+that fits their work.
 
 ### How do I add a heading in the text editor?
 
