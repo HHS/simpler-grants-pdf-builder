@@ -1200,10 +1200,10 @@ label.usa-label {
   padding: 0.5rem 1rem;
   border: 0;
   background: transparent;
-  color: #005ea2;
+  color: #565c65;
   font: inherit;
   text-align: left;
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
 }
 
