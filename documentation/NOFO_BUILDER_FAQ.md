@@ -224,6 +224,24 @@ and Word export. For example, changing a table so it looks similar while losing
 its header cells, or flattening a nested list in a table cell, can change how
 applicants and assistive technology understand a requirement.
 
+### What could a rich-text editor look like?
+
+This is one possible approach, not a planned feature. An author editing an
+eligibility table could see an ordinary editable grid rather than table markup.
+They could use a toolbar to make a cell a header or to add and indent bullets
+inside a cell. NOFO Builder would retain the table headers, nested-list
+structure, links, and other required information when the author saves.
+
+For simple content, NOFO Builder could save the result as Markdown. For content
+Markdown cannot express, such as a merged-cell table or a complex list, it
+could retain sanitized HTML instead. The author would use visual controls in
+either case; NOFO Builder would continue to use the saved structure for the web
+NOFO, PDF, and Word exports.
+
+Internal links could work visually too: an author could select link text and
+choose a target heading from a list. NOFO Builder would save the target's stable
+anchor rather than asking the author to type it by hand.
+
 A future rich-text editor should work with NOFO Builder's structured content
 model, or replace it with an equally well-defined model and migration path. The
 goal is not to require authors to write Markdown; it is to keep a reliable,
