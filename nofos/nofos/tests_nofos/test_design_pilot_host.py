@@ -24,6 +24,7 @@ from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
+from nofos import design_link
 from nofos import design_pilot_host as host
 from nofos import design_proposal, design_replay, import_preparation
 from nofos.design_candidate import DesignRequestError
@@ -569,6 +570,151 @@ class ConnectedDesignPilotTests(TestCase):
             plain = self.client.post(url, {"nofo-import": self.upload()})
             self.assertEqual(plain.status_code, 302)
             self.assertTrue(plain.url.endswith("/import/title"))
+
+    def import_with_link(self, *, tamper=False):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        path = (
+            Path(__file__).resolve().parents[1]
+            / "fixtures/design_pilot/full_fy27_review.docx"
+        )
+        stream = BytesIO()
+        with ZipFile(path) as original, ZipFile(stream, "w") as archive:
+            for item in original.infolist():
+                data = original.read(item)
+                if item.filename == "word/document.xml":
+                    data = data.replace(
+                        b'w:anchor="sample_schedule"', b'w:anchor="old_schedule"'
+                    )
+                archive.writestr(item, data)
+        self.source = stream.getvalue()
+        run = self.candidate()
+        (problem,) = design_link.find_broken_links(run.nofo)
+        target = run.nofo.sections.get(name__icontains="Appendix A").subsections.get(
+            name="Milestone schedule"
+        )
+        suggestion = [
+            problem["subsection"].html_id,
+            problem["link_href"],
+            "#" + target.html_id,
+        ]
+        payload = design_replay.export_candidate(
+            self.user, run.pk, host.review_artifact(run)[0], link_suggestion=suggestion
+        )
+        if tamper:
+            settings_file = json.loads(payload)
+            settings_file["link_suggestion"][2] = "#other-document"
+            payload = json.dumps(settings_file).encode()
+        response = self.client.post(
+            reverse("nofos:nofo_import"),
+            {
+                "nofo-import": self.upload(),
+                "nofo-design": SimpleUploadedFile("design.json", payload),
+            },
+            follow=True,
+        )
+        if tamper:
+            return response
+        self.assertContains(response, "Review a suggested link repair")
+        self.assertContains(response, problem["link_text"])
+        self.assertContains(response, suggestion[2])
+        draft = Nofo.objects.exclude(pk=run.nofo_id).get()
+        (broken,) = design_link.find_broken_links(draft)
+        self.assertNotEqual(broken["subsection"].pk, problem["subsection"].pk)
+        self.assertEqual(broken["link_href"], "#old_schedule")
+        self.review = {
+            "review": self.client.session["design_link"]["nonce"],
+            "decision": "repair",
+        }
+        self.edit = reverse("nofos:nofo_edit", args=[draft.pk])
+        self.run = run
+        return draft, broken["subsection"], suggestion
+
+    @override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True)
+    def test_tampered_link_does_not_leave_a_partial_draft(self):
+        response = self.import_with_link(tamper=True)
+        self.assertContains(response, "without the suggestion", status_code=422)
+        self.assertEqual(Nofo.objects.count(), 1)
+        self.assertNotIn("design_link", self.client.session)
+
+    @override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True)
+    def test_link_confirmation_changes_one_destination_and_rechecks(self):
+        draft, sub, suggestion = self.import_with_link()
+        original = sub.body
+        other = reverse("nofos:nofo_edit", args=[self.run.nofo_id])
+        self.assertEqual(self.client.post(other, self.review).status_code, 403)
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=False):
+            self.assertEqual(self.client.post(self.edit, self.review).status_code, 403)
+        self.assertEqual(
+            self.client.post(self.edit, {"review": self.review["review"]}).status_code,
+            400,
+        )
+        sub.refresh_from_db()
+        self.assertEqual(original, sub.body)
+        with self.assertLogs("django.request", level="INFO") as events:
+            response = self.client.post(self.edit, self.review, follow=True)
+        self.assertIn("Internal link repair recheck passed", str(events.output))
+        self.assertNotIn("#old_schedule", str(events.output))
+        self.assertContains(response, "Link updated and rechecked")
+        self.assertNotContains(response, "Review a suggested link repair")
+        sub.refresh_from_db()
+        self.assertEqual(
+            sub.body, original.replace("#old_schedule", "<" + suggestion[2] + ">")
+        )
+        self.assertFalse(design_link.find_broken_links(draft))
+        self.assertTrue(design_link.find_broken_links(self.run.nofo))
+        self.assertEqual(self.client.post(self.edit, self.review).status_code, 403)
+
+    @override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True)
+    def test_link_skip_and_unsafe_proposals(self):
+        draft, sub, suggestion = self.import_with_link()
+        self.client.post(self.edit, {**self.review, "decision": "skip"})
+        self.assertTrue(design_link.find_broken_links(draft))
+        self.assertEqual(self.client.post(self.edit, self.review).status_code, 403)
+        sub.name = "Milestone schedule"
+        sub.save()
+        with self.assertRaises(DesignRequestError):
+            design_link.review(draft, suggestion)
+        sub.name = "Application checklist"
+        for invalid in [
+            None,
+            {"body": "replace"},
+            suggestion + ["more"],
+            [*suggestion[:2], "https://example.com"],
+            [suggestion[0], "#endnote-1", suggestion[2]],
+        ]:
+            with self.assertRaises(DesignRequestError):
+                design_link.review(draft, invalid)
+        sub.body += sub.body
+        sub.save()
+        with self.assertRaises(DesignRequestError):
+            design_link.review(draft, suggestion)
+
+    @override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True)
+    def test_stale_or_ambiguous_link_cannot_be_confirmed(self):
+        draft, sub, suggestion = self.import_with_link()
+        sub.body += " Newer wording."
+        sub.save()
+        self.client.post(self.edit, self.review)
+        sub.refresh_from_db()
+        self.assertIn("Newer wording.", sub.body)
+        self.assertIn("#old_schedule", sub.body)
+        self.assertNotIn("design_link", self.client.session)
+
+    @override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True)
+    def test_failed_link_recheck_rolls_back(self):
+        draft, sub, _ = self.import_with_link()
+        problems = design_link.find_broken_links(draft)
+        with patch.object(
+            design_link, "find_broken_links", return_value=problems
+        ) as check:
+            self.client.post(self.edit, self.review)
+        self.assertEqual(check.call_count, 2)
+        sub.refresh_from_db()
+        self.assertIn("#old_schedule", sub.body)
 
     def test_duplicate_upload_rejects_invalid_candidate_without_replacing_it(self):
         run = self.candidate()

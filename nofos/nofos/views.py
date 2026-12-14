@@ -58,7 +58,7 @@ from martor.utils import markdownify
 
 from nofos.nofo_compare import extract_new_diff, extract_old_diff
 
-from . import design_replay
+from . import design_link, design_replay
 from .audits import (
     audit_event_formatting_options,
     deduplicate_audit_events_by_day_and_object,
@@ -636,6 +636,47 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
     model = Nofo
     template_name = "nofos/nofo_edit.html"
 
+    def pending_link(self, nofo):
+        pending = self.request.session.get("design_link")
+        if (
+            pending
+            and pending["draft"] == str(nofo.pk)
+            and pending["operator"] == str(self.request.user.pk)
+            and nofo.group == self.request.user.group
+            and nofo.status == "draft"
+            and not nofo.archived
+            and not nofo.successor_id
+            and NofosImportNewView.design_import_allowed(self.request.user)
+        ):
+            return pending
+
+    def post(self, request, pk):
+        try:
+            with transaction.atomic():
+                nofo = get_object_or_404(Nofo.objects.select_for_update(), pk=pk)
+                pending = self.pending_link(nofo)
+                if not pending or request.POST.get("review") != pending["nonce"]:
+                    raise PermissionDenied
+                if request.POST.get("decision") == "repair":
+                    design_link.apply_confirmed(nofo, pending)
+                elif request.POST.get("decision") != "skip":
+                    return HttpResponseBadRequest("Choose whether to repair the link.")
+        except DesignRequestError as error:
+            messages.error(request, str(error))
+        else:
+            if request.POST["decision"] == "repair":
+                logging.getLogger("django.request").info(
+                    "Internal link repair recheck passed: draft=%s subsection=%s operator=%s",
+                    pk,
+                    pending["source"],
+                    request.user.pk,
+                )
+                messages.success(
+                    request, "Link updated and rechecked. Verify it in View HTML."
+                )
+        request.session.pop("design_link", None)
+        return redirect("nofos:nofo_edit", pk=pk)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["readability_metrics_enabled"] = config.HHS_NOFO_METRICS_ENABLED
@@ -651,6 +692,17 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
             config.HHS_NOFO_ASSISTANCE_LISTING_ENABLED
         )
         context["broken_links"] = find_broken_links(self.object)
+        if pending := self.pending_link(self.object):
+            try:
+                repair = design_link.review(
+                    self.object, pending["suggestion"], problems=context["broken_links"]
+                )
+            except DesignRequestError:
+                repair = None
+            if repair and design_link.binding(repair) == pending["binding"]:
+                context["design_link"] = {"repair": repair, "nonce": pending["nonce"]}
+            else:
+                self.request.session.pop("design_link", None)
         context["email_link_warnings"] = find_email_link_warnings(self.object)
         context["link_warning_count"] = len(context["broken_links"]) + len(
             context["email_link_warnings"]
@@ -1223,6 +1275,17 @@ class NofosImportNewView(BaseNofoImportView):
                 nofo.save()
                 if design_upload:
                     design_replay.apply_to_import(user, nofo, *design_upload)
+                    repair = None
+                    if "link_suggestion" in design_upload[1]:
+                        try:
+                            repair = design_link.review(
+                                nofo, design_upload[1]["link_suggestion"]
+                            )
+                        except DesignRequestError:
+                            raise DesignRequestError(
+                                "The suggested link could not be verified. Export the design "
+                                "without the suggestion and import again. Then use Check links."
+                            ) from None
 
                 create_nofo_audit_event(
                     event_type="nofo_import", document=nofo, user=user
@@ -1253,6 +1316,15 @@ class NofosImportNewView(BaseNofoImportView):
                 )
 
             if design_upload:
+                if repair:
+                    request.session["design_link"] = {
+                        "draft": str(nofo.pk),
+                        "operator": str(user.pk),
+                        "nonce": uuid.uuid4().hex,
+                        "source": repair["source"],
+                        "suggestion": repair["suggestion"],
+                        "binding": design_link.binding(repair),
+                    }
                 messages.success(
                     request,
                     "Design applied to the new draft. Check the title and opportunity number.",

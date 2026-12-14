@@ -239,6 +239,26 @@ Edit “{{ nofo|nofo_name }}”
   {% include "nofos/includes/readability_metrics_panel.html" %}
 {% endif %}
 
+{% if design_link %}
+  {% with repair=design_link.repair %}
+    <div class="usa-alert usa-alert--info margin-top-3 text-wrap" role="note" style="overflow-wrap: anywhere">
+      <div class="usa-alert__body">
+        <h2 class="usa-alert__heading text-bold">Review a suggested link repair</h2>
+        <p class="usa-alert__text">In <strong>{{ repair.location }}</strong>, the link “{{ repair.label }}” points to a missing destination.</p>
+        <p class="usa-alert__text">The link text names one heading in this draft: <strong>{{ repair.heading }}</strong>. Check that it’s the intended destination. Only the destination will change.</p>
+        <p class="usa-alert__text"><strong>Current:</strong> {{ repair.old }}</p>
+        <p class="usa-alert__text"><strong>Proposed:</strong> {{ repair.new }}</p>
+        <form method="post" action="{% url 'nofos:nofo_edit' nofo.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="review" value="{{ design_link.nonce }}">
+          <button class="usa-button margin-top-2" type="submit" name="decision" value="repair">Repair this link</button>
+          <button class="usa-button usa-button--outline margin-top-2" type="submit" name="decision" value="skip">Leave unchanged</button>
+        </form>
+      </div>
+    </div>
+  {% endwith %}
+{% endif %}
+
 <!-- tabs for broken links etc. -->
 {% if has_warnings %}
   <div class="tabs">

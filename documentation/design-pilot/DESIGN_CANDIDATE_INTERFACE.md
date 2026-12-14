@@ -65,11 +65,15 @@ database IDs, to describe where to look in Builder. If there is no subsection
 heading, use its section and surrounding text. Flag ambiguous links,
 note/citation links, and other link issues without proposing a repair.
 
-The agent cannot save a link change. If the editor agrees, they can make it in
-the editable Builder draft via [Fix a broken internal link](../EDITOR_TASKS.md#task-link-fix-broken).
-Recheck the live destination before saving: local candidate IDs are not an
-editing instruction for a receiving draft. After saving, the editor checks the
-existing warning list and follows the repaired link to verify its destination.
+The agent cannot save a link change. The local launcher can export one
+`link_suggestion` alongside presentation settings: a three-item array of
+source subsection HTML ID, old fragment and proposed fragment. No approval,
+replacement text or local database IDs travel. Use
+`export --suggest-link 'source-id' '#old' '#new'` with the normal export options.
+Only consider ordinary inline Markdown links naming one heading in the NOFO.
+The receiver rechecks the proposal against the Word import. The editor
+decides separately in [Fix a broken internal link](../EDITOR_TASKS.md#task-link-fix-broken).
+See [verification and limitations](../review-evidence/1509/README.md).
 
 Capabilities and writes use the host's current authenticated-owner and document
 theme/cover policy, reusing `NofoThemeOptionsForm`. The token does not grant all

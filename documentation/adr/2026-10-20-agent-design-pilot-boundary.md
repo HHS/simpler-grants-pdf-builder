@@ -34,7 +34,9 @@ Theme, text cover, table width, page breaks, callouts and scoped layout rules
 (including supported table borders) can travel. No raw HTML, CSS, bundled
 cover images or link edits travel. Fingerprints detect mismatches, not
 authorship. A repeat import is not a retry of a signed acceptance.
-#1521 reports link issues only; confirmed repair under #1509 is separate.
+Under #1509 a file may identify one broken fragment and suggest a heading.
+This is not an edit or an approval. Only the receiving human can apply the
+repair after import, in a separate transaction with a fresh link check.
 
 See [operator steps and rollout gates](../design-pilot/DESIGN_HANDOFF.md).
 No agent access to the receiving browser, automated delivery, local PDF

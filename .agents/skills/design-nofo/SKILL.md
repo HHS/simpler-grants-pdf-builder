@@ -74,6 +74,17 @@ were needed):
 python3 scripts/design_nofo.py export --run <run> --revision <verified-revision> --out <local-folder>/<name>-builder-design.json
 ```
 
+If `read` reports a broken internal link in `broken_internal_links`, you may
+suggest **one** repair when the link text names exactly one existing subsection
+and context confirms that destination. Append
+`--suggest-link 'source-html-id' '#old-fragment' '#new-heading-id'` to export.
+Use the source subsection's `subsection_html_id`, not its database ID.
+Show the link text, both fragments and why the heading matches. The person
+importing the file decides in Builder. Do not edit the document or confirm
+on their behalf. For uncertain matches, citations, notes, policy language,
+or a rejected suggestion, flag it for manual review and export the design
+without the suggestion. A null diagnostic means not checked.
+
 Use a new filename in the user's approved local output folder. For a practice
 file, default to a private `~/NOFO Builder Designs` folder outside the checkout
 and the temporary run. Don't upload the file for the user.
