@@ -694,6 +694,24 @@ class ConnectedDesignPilotTests(TestCase):
             design_link.review(draft, suggestion)
 
     @override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True)
+    def test_link_review_rejects_misleading_labels_and_note_contexts(self):
+        draft, sub, suggestion = self.import_with_link()
+        link = "[Milestone schedule](#old_schedule)"
+        for body in (
+            "[See Funding, not Milestone schedule](#old_schedule)",
+            "[Milestone schedule or another section](#old_schedule)",
+            f"See note[^1].\n\n[^1]: {link}",
+            f'<div id="endnote-manual-1" markdown="1">{link}</div>',
+            f'<div id="footnote-1" markdown="1">{link}</div>',
+        ):
+            with self.subTest(body=body):
+                sub.body = body
+                sub.save(update_fields=["body"])
+                self.assertTrue(design_link.find_broken_links(draft))
+                with self.assertRaises(DesignRequestError):
+                    design_link.review(draft, suggestion)
+
+    @override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True)
     def test_stale_or_ambiguous_link_cannot_be_confirmed(self):
         draft, sub, suggestion = self.import_with_link()
         sub.body += " Newer wording."

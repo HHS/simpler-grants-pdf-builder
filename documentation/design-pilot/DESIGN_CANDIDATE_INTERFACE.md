@@ -70,7 +70,9 @@ The agent cannot save a link change. The local launcher can export one
 source subsection HTML ID, old fragment and proposed fragment. No approval,
 replacement text or local database IDs travel. Use
 `export --suggest-link 'source-id' '#old' '#new'` with the normal export options.
-Only consider ordinary inline Markdown links naming one heading in the NOFO.
+Only consider ordinary inline Markdown links matching one unique heading,
+ignoring case, an optional “See”, “See the” or “See the sample” prefix and
+a final period. Leave links in footnotes and citations for manual review.
 The receiver rechecks the proposal against the Word import. The editor
 decides separately in [Fix a broken internal link](../EDITOR_TASKS.md#task-link-fix-broken).
 See [verification and limitations](../review-evidence/1509/README.md).

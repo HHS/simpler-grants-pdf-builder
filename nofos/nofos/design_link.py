@@ -4,7 +4,7 @@ import json
 import re
 
 from .design_candidate import DesignRequestError
-from .endnotes import is_endnotes_heading
+from .endnotes import CITATION_TARGET_ID, is_endnotes_heading
 from .link_destination import body_revision, render_link_body, replace_link_destination
 from .models import Subsection
 from .nofo import find_broken_links
@@ -69,7 +69,15 @@ def review(nofo, suggestion, *, problems=None):
         raise error
     label = issues[0]["link_text"]
 
-    # No fuzzy ranking. Only a link naming one heading is eligible.
+    # A heading mentioned in a longer sentence may not be the destination.
+    if not re.fullmatch(
+        rf"(?:see (?:the (?:sample )?)?)?{re.escape(target.name.strip())}\.?",
+        label.strip(),
+        re.I,
+    ):
+        raise error
+
+    # Reject competing heading names even within the allowed lead-in.
     def named(heading):
         name = (heading.name or "").strip()
         return any(c.isalpha() for c in name) and re.search(
@@ -90,6 +98,8 @@ def review(nofo, suggestion, *, problems=None):
     anchor = anchors[index]
     if (
         anchor.find_parent(["sup", "cite", "footnote"])
+        or anchor.find_parent(class_="footnote")
+        or anchor.find_parent(id=CITATION_TARGET_ID)
         or anchor.find(["sup", "cite"])
         or anchor.has_attr("id")
         or f"[{label}]({old})" not in source.body

@@ -75,8 +75,9 @@ python3 scripts/design_nofo.py export --run <run> --revision <verified-revision>
 ```
 
 If `read` reports a broken internal link in `broken_internal_links`, you may
-suggest **one** repair when the link text names exactly one existing subsection
-and context confirms that destination. Append
+suggest **one** repair only when the link text matches one unique subsection
+heading and context confirms that destination. Only “See”, “See the” or
+“See the sample” before the heading and a final period are allowed. Append
 `--suggest-link 'source-html-id' '#old-fragment' '#new-heading-id'` to export.
 Use the source subsection's `subsection_html_id`, not its database ID.
 Show the link text, both fragments and why the heading matches. The person
