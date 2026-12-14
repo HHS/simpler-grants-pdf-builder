@@ -38,6 +38,7 @@ def prepare_upload(
     section_parser=None,
     report_conversion_warnings=None,
     metadata_trace=None,
+    mammoth_warnings=None,
 ):
     """Run the existing conversion and parser with the caller's import options.
 
@@ -53,6 +54,7 @@ def prepare_upload(
         remove_instruction_boxes=remove_instruction_boxes,
         review_warnings=review_warnings,
         list_review_warnings=list_review_warnings,
+        mammoth_warnings=mammoth_warnings,
         preserve_empty_paragraphs=extract_scoped_tagline,
     )
     review_warnings = tuple(review_warnings)
@@ -74,7 +76,12 @@ def prepare_upload(
 
 
 def prepare_new_word_nofo(
-    upload, *, section_parser=None, report_conversion_warnings=None, metadata_trace=None
+    upload,
+    *,
+    section_parser=None,
+    report_conversion_warnings=None,
+    metadata_trace=None,
+    mammoth_warnings=None,
 ):
     """Use ordinary new-Word-import rules in Builder and its design workspace."""
     return prepare_upload(
@@ -87,6 +94,7 @@ def prepare_new_word_nofo(
         section_parser=section_parser,
         report_conversion_warnings=report_conversion_warnings,
         metadata_trace=metadata_trace,
+        mammoth_warnings=mammoth_warnings,
     )
 
 

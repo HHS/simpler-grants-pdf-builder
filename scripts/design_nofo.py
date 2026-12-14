@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from uuid import UUID
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 ACCOUNT = "local-reviewer@example.test"
 MAX_SOURCE = 1024 * 1024
 MAX_REPLY = 16 * 1024 * 1024
@@ -141,7 +141,6 @@ def request(data, route, payload=None):
 BOOTSTRAP = """
 import json, os, secrets
 from pathlib import Path
-from constance import config
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from nofos import design_pilot_host as host, design_pilot_tools as tools
@@ -152,7 +151,6 @@ doc = Path(os.environ['BUILDER_LOCAL_SOURCE'])
 email = os.environ['BUILDER_LOCAL_ACCOUNT']
 password = secrets.token_urlsafe(24)
 owner = BloomUser.objects.create_user(email=email, password=password, group='bloom', force_password_reset=False)
-config.HHS_NOFO_ASSISTANCE_LISTING_ENABLED = True
 with doc.open('rb') as source:
     content = source.read(1024 * 1024 + 1)
 if len(content) > 1024 * 1024:
@@ -175,18 +173,16 @@ result_stdout = sys.stdout
 with redirect_stdout(sys.stderr):
     import django
     django.setup()
-    from django.core.exceptions import ValidationError
     from nofos.design_candidate import DesignRequestError
-    from nofos.design_pilot_export import export_design, export_error_message
+    from nofos.design_replay import export_candidate
     from users.models import BloomUser
 
     owner = BloomUser.objects.get(email=os.environ["BUILDER_LOCAL_ACCOUNT"])
     try:
-        payload = export_design(owner, *sys.argv[1:])
-    except DesignRequestError:
-        sys.exit(3)
-    except ValidationError as error:
-        print(json.dumps(export_error_message(error)), file=result_stdout)
+        candidate, revision, build = sys.argv[1:]
+        payload = export_candidate(owner, candidate, revision, build=build)
+    except DesignRequestError as error:
+        print(str(error), file=result_stdout)
         sys.exit(4)
 sys.stdout.buffer.write(payload)
 """
@@ -456,12 +452,23 @@ def save_design_file(args, root, data):
     if os.path.lexists(out):
         raise Done("Output already exists.", "Choose a new --out path.", 2)
 
-    # Reuse the ordinary exporter in the clean scratch profile, not the HTTP
-    # tools, reviewer login, or signing path. No connection to a receiver.
+    # Read the saved candidate in the clean scratch profile. No network receiver.
     python = find_builder_python(args.python)
     try:
+        revision = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=REPO,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        build = revision.stdout.strip() if revision.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        build = ""
+    try:
         result = subprocess.run(
-            [str(python), "-c", EXPORT, data["candidate"], args.revision],
+            [str(python), "-c", EXPORT, data["candidate"], args.revision, build],
             cwd=REPO / "nofos",
             env={**clean_env(root), "BUILDER_LOCAL_ACCOUNT": ACCOUNT},
             stdin=subprocess.DEVNULL,
@@ -473,23 +480,11 @@ def save_design_file(args, root, data):
             "Could not run Builder's local export.",
             "Keep the preview and check the local development Python.",
         ) from None
-    if result.returncode == 3:
-        raise Done(
-            "Builder refused the requested revision.",
-            "Read the current candidate and verify its design before exporting again.",
-        )
     if result.returncode == 4:
-        try:
-            reason = json.loads(result.stdout)
-        except ValueError:
-            reason = None
         raise Done(
-            (
-                reason
-                if isinstance(reason, str) and reason
-                else "This design could not be exported as an ordinary Builder file."
-            ),
-            "Keep the preview. Don't change imported content to force an export.",
+            result.stdout.decode("utf-8", errors="replace").strip()
+            or "Builder could not export the design settings.",
+            "Review the current design, then retry export with its current revision.",
         )
     if result.returncode != 0:
         raise Done(
@@ -500,7 +495,11 @@ def save_design_file(args, root, data):
         private_write(out, result.stdout)
     except FileExistsError:
         raise Done("Output already exists.", "Choose a new --out path.", 2) from None
-    output(status="design file ready", design_file=str(out))
+    output(
+        status="design settings ready",
+        design_file=str(out),
+        next_step="In Builder’s Import NOFO screen, select the original Word file and these settings.",
+    )
 
 
 def main():
@@ -539,11 +538,6 @@ def main():
             child.add_argument("--proposal", type=Path, required=True)
         if command == "apply":
             child.add_argument("--preview", type=Path, required=True)
-            child.add_argument(
-                "--require-exportable",
-                action="store_true",
-                help="Only apply a proposal whose preview supports an ordinary design file",
-            )
         if command in ("html", "export"):
             child.add_argument("--revision", required=True)
         if command == "export":
@@ -593,13 +587,12 @@ def main():
         payload = input_json(args.proposal)
         if args.command == "apply":
             preview = input_json(args.preview)
-            export_check = preview.get("ordinary_export")
-            if args.require_exportable and not (
-                isinstance(export_check, dict) and export_check.get("ready") is True
-            ):
+            export_check = preview.get("design_export", {})
+            if export_check.get("ready") is not True:
                 raise Done(
-                    "The preview does not confirm this can become an ordinary design file.",
-                    "Check ordinary_export.reason in the preview, then adjust and preflight again.",
+                    export_check.get("error")
+                    or "Preflight did not check design export.",
+                    "Revise the proposal and run preflight again before applying it.",
                 )
             payload = {
                 "proposal": payload,

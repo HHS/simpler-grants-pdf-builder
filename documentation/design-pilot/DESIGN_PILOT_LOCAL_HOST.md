@@ -47,12 +47,10 @@ contain application dotenv files; use the
 The launcher looks for an existing Python
 environment; it doesn't install dependencies.
 
-For an exportable design, the skill saves the ordinary design file in a local
-output folder and separately returns the localhost HTML review link. The file
-uses the same validation as **Check and download design file** and survives
-stopping the preview server. Upload it yourself to a Builder that accepts
-ordinary design files and confirm [creation of an editable draft](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
-An unsupported design still has a local preview, but no ordinary design file.
+The skill saves design settings in a local output folder and can separately
+return the localhost HTML review link. **Download design settings** creates
+the same artifact, and the file survives stopping the preview server. Keep
+the original Word file with it for [import into Builder](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
 
 To use the optional preview, sign in using the local login note if prompted.
 The server stops after an hour, or on `python3 scripts/design_nofo.py

@@ -432,9 +432,11 @@ def import_candidate(user, upload):
             "This file is not a supported NOFO Word document. Check the document format and headings."
         ) from None
     metadata_trace = []
+    mammoth_warnings = []
     prepared = prepare_new_word_nofo(
         SimpleUploadedFile("candidate.docx", data, content_type=WORD_TYPE),
         metadata_trace=metadata_trace,
+        mammoth_warnings=mammoth_warnings,
     )
     content = prepared.content
     apply_import_section_defaults(content.sections)
@@ -468,12 +470,11 @@ def import_candidate(user, upload):
                     metadata_trace,
                     nofo,
                 ),
-                warnings=list(prepared.review_warnings + prepared.list_review_warnings)
-                + (
-                    ["Review Word conversion warnings against the source."]
-                    if prepared.warning_count
-                    else []
-                ),
+                warnings=[
+                    *prepared.review_warnings,
+                    *prepared.list_review_warnings,
+                    *mammoth_warnings,
+                ],
             )
             candidate = DesignCandidate.create(
                 str(run.pk),

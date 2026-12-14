@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from . import design_pilot_host as host
-from . import design_proposal
+from . import design_proposal, design_replay
 from .design_candidate import DesignRequestError
 from .models import DesignPilotCandidate
 
@@ -161,7 +161,14 @@ def _dispatch(request, run, action):
             return _error("Use a JSON object with unique fields and finite values", 400)
         if action == "preflight":
             preview = design_proposal.preflight(run.owner, run.pk, command)
-            return JsonResponse(preview.response())
+            result = preview.response()
+            try:
+                design_replay.encode(preview.proposed)
+            except DesignRequestError as e:
+                result["design_export"] = {"ready": False, "error": str(e)}
+            else:
+                result["design_export"] = {"ready": True}
+            return JsonResponse(result)
         if action == "apply":
             if not isinstance(command, dict) or set(command) != {
                 "proposal",
