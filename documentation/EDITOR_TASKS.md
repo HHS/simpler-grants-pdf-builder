@@ -1182,7 +1182,8 @@ Keep the original Word file with its [design settings download](design-pilot/DES
 3. Select **Import**. The editable draft opens in your current Builder group.
    Check the title and opportunity number in the editor. This import goes
    straight to the draft instead of asking you to confirm them on separate
-   screens. Nothing is published.
+   screens. Review import warnings against Word, resolve **Before publishing**
+   items and check the final PDF where configured. Nothing is published.
 
 If Builder can't match the files, no draft is created. Choose the original
 Word file, or use the receiving build or release in the error details to
@@ -1205,12 +1206,11 @@ open Codex or Claude Code, attach a permitted Word document, and ask:
 with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
 for a first try.
 
-The agent checks whether the original import and proposed design can become a
-Builder design file. If blocked, it reports why and can leave a local preview.
-That preview is not a file you can import. The agent returns an uploadable
-Builder design file only after export succeeds.
-[Import it as an editable draft](#task-design-handoff--import-a-reviewed-design-file)
-in a Builder that accepts ordinary design files. Nothing is uploaded by the
+Keep the exported design settings with the unchanged Word document.
+If blocked, the agent reports why and can leave a local preview.
+That preview is not a file you can import.
+[Import both files as an editable draft](#task-design-handoff--import-a-reviewed-design-file)
+in a Builder with design settings enabled. Nothing is uploaded by the
 agent. You can also open the optional local HTML preview and use the local
 login note if asked to sign in. The preview ends when the local server stops;
 the exported file stays where it was saved. The preview is not a PDF proof.
@@ -1287,7 +1287,7 @@ in current HTML. Select **Remove layout stylesheet** to restore the default
 styles if it is not wanted, then review the new revision. Design downloads
 carry the structured rules and Builder rebuilds the stylesheet when importing.
 
-To finish the design, compare the original Word file with **Imported
+To record a separate local acceptance (optional for import), compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
 not acknowledgments of missing evidence. Correct failed checks in the source
@@ -1298,7 +1298,7 @@ or changed checks invalidate it, review the current version, record the two
 comparisons again, and accept again.
 Opening HTML or generating a PDF is not required.
 
-Select **Download design settings** on the review page. If someone has changed
+You can select **Download design settings** without accepting. If someone has changed
 the candidate, reopen its current review page first. Keep this download with
 the original Word file. Downloading does not approve, transfer, or publish
 the design.

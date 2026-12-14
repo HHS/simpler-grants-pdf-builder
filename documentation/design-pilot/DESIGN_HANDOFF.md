@@ -1,39 +1,66 @@
-# NOFO design settings
+# Design a NOFO locally and import it into Builder
 
-Use the original Word file with the
-settings exported from an isolated local design. The settings file does not
-contain section bodies, raw HTML, CSS text, uploaded assets, or a destination
-group. The receiver imports Word normally and rematches the proposed design.
-There is no separate signed or full-draft JSON upload.
-Historical audit records and existing drafts are not deleted.
+This pilot is for a technical user working in a local Builder checkout.
+It is not a hosted HHS skill. The agent gives you a settings file. **You
+create the editable draft** by importing it with the original Word document.
 
-Keep the settings with the exact Word source. It is not a document backup.
-An unmatchable source, changed import baseline, or unsupported design stops
-the entire replay. The pilot keeps the normal permission boundary and does
-not enable or publish anything automatically.
-Use the receiving Builder release and matching Word import options. The
-launcher does not silently enable optional import rules. Imports with
-different group-specific defaults for applicant content are refused.
+## On your computer
 
-See [the editor task](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file)
-for the current workflow.
+1. Use a clean checkout matching the receiving Builder release when possible.
+   [Install dependencies](../LOCAL_DEVELOPMENT.md#dependencies-for-local-word-design)
+   with `poetry install`. The launcher starts its own temporary Builder.
+   Use only documents permitted on this device and in the agent workspace.
+2. Open the checkout in Codex or Claude Code, attach the original `.docx`
+   and ask **“Design my NOFO.”** Keep the downloaded `-builder-design.json`
+   with that unchanged Word file. Note any conversion warnings.
+3. You can inspect the local HTML and ask for changes. Use the latest export.
+   The preview expires; the saved files do not. HTML cannot verify PDF pagination.
+   No local acceptance or signing step is required.
+
+If import or export fails, there is no new settings file to upload. Follow
+the error guidance, correct the source or unsupported design and rerun.
+A preview link alone cannot create a draft.
+
+## In the receiving Builder, in your browser
+
+1. Sign in and check your group. Open **Import NOFO**. If **Design settings
+   (optional)** is missing, ask the pilot administrator to check access below.
+   Word alone starts a normal import without your local design.
+2. Select the original Word file and the settings JSON, then choose **Import**.
+   Builder reads the Word file again. It checks the source, imported content
+   and design targets before saving the changes together. A mismatch saves
+   no draft. Check the file pair, then rerun with the receiving release and
+   matching import options and group defaults. Do not edit the JSON to bypass a mismatch.
+3. The new draft opens in the editor. Check the title and opportunity number
+   here because the usual confirmation screens are skipped. Compare warnings
+   with the source, resolve **Before publishing** items including broken links,
+   and check the actual PDF in a configured environment. Import is not approval
+   or publication. If interrupted, check **All NOFOs** before trying again:
+   a second successful import creates another draft.
+
+The JSON carries presentation settings, not document text, link repairs or
+image files. Builder recreates scoped styles from settings, not supplied CSS.
+[Workflow decision](../adr/2026-10-20-agent-design-pilot-boundary.md) ·
+[Local rehearsal](../review-evidence/902/README.md)
 
 ## Rollout and rollback
 
-Keep the draft PRs separate for review. Once the live consumer check is clear,
-land the replacement and the removal in a single cutover PR to `main`, not
-as separate merges in one release window. Do not merge the removal draft on
-its own. Test the integrated cutover before turning on the switch.
+Before merging, the release owner must check for active users of the old
+design-file route, outstanding files and signed integrations. Arrange migration
+or defer the cutover if any remain. Old files cannot be imported after this
+change. Keep the original Word sources and regenerate settings. Existing drafts
+and historical records are retained.
 
-Before enabling, record the authorized owner, receiving release and approved
-pilot environment. Confirm that no live consumer depends on the retired
-protocols, and verify HTML and PDF separately in environments approved for each.
-The receiving Builder reuses the existing **Can import reviewed NOFO design
-handoffs** permission from the old workflow, so operators do not need a new
-permission assignment. In Django admin → Constance, enable
-`HHS_NOFO_DESIGN_REPLAY_ENABLED` for the approved pilot. It defaults off.
-Uncheck it to hide the optional field and reject design settings immediately,
-without restarting workers. Existing drafts and Word-only import are unaffected.
+Before enabling, record the owner, approved environment and release. Confirm
+the intended users and groups: the old signing configuration and its optional
+group restriction do not control this import. An active user needs ordinary
+import access and **Can import reviewed NOFO design handoffs**
+(`nofos.import_design_handoff`). Verify HTML and PDF separately where approved.
+
+In Django admin → Constance, enable `HHS_NOFO_DESIGN_REPLAY_ENABLED`.
+It defaults off even if the old switch was on. Uncheck it to hide the field
+and reject settings immediately without restarting workers. This leaves
+Word-only imports and existing drafts intact; it does not restore old routes.
 
 <a id="synthetic-pilot-contract-carry-an-accepted-snapshot-between-two-local-instances"></a>
 <a id="layout-stylesheet-handoff"></a>

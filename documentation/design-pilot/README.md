@@ -1,10 +1,9 @@
 # Local design pilot
 
-Status reviewed October 28, 2026 against main at `8cac8f60`: the initial HTML-only
-synthetic-proof direction is accepted; local host, candidate access and review
-slices are implemented. A model runtime, proven runtime isolation, acceptance/
-transfer and confirmed discard are separate work. This index grants no real-data,
-shared-environment or production operating approval.
+Start with [the operator workflow](DESIGN_HANDOFF.md). A technical user designs
+locally. An authorized operator imports the original Word and settings in
+Builder to create an editable draft. This is not acceptance, publication or
+approval to use a particular document or environment.
 
 - [Boundary ADR](../adr/2026-10-20-agent-design-pilot-boundary.md) — Accepted direction, alternatives and maintained workflow diagram.
 - [Rules and baseline plan](AGENT_DESIGN_PILOT.md) — Proposed fidelity checks, bounded rules and baseline measurement contract; distinguish planned checks from delivered slices.
