@@ -763,6 +763,16 @@ try to keep the group together.
    Return to the broken link and replace its entire destination with the
    copied ID (which already starts with `#`); do not add another `#`.
 5. Select **Save subsection**.
+6. Return to **Check links**, confirm the warning cleared, and follow the repaired
+   link to verify it opens the intended heading.
+
+After importing Word with design settings, you may see **Review a suggested
+link repair** above **Before publishing**. Compare the link text, current
+destination and proposed heading with the source. Select **Repair this link**
+only if the heading is right. Builder checks again before saving and rechecks
+the saved link. Follow it in **View HTML** to confirm where it goes.
+**Leave unchanged** dismisses the suggestion without clearing the warning.
+If the suggestion expires or the draft changes, use the manual steps above.
 
 <a id="task-link-fix-email"></a>
 

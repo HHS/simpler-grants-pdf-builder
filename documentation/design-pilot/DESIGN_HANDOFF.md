@@ -38,8 +38,12 @@ A preview link alone cannot create a draft.
    or publication. If interrupted, check **All NOFOs** before trying again:
    a second successful import creates another draft.
 
-The JSON carries presentation settings, not document text, link repairs or
-image files. Builder recreates scoped styles from settings, not supplied CSS.
+The JSON carries presentation settings, not document text or image files.
+It may also suggest one internal link destination. Import never applies
+that suggestion. [Review it in the editor](../EDITOR_TASKS.md#task-link-fix-broken).
+If the suggestion cannot be verified at import, export the settings again
+without the suggestion and repair the link manually. Builder recreates
+scoped styles from settings, not supplied CSS.
 [Workflow decision](../adr/2026-10-20-agent-design-pilot-boundary.md) ·
 [Local rehearsal](../review-evidence/902/README.md)
 

@@ -9,6 +9,7 @@ from bloom_nofos.version import get_version
 from django.conf import settings as app_settings
 from django.db import transaction
 
+from . import design_link
 from . import design_pilot_host as host
 from . import design_proposal as proposal
 from .design_candidate import DesignCandidate, DesignRequestError
@@ -94,7 +95,7 @@ def _targets(content):
     return by_id, {key: ids[0] for key, ids in candidates.items() if len(ids) == 1}
 
 
-def encode(snapshot, *, build=""):
+def encode(snapshot, *, build="", link_suggestion=None):
     """Emit current design settings from the verified saved candidate."""
     state = snapshot.read()
     content = state["content"]
@@ -161,6 +162,7 @@ def encode(snapshot, *, build=""):
             "import_sha256": fingerprint(content),
             "source_build": build,
             "changes": changes,
+            **({"link_suggestion": link_suggestion} if link_suggestion else {}),
         }
     ).encode()
     _changes(decode(data), content)
@@ -176,7 +178,7 @@ def decode(data):
         raise DesignRequestError("Choose a Builder design settings file.") from None
     if (
         not isinstance(settings, dict)
-        or set(settings)
+        or set(settings) - {"link_suggestion"}
         != {"version", "source_sha256", "import_sha256", "source_build", "changes"}
         or type(settings["version"]) is not int
         or settings["version"] != VERSION
@@ -223,7 +225,9 @@ def _changes(settings, content):
     return changes
 
 
-def export_candidate(user, candidate_id, expected_revision, *, build=""):
+def export_candidate(
+    user, candidate_id, expected_revision, *, build="", link_suggestion=None
+):
     run = host.owned_candidate(user, candidate_id)
     if host.review_artifact(run)[0] != expected_revision:
         raise DesignRequestError(
@@ -231,7 +235,13 @@ def export_candidate(user, candidate_id, expected_revision, *, build=""):
         )
     if run.nofo.status != "draft" or run.nofo.archived or run.nofo.successor_id:
         raise DesignRequestError("Only a current local draft can be downloaded.")
-    return encode(host.snapshot(run), build=build or _current_build())
+    if link_suggestion is not None:
+        design_link.review(run.nofo, link_suggestion)
+    return encode(
+        host.snapshot(run),
+        build=build or _current_build(),
+        link_suggestion=link_suggestion,
+    )
 
 
 def _build_label(value):

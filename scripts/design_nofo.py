@@ -180,7 +180,8 @@ with redirect_stdout(sys.stderr):
     owner = BloomUser.objects.get(email=os.environ["BUILDER_LOCAL_ACCOUNT"])
     try:
         candidate, revision, build = sys.argv[1:]
-        payload = export_candidate(owner, candidate, revision, build=build)
+        payload = export_candidate(owner, candidate, revision, build=build,
+                                   link_suggestion=json.load(sys.stdin))
     except DesignRequestError as error:
         print(str(error), file=result_stdout)
         sys.exit(4)
@@ -471,7 +472,7 @@ def save_design_file(args, root, data):
             [str(python), "-c", EXPORT, data["candidate"], args.revision, build],
             cwd=REPO / "nofos",
             env={**clean_env(root), "BUILDER_LOCAL_ACCOUNT": ACCOUNT},
-            stdin=subprocess.DEVNULL,
+            input=json.dumps(args.suggest_link).encode(),
             capture_output=True,
             timeout=60,
         )
@@ -541,6 +542,12 @@ def main():
         if command in ("html", "export"):
             child.add_argument("--revision", required=True)
         if command == "export":
+            child.add_argument(
+                "--suggest-link",
+                nargs=3,
+                metavar=("SOURCE", "OLD", "NEW"),
+                help="Suggest one internal link for human review (subsection HTML ID and two #fragments).",
+            )
             child.add_argument(
                 "--python",
                 type=Path,
