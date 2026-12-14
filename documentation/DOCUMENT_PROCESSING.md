@@ -34,10 +34,17 @@ final H1 does not make an otherwise H2 document ambiguous. Other transformation
 order is unchanged.
 
 Builder, Composer and Compare use the same core through the thin
-`document_processing.py` application adapter and `BaseNofoImportView`. The view
-retains upload conversion, filename handling, warning counts, permissions,
-error presentation and logging. Word conversion still uses Mammoth, its style
-map, warning filtering and strict mode. HTML callers need no uploaded file.
+`document_processing.py` application adapter. `BaseNofoImportView` calls
+`import_preparation.prepare_upload` for upload conversion and section
+preparation. Word conversion still uses Mammoth, its style map, warning
+filtering and strict mode. HTML callers that do not handle uploads can still
+call the core directly.
+
+The preparation result is in memory and does not create a draft, receipt,
+audit event or checkpoint. It carries the parsed content and both categories of
+conversion diagnostics. A callback can report warnings before section parsing,
+so the existing upload still shows them when parsing subsequently fails. This
+application adapter can still write the existing debug snapshot in DEBUG mode.
 
 The optional section parser preserves the existing view extension point and
 receives soup and heading level, plus the existing Builder-only consumption
@@ -45,6 +52,17 @@ keywords when that caller opts in. Composer instruction attachment stays
 in the parsing error scope. Step 3 and key-date postprocessing stay outside it.
 Metadata inference, persistence, transactions, auditing, readability snapshots
 and reimport confirmation remain in their existing owners.
+
+For future callers, the timing of draft creation belongs to the workflow.
+Today's manual uploader still saves in the same request. The
+[Announcement Services plan](integrations/announcement-services/AUTOMATED_WORD_RETRIEVAL.md)
+calls for creating a new source-linked draft automatically for eligible
+submissions. A future review-first caller can prepare without saving, then
+confirm through an authorized path that binds the review to the exact input
+and relevant import policy. The preparation result is not a full saved-draft
+preview: additional transformations and model validation happen afterwards.
+This boundary neither implements those callers nor changes the separate design
+JSON receiver.
 
 Direct callers receive `ContentProcessingError` (`code="no_sections"`) or its
 `AmbiguousHeadingHierarchyError` subtype, which retains `h2_text`, `h1_text` and
