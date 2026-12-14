@@ -998,7 +998,11 @@ section.section .section--title-page::before {
   margin-top: 28px;
 }
 
-.section--content h3:first-of-type {
+/* The first H3 can follow several paragraphs. Only suppress its margin
+   at the section opening, after the section title, or in nested content. */
+.section--content > h3:first-child,
+.section--content > h2 + h3:first-of-type,
+.section--content * h3:first-of-type {
   margin-top: 0;
 }
 
