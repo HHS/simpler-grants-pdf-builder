@@ -1,23 +1,31 @@
 """Connected synthetic host contracts, including unchanged existing Builder paths."""
 
+import hashlib
+import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
+from constance.test import override_config
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import transaction
 from django.http import Http404
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
 from nofos import design_pilot_host as host
+from nofos import design_proposal, design_replay, import_preparation
 from nofos.design_candidate import DesignRequestError
 from nofos.models import DesignPilotCandidate, Nofo
 from nofos.tests_nofos.test_editable_introduction import fy27_docx
@@ -26,6 +34,53 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
+    def launcher_module(self):
+        path = Path(__file__).resolve().parents[3] / "scripts" / "design_nofo.py"
+        spec = importlib.util.spec_from_file_location("design_nofo", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_launcher_stop_uses_linux_proc_command_line_without_ps(self):
+        launcher = self.launcher_module()
+        root = Path("/tmp/nofo-design-test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        command = b"\0".join(
+            [
+                b"/usr/bin/python",
+                str(launcher.SCRIPT).encode(),
+                b"_serve",
+                str(root).encode(),
+                data["nonce"].encode(),
+                b"",
+            ]
+        )
+        with (
+            patch.object(launcher.Path, "read_bytes", return_value=command),
+            patch.object(launcher.os, "kill") as kill,
+            patch.object(launcher.subprocess, "run") as ps,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
+        ps.assert_not_called()
+
+    def test_launcher_stop_preserves_ps_marker_for_paths_with_spaces(self):
+        launcher = self.launcher_module()
+        root = Path("/tmp/nofo design's test")
+        data = {"pid": 42, "nonce": "test-nonce"}
+        marker = f"{launcher.SCRIPT} _serve {root} {data['nonce']} "
+        with (
+            patch.object(launcher.Path, "read_bytes", side_effect=FileNotFoundError),
+            patch.object(
+                launcher.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, stdout=marker),
+            ),
+            patch.object(launcher.os, "kill") as kill,
+        ):
+            launcher.stop_run(data, root)
+        kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
+
     def test_launcher_discovery_shows_current_start_command(self):
         repo = Path(__file__).resolve().parents[3]
         result = subprocess.run(
@@ -211,6 +266,310 @@ class ConnectedDesignPilotTests(TestCase):
             [name for _, name in expected],
         )
 
+    def test_fy27_word_candidate_matches_ordinary_draft_content(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        ).read_bytes()
+        response = self.client.post(
+            reverse("nofos:nofo_import"), {"nofo-import": self.upload()}
+        )
+        self.assertEqual(response.status_code, 302)
+        ordinary = Nofo.objects.get()
+        candidate = self.candidate().nofo
+
+        def content(nofo):
+            return [
+                (
+                    section.name,
+                    section.html_id,
+                    section.html_class,
+                    section.role,
+                    list(
+                        section.subsections.order_by("order").values_list(
+                            "name",
+                            "html_id",
+                            "tag",
+                            "body",
+                            "html_class",
+                            "callout_box",
+                            "callout_style",
+                        )
+                    ),
+                )
+                for section in nofo.sections.order_by("order")
+            ]
+
+        self.assertTrue(
+            ordinary.sections.filter(
+                subsections__name="Important: public information"
+            ).exists()
+        )
+        self.assertEqual(content(candidate), content(ordinary))
+        for field in (
+            "title",
+            "number",
+            "opdiv",
+            "agency",
+            "subagency",
+            "subagency2",
+            "tagline",
+            "author",
+            "application_deadline",
+            "theme",
+            "introductory_page_family",
+            "introductory_content_mode",
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(getattr(candidate, field), getattr(ordinary, field))
+
+    def test_design_settings_replay_on_ordinary_word_import(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        ).read_bytes()
+        run = self.candidate()
+        section = run.nofo.sections.get(html_id="step-5-submit-your-application")
+        root = f"section--{section.html_id}"
+        command = {
+            "version": 1,
+            "expected_revision": host.review_artifact(run)[0],
+            "changes": [
+                {
+                    "operation": "set_table_width",
+                    "section_id": str(section.pk),
+                    "value": True,
+                    "reason": "Room for checklist.",
+                },
+                {
+                    "operation": "set_layout_stylesheet",
+                    "reason": "Space for checklist.",
+                    "value": [
+                        {
+                            "root": root,
+                            "target": "table",
+                            "declarations": {"margin-block-end": 8},
+                        }
+                    ],
+                },
+            ],
+        }
+        preview = design_proposal.preflight(self.user, run.pk, command)
+        saved = design_proposal.apply(self.user, run.pk, command, preview.receipt)
+        payload = design_replay.export_candidate(
+            self.user, saved.pk, host.review_artifact(saved)[0]
+        )
+        self.assertNotIn(str(section.pk).encode(), payload)
+        self.assertNotIn(b"inline_css", payload)
+        self.assertNotIn(b"body", payload)
+        settings = design_replay.decode(payload)
+        digest = hashlib.sha256(self.source).hexdigest()
+        imported = host.snapshot(saved).read()["content"]
+        fingerprint = design_replay.fingerprint(imported)
+        imported["sections"][0]["future_section_flag"] = True
+        sub = next(
+            section["subsections"][0]
+            for section in imported["sections"]
+            if section["subsections"]
+        )
+        sub["future_subsection_flag"] = True
+        self.assertEqual(design_replay.fingerprint(imported), fingerprint)
+        sub["body"] += "\nChanged applicant text."
+        self.assertNotEqual(design_replay.fingerprint(imported), fingerprint)
+
+        def ordinary_import():
+            response = self.client.post(
+                reverse("nofos:nofo_import"), {"nofo-import": self.upload()}
+            )
+            self.assertEqual(response.status_code, 302)
+            return Nofo.objects.exclude(pk=run.nofo_id).get()
+
+        for changed, expected in [
+            ({**settings, "source_sha256": "0" * 64}, "original Word"),
+            ({**settings, "import_sha256": "0" * 64}, "imports differently"),
+            (
+                {
+                    **settings,
+                    "changes": [
+                        {
+                            "operation": "set_table_width",
+                            "target": "missing",
+                            "value": True,
+                        }
+                    ],
+                },
+                "matched uniquely",
+            ),
+            (
+                {
+                    **settings,
+                    "changes": [
+                        {
+                            "operation": "set_layout_stylesheet",
+                            "value": "table { color: red }",
+                        }
+                    ],
+                },
+                "bounded layout rules",
+            ),
+        ]:
+            with (
+                self.subTest(expected=expected),
+                self.assertRaisesRegex(DesignRequestError, expected),
+                transaction.atomic(),
+            ):
+                design_replay.apply_to_import(
+                    self.user, ordinary_import(), digest, changed
+                )
+            self.assertEqual(Nofo.objects.count(), 1)
+
+        with (
+            self.assertRaisesRegex(DesignRequestError, "imports differently"),
+            transaction.atomic(),
+        ):
+            draft = ordinary_import()
+            draft.before_you_begin = (
+                "era" if draft.before_you_begin != "era" else "full"
+            )
+            draft.save(update_fields=["before_you_begin"])
+            design_replay.apply_to_import(self.user, draft, digest, settings)
+
+        with transaction.atomic():
+            draft = ordinary_import()
+            draft.cover = "nofo--cover-page--medium"
+            draft.save(update_fields=["cover"])
+            bodies = list(
+                draft.sections.order_by("order").values_list(
+                    "subsections__body", flat=True
+                )
+            )
+            design_replay.apply_to_import(self.user, draft, digest, settings)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, "draft")
+        self.assertEqual(draft.cover, "nofo--cover-page--text")
+        self.assertIn("margin-block-end: 8px;", draft.inline_css)
+        self.assertIn(
+            host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
+        )
+        self.assertEqual(
+            bodies,
+            list(
+                draft.sections.order_by("order").values_list(
+                    "subsections__body", flat=True
+                )
+            ),
+        )
+
+    def test_export_refuses_missing_border_section_cleanly(self):
+        snapshot = host.snapshot(self.candidate())
+        presentation = snapshot.read()["presentation"]
+        presentation["table_top_border"] = {
+            "section_id": "missing",
+            "settings": {"width_px": 1, "color": "#000000"},
+        }
+        with self.assertRaisesRegex(
+            DesignRequestError, "section is missing or ambiguous"
+        ):
+            design_replay.encode(
+                replace(snapshot, presentation_json=json.dumps(presentation))
+            )
+
+    def test_import_form_accepts_design_settings_only_for_enabled_operators(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        ).read_bytes()
+        run = self.candidate()
+        section = run.nofo.sections.get(html_id="step-5-submit-your-application")
+        command = {
+            "version": 1,
+            "expected_revision": host.review_artifact(run)[0],
+            "changes": [
+                {
+                    "operation": "set_table_width",
+                    "section_id": str(section.pk),
+                    "value": True,
+                    "reason": "Give the checklist more room.",
+                }
+            ],
+        }
+        preflight = design_proposal.preflight(self.user, run.pk, command)
+        saved = design_proposal.apply(self.user, run.pk, command, preflight.receipt)
+        with self.settings(GITHUB_SHA="a" * 40):
+            download = self.client.post(
+                reverse("design_pilot:design_file", args=[run.pk]),
+                {"expected_revision": host.review_artifact(saved)[0]},
+            )
+        self.assertEqual(download.status_code, 200)
+        settings_file = download.content
+        self.assertEqual(design_replay.decode(settings_file)["source_build"], "a" * 12)
+        url = reverse("nofos:nofo_import")
+
+        def submit(settings=settings_file):
+            return self.client.post(
+                url,
+                {
+                    "nofo-import": self.upload(),
+                    "nofo-design": SimpleUploadedFile("settings.json", settings),
+                },
+            )
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True):
+            self.assertNotContains(self.client.get(url), "Design settings (optional)")
+            self.assertEqual(submit().status_code, 403)
+
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="import_design_handoff")
+        )
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=False):
+            self.assertNotContains(self.client.get(url), "Design settings (optional)")
+            self.assertEqual(submit().status_code, 403)
+            self.assertEqual(Nofo.objects.count(), 1)
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=True):
+            self.assertContains(self.client.get(url), "Design settings (optional)")
+            invalid = design_replay.decode(settings_file)
+            invalid["import_sha256"] = "0" * 64
+            with self.settings(GITHUB_SHA="b" * 40):
+                response = submit(json.dumps(invalid).encode())
+            self.assertContains(response, "No draft was created", status_code=422)
+            self.assertContains(
+                response,
+                "Design build: aaaaaaaaaaaa. Receiving Builder: bbbbbbbbbbbb.",
+                status_code=422,
+            )
+            self.assertContains(
+                response, "Word import options and group defaults", status_code=422
+            )
+            self.assertEqual(Nofo.objects.count(), 1)
+            with patch("nofos.views.create_nofo_audit_event", side_effect=RuntimeError):
+                self.assertEqual(submit().status_code, 500)
+            self.assertEqual(Nofo.objects.count(), 1)
+            response = self.client.post(
+                url,
+                {
+                    "nofo-import": self.upload(),
+                    "nofo-design": SimpleUploadedFile("settings.json", settings_file),
+                },
+                follow=True,
+            )
+            draft = Nofo.objects.exclude(pk=run.nofo_id).get()
+            self.assertRedirects(response, reverse("nofos:nofo_edit", args=[draft.pk]))
+            self.assertContains(response, "Check the title and opportunity number.")
+            self.assertEqual(draft.status, "draft")
+            self.assertIn(
+                host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
+            )
+            self.assertEqual(draft.group, self.user.group)
+
+        with override_config(HHS_NOFO_DESIGN_REPLAY_ENABLED=False):
+            plain = self.client.post(url, {"nofo-import": self.upload()})
+            self.assertEqual(plain.status_code, 302)
+            self.assertTrue(plain.url.endswith("/import/title"))
+
     def test_duplicate_upload_rejects_invalid_candidate_without_replacing_it(self):
         run = self.candidate()
         updated = host.update_candidate(self.user, run.pk, self.command(run))
@@ -307,13 +666,15 @@ class ConnectedDesignPilotTests(TestCase):
             host.update_candidate(self.user, run.pk, command)
 
     def test_retired_theme_can_be_kept_but_not_reselected(self):
-        suggest = host.suggest_all_nofo_fields
+        suggest = import_preparation.suggest_all_nofo_fields
 
         def legacy_import(nofo, *args, **kwargs):
             suggest(nofo, *args, **kwargs)
             nofo.theme = "portrait-hrsa-blue"
 
-        with patch.object(host, "suggest_all_nofo_fields", side_effect=legacy_import):
+        with patch.object(
+            import_preparation, "suggest_all_nofo_fields", side_effect=legacy_import
+        ):
             run = self.candidate()
         self.assertEqual(run.nofo.theme, "portrait-hrsa-blue")
         choices = host.candidate_capabilities(self.user, run)["choices"]["theme"]
@@ -548,11 +909,15 @@ class ConnectedDesignPilotTests(TestCase):
         )
 
     def test_import_render_and_changes_never_call_pdf_or_external_cover(self):
-        with patch(
-            "docraptor.DocApi.create_doc", side_effect=AssertionError("PDF forbidden")
-        ), patch(
-            "nofos.nofo.get_image_url_from_s3",
-            side_effect=AssertionError("S3 forbidden"),
+        with (
+            patch(
+                "docraptor.DocApi.create_doc",
+                side_effect=AssertionError("PDF forbidden"),
+            ),
+            patch(
+                "nofos.nofo.get_image_url_from_s3",
+                side_effect=AssertionError("S3 forbidden"),
+            ),
         ):
             run = self.candidate()
             host.review_artifact(run)

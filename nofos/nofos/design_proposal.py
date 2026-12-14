@@ -20,7 +20,6 @@ from .design_candidate import (
     record_change,
     require_handoff_recovery_slot,
 )
-from .design_pilot_export import check_ordinary_export
 from .forms import NofoThemeOptionsForm
 from .models import DesignPilotCandidate, Nofo
 
@@ -136,14 +135,18 @@ def _validate_request(command):
         or type(command["version"]) is not int
         or command["version"] != VERSION
         or not isinstance(command["expected_revision"], str)
-        or not isinstance(command["changes"], list)
-        or not 1 <= len(command["changes"]) <= MAX_CHANGES
     ):
         raise DesignRequestError(
             "Expected a version 1 proposal for the current revision."
         )
+    validate_changes(command["changes"])
+
+
+def validate_changes(changes):
+    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_CHANGES:
+        raise DesignRequestError("Choose between one and 12 design changes.")
     seen = set()
-    for change in command["changes"]:
+    for change in changes:
         if not isinstance(change, dict) or not isinstance(change.get("operation"), str):
             raise DesignRequestError("Every change must name a supported operation.")
         operation = change["operation"]
@@ -170,7 +173,7 @@ def _validate_request(command):
         seen.add(key)
 
 
-def _stage(run, current, detached, changes):
+def stage_design(user, current, detached, changes):
     updated = current
     sections = {str(s.pk): s for s in detached.sections.all()}
     subsections = {
@@ -207,7 +210,7 @@ def _stage(run, current, detached, changes):
         form = NofoThemeOptionsForm(
             data={"theme": requested_theme, "cover": requested_cover},
             instance=detached,
-            user=run.owner,
+            user=user,
             include_contents_layout=False,
         )
         try:
@@ -274,6 +277,7 @@ def _stage(run, current, detached, changes):
                 after = {
                     "section_id": key,
                     "css": table_border.compile_rule(sections[key], value),
+                    "settings": value,
                 }
                 design["table_top_border"] = after
             updated = record_change(
@@ -288,6 +292,7 @@ def _stage(run, current, detached, changes):
             continue
         if operation in {"set_cover", "set_cover_asset"}:
             design = updated.read()["presentation"]
+            before_cover = design["cover"]
             before = design.pop("cover_asset", None)
             if operation == "set_cover_asset":
                 if not isinstance(value, dict) or set(value) != {"id", "alt_text"}:
@@ -305,7 +310,7 @@ def _stage(run, current, detached, changes):
                 design,
                 operation,
                 "cover",
-                before or pilot_cover.TEXT,
+                before or before_cover,
                 after or pilot_cover.TEXT,
                 change["reason"],
             )
@@ -315,7 +320,7 @@ def _stage(run, current, detached, changes):
                 updated,
                 {
                     **change,
-                    "candidate_id": str(run.pk),
+                    "candidate_id": current.candidate_id,
                     "expected_revision": updated.revision,
                 },
                 choices={"theme": [requested_theme], "cover": [requested_cover]},
@@ -398,14 +403,12 @@ class Preview:
     html: str
     result_revision: str
     receipt: str
-    ordinary_export: dict | None
 
     def response(self):
         return {
             "preview_digest": self.receipt,
             "html": self.html,
             "changes": self.proposed.read()["changes"][self.current.sequence :],
-            "ordinary_export": self.ordinary_export,
             "limits": [
                 "HTML only; does not verify PDF pagination.",
                 "No human acceptance or transfer.",
@@ -414,7 +417,7 @@ class Preview:
 
 
 @transaction.atomic
-def preflight(user, candidate_id, command, *, check_export=True):
+def preflight(user, candidate_id, command):
     _validate_request(command)
     with connection.execute_wrapper(_read_only):
         run = host.owned_candidate(user, candidate_id)
@@ -428,10 +431,9 @@ def preflight(user, candidate_id, command, *, check_export=True):
         detached = Nofo.objects.prefetch_related("sections__subsections").get(
             pk=run.nofo_id
         )
-        proposed = _stage(run, current, detached, command["changes"])
-        presentation = proposed.read()["presentation"]
+        proposed = stage_design(user, current, detached, command["changes"])
         html = host._safe_document(
-            detached, layout=presentation.get("layout_stylesheet")
+            detached, layout=proposed.read()["presentation"].get("layout_stylesheet")
         )
         fresh = host.owned_candidate(user, candidate_id)
         if host.review_artifact(fresh)[0] != revision:
@@ -441,22 +443,15 @@ def preflight(user, candidate_id, command, *, check_export=True):
         result_revision = host.render_revision(
             run, proposed, html, host._render_inputs()
         )
-        ordinary_export = (
-            check_ordinary_export(detached, presentation, result_revision, user)
-            if check_export
-            else None
-        )
     receipt = hashlib.sha256(
         json.dumps([str(run.pk), command, result_revision], sort_keys=True).encode()
     ).hexdigest()
-    return Preview(
-        run, current, proposed, html, result_revision, receipt, ordinary_export
-    )
+    return Preview(run, current, proposed, html, result_revision, receipt)
 
 
 @transaction.atomic
 def apply(user, candidate_id, command, receipt):
-    checked = preflight(user, candidate_id, command, check_export=False)
+    checked = preflight(user, candidate_id, command)
     if not isinstance(receipt, str) or not constant_time_compare(
         receipt, checked.receipt
     ):
@@ -474,23 +469,37 @@ def apply(user, candidate_id, command, receipt):
     ):
         raise DesignRequestError("Candidate changed before saving; preview again.")
 
+    save_design_fields(run.nofo, current, proposed)
+    try:
+        saved = host.owned_candidate(user, candidate_id)
+    except Http404:
+        raise DesignRequestError("Candidate ownership changed before saving.") from None
+    if host.review_artifact(saved) != (checked.result_revision, checked.html):
+        raise DesignRequestError(
+            "The saved result differed from preflight; no changes were saved."
+        )
+    return saved
+
+
+def save_design_fields(nofo, current, proposed):
+    """Persist only staged design fields inside the caller's transaction."""
     design = proposed.read()["presentation"]
     previous = current.read()["presentation"]
     document_fields = {
         field: value
         for field, value in _document_design(proposed, design).items()
-        if getattr(run.nofo, field) != value
+        if getattr(nofo, field) != value
     }
     if document_fields:
         for field, value in document_fields.items():
-            setattr(run.nofo, field, value)
-        run.nofo.save(update_fields=list(document_fields))
+            setattr(nofo, field, value)
+        nofo.save(update_fields=list(document_fields))
     changed_sections = {
         key
         for key, value in design["section_table_width"].items()
         if previous["section_table_width"][key] != value
     }
-    for section in run.nofo.sections.all():
+    for section in nofo.sections.all():
         if str(section.pk) in changed_sections:
             section.html_class = host.section_width_classes(
                 section.html_class, design["section_table_width"][str(section.pk)]
@@ -510,12 +519,3 @@ def apply(user, candidate_id, command, receipt):
                 for field, value in fields.items():
                     setattr(sub, field, value)
                 sub.save(update_fields=list(fields))
-    try:
-        saved = host.owned_candidate(user, candidate_id)
-    except Http404:
-        raise DesignRequestError("Candidate ownership changed before saving.") from None
-    if host.review_artifact(saved) != (checked.result_revision, checked.html):
-        raise DesignRequestError(
-            "The saved result differed from preflight; no changes were saved."
-        )
-    return saved

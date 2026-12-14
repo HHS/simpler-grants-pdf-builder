@@ -54,13 +54,6 @@ DESIGN_PILOT_ENABLED = True
 DESIGN_PILOT_HANDOFF_ROLE = "issuer"
 DESIGN_PILOT_LOCAL_ASSETS_ONLY = True
 DESIGN_PILOT_ROOT = _root
-# Optional workstation-managed signing identity for repeated launcher runs.
-# No private key is copied into a candidate's scratch directory.
-DESIGN_PILOT_PINNED_ISSUER = (
-    os.environ.get("DESIGN_PILOT_ISSUER_ROOT", ""),
-    os.environ.get("DESIGN_PILOT_ISSUER_RECIPIENT", ""),
-    os.environ.get("DESIGN_PILOT_ISSUER_PUBLIC_SHA256", ""),
-)
 DEBUG = False
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 SESSION_COOKIE_NAME = "synthetic_design_session"

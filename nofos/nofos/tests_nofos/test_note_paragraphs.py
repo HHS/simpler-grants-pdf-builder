@@ -723,7 +723,7 @@ class NoteReimportConfirmationTests(TestCase):
         Subsection.objects.create(section=section, name="", body="Old", order=1)
         upload = SimpleUploadedFile("note.html", b"x", content_type="text/html")
         with patch(
-            "nofos.views.parse_uploaded_file_as_html_string",
+            "nofos.import_preparation.parse_uploaded_file_as_html_string",
             return_value=(REIMPORT_HTML, 0),
         ):
             response = self.client.post(
@@ -897,7 +897,8 @@ class NoteBookmarkReimportConfirmationTests(TestCase):
         )
         upload = SimpleUploadedFile("note.html", b"x", content_type="text/html")
         with patch(
-            "nofos.views.parse_uploaded_file_as_html_string", return_value=(html, 0)
+            "nofos.import_preparation.parse_uploaded_file_as_html_string",
+            return_value=(html, 0),
         ):
             response = self.client.post(
                 reverse("nofos:nofo_import_overwrite", kwargs={"pk": nofo.pk}),

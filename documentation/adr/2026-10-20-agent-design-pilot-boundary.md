@@ -1,9 +1,45 @@
 # Human-initiated design pilot boundary
 
-Status: accepted direction for the first local synthetic proof, following Ben's
-October 20, 2026 review. Runtime isolation is not yet proven. Real-data use,
-shared operation and production integration remain unapproved.
-Related: #902, #1145, #1146. Source inspected: main at `5fe16ad6`.
+## December 2026: Word plus settings for the editable-draft pilot
+
+Proposed in #1520 for #902 and #1145. This changes the delivery decision,
+not operating approval. The October proof below described accepting a local
+candidate and transferring that exact record. For this pilot **the result
+is an editable draft, not an accepted design**. The authorized human chooses
+whether to create it in the receiving Builder. Local acceptance remains a
+separate local record, neither a prerequisite nor proof of receiving approval.
+
+Why: copying a whole draft required the receiver to interpret exported HTML
+even when its own Word importer had produced it. Reusing the normal importer
+keeps Word authoritative for content. The tradeoff is that the operator needs
+both files and may need to rerun the design after import behavior changes.
+
+```mermaid
+flowchart TD
+    W[Original Word file] --> L[Local Builder and design agent]
+    L -. Optional HTML review and revisions .-> L
+    L --> S[Save presentation settings]
+    W --> I[Human selects both files in Import NOFO]
+    S --> I
+    I --> C{Source, fresh import and design targets match?}
+    C -->|No| R[No draft. Check file pair and receiving release]
+    R --> L
+    C -->|Yes| D[Apply settings and save editable draft together]
+    D --> H[Human reviews metadata, warnings, links and final PDF]
+```
+
+The receiver checks the Word digest and imported-content fingerprint,
+matches targets by unique imported anchors, and rebuilds supported styles.
+Theme, text cover, table width, page breaks, callouts and scoped layout rules
+(including supported table borders) can travel. No raw HTML, CSS, bundled
+cover images or link edits travel. Fingerprints detect mismatches, not
+authorship. A repeat import is not a retry of a signed acceptance.
+#1521 reports link issues only; confirmed repair under #1509 is separate.
+
+See [operator steps and rollout gates](../design-pilot/DESIGN_HANDOFF.md).
+No agent access to the receiving browser, automated delivery, local PDF
+rendering or publication is introduced. The remaining sections document
+the October proof and its original design goals, not current transfer steps.
 
 ## Accepted direction for the initial synthetic proof
 
@@ -43,39 +79,10 @@ No option removes the need for human review, version binding or operating rules.
 
 ## Proposed data flow
 
-```mermaid
-flowchart LR
-    U[Human supplies Word] --> V[Trusted upload and conversion]
-    V --> C[Isolated candidate and imported baseline]
-    C --> T[Candidate-only capability adapter]
-    T <--> A[Agent with approved model configuration]
-    T --> C
-    C --> H[Authenticated Builder review page: current candidate and findings]
-    H -. Optional .-> HTML[View HTML for current revision]
-    HTML -.-> H
-    H --> EDIT[Human edits or resolves questions; refresh affected checks and previews]
-    EDIT --> C
-    H --> E[Accept current design: authorized human, blockers resolved]
-    E --> K[Trusted production transfer and technical verification]
-    K --> P[One editable production NOFO and its edit link]
-    P -. Optional where configured .-> PDF[Normal saved-NOFO PDF preview]
-    P -. Optional where configured .-> DL[Normal saved-NOFO PDF download]
-    K --> F[If incomplete: visible pending result and retry recovery]
-    H --> D{Reject: confirm deletion?}
-    D -->|Cancel| H
-    D -->|Confirm| X[Delete unaccepted candidate and clean up owned artifacts]
-```
-
-All boxes describe proposed responsibilities, not deployed services. The pilot
-starts when a human provides a file. AS/S3 delivery is separate under #950.
-No automatic PDF return or publication is introduced. #1145 owns this maintained
-workflow; #1148, #1149 and #1150 reference it for review, transfer and discard.
-The local review page offers HTML only; its PDF controls stay disabled. Dashed
-paths are optional user actions: HTML before acceptance, and normal PDF actions
-on the saved production result where configured. None is a prerequisite for the
-direct local acceptance path. Do not automatically upload candidates to dev or
-expose the local instance to obtain PDFs. Use controlled assets and sanitized
-HTML; local HTML review does not verify final PDF pagination.
+The [October diagram](https://github.com/HHS/simpler-grants-pdf-builder/blob/85f52d980dbb3e0a51ef77208e7ffa8429aad372/documentation/adr/2026-10-20-agent-design-pilot-boundary.md#proposed-data-flow)
+describes the earlier trusted-transfer proposal. The diagram above replaces
+it for the editable-draft pilot. Announcement Services delivery remains
+separate under #950.
 
 ## Minimum capability boundary
 
@@ -131,6 +138,10 @@ server-side even if an agent supplies syntactically valid JSON.
   AS exchange-copy retention does not establish candidate retention.
 
 ## Review, acceptance and discard
+
+Historical acceptance requirements for #1148–#1150. In particular, the
+exact-version transfer and retry guarantees below are **not** provided by
+Word plus settings. Import must not be used as evidence of completion.
 
 The Builder review page is the acceptance interface. It shows the current
 candidate, agent changes, evidence and human questions, and allows corrections,

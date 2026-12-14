@@ -1200,10 +1200,10 @@ label.usa-label {
   padding: 0.5rem 1rem;
   border: 0;
   background: transparent;
-  color: #005ea2;
+  color: #565c65;
   font: inherit;
   text-align: left;
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -2200,6 +2200,17 @@ main .back-link a::before,
 .nofo_links .usa-table th {
   padding: 0.5rem 0.75rem;
   vertical-align: baseline;
+}
+
+@media all and (max-width: 39.99em) {
+  .nofo_links .usa-table .nofo_links--domain {
+    min-width: 16rem;
+  }
+
+  .nofo_links [data-link-edit] .usa-button {
+    width: auto;
+    padding-inline: 1rem;
+  }
 }
 
 .nofo_links .usa-table .nofo_links--location span.link-wrapper {
