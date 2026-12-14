@@ -64,6 +64,10 @@ When you use a task in a suggestion, report, or comment:
 | Subsection content | Written in **Markdown** in a text editor. Simple tables and lists are Markdown; merged-cell tables and lists requiring source marker semantics are stored as HTML. See [Word list editing](WORD_LIST_IMPORT.md). | Body text, lists, tables |
 | Page break | A per-subsection setting that starts it on a new page. | New page before the heading |
 
+For why NOFO Builder uses Markdown and preserved HTML, and how a future
+rich-text editor could work, see [Text editor and
+Markdown](NOFO_BUILDER_FAQ.md#text-editor-and-markdown).
+
 ### Before you start: NOFO status
 
 The status shows in the summary box near the top of the NOFO edit page.
@@ -677,6 +681,32 @@ You can make every table in a section use the full page width.
 
 ---
 
+<a id="task-callout-compact"></a>
+
+### TASK-CALLOUT-COMPACT — Try to keep Step 1 callout boxes together
+
+In portrait output, Step 1 has the “Have questions?”, “Key facts,” and “Key
+dates” callout boxes in the right column. If longer Key facts or Key dates
+content moves one of those boxes to the next page, you can use compact text to
+try to keep the group together.
+
+**Steps**
+
+1. On the NOFO edit page, find **Step 1: Review the Opportunity** and select
+   **Configure section**.
+2. Under **Section options**, check **Use compact text for Step 1 callout
+   boxes**. It saves automatically and briefly confirms the change on the page.
+3. Use **Preview PDF** to check the final page layout.
+
+**Notes**
+
+- This option is available only for Step 1 and affects all three right-column
+  callout boxes together.
+- It reduces their text size. It can help fit moderately long content, but does
+  not guarantee that unlimited content will fit on one page.
+
+---
+
 ## Page layout
 
 <a id="task-pagebreak-add"></a>
@@ -764,15 +794,30 @@ the list only contains email issues.
 
 1. On the NOFO edit page, select **Check external links** when it appears
    (the button is shown only when external links are present).
-2. Fix any failing links using the content editor ([TASK-SUBSECTION-EDIT](#task-subsection-edit)).
+2. Select **Get link statuses** to check the destinations. Open a URL to
+   verify it manually if the checker reports a problem.
+3. In the affected row, expand **Edit link**. Enter the full address in
+   **Destination URL** and select **Save**. Each save updates the link in that row
+   only. **Link updated** confirms the save. If you already requested statuses,
+   that row shows **Checking…** while Builder checks the new URL. Other rows
+   keep their results, and you can keep working. If the subsection changed
+   since you opened the checker, review the current link before trying again.
+4. Use the link in the **Location** column to open the subsection if you need
+   to change the link text, remove the link, or edit a destination that the
+   checker cannot update on its own. See [Edit a subsection](#task-subsection-edit).
 
-**Missing destinations:** the **Check missing link destinations** tab under
-**Before publishing, address the following** lists each affected link and its
-subsection. Open that subsection, add the intended destination inside the link's
-parentheses (for example, `[See eligibility](#eligibility)`), then select
-**Save subsection**. If ordinary text is intended, remove the link markup instead.
-Clearing only the destination leaves a warning; these are separate from broken
-internal links and are not requested over the network.
+**Where missing destinations appear**
+
+| Location | What you’ll see |
+| --- | --- |
+| NOFO edit page, under **Before publishing, address the following** | A **Check missing link destinations** tab with a count. Its warning lists the affected links and lets you jump to each subsection. |
+| NOFO edit page, in the subsection | The link text is highlighted with the tooltip **Link with no destination**. |
+| **Check external links** page, above the table | A warning counts the links with missing destinations. Editors can use the **Location** column to open the affected subsection. |
+| **Check external links** page, in each affected row | The **Domain** column shows **No destination** and the **Status** column shows **Not checked**. |
+
+Use the subsection editor to add an external URL or an internal destination
+(for example, `[See eligibility](#eligibility)`) or remove the link markup if
+ordinary text is intended.
 
 <a id="task-endnote-review"></a>
 
@@ -929,12 +974,21 @@ Author, subject, and keywords are required by the NOFO metadata guidance.
 
 <a id="task-basic-info"></a>
 
-### TASK-BASIC-INFO — Change the title, number, deadline, agency, or tagline
+### TASK-BASIC-INFO — Change the title, number, related opportunity numbers, deadline, agency, or tagline
 
 New-template Tagline headings are imported into this existing field, not a
 Tagline subsection. Builder also removes a leading standalone `Tagline:`
 paragraph from an untitled Step 1 subsection while preserving following content.
 See [tagline import and re-import behavior](TAGLINE_IMPORT.md).
+
+**Related opportunity numbers** is optional. When it has text, it appears below
+the opportunity number on the cover; when blank, neither the value nor its label
+appears. For source Word documents, place related opportunities directly below
+the Opportunity Number field. Use one normal paragraph per opportunity when
+possible; an explicit Word soft line break is also preserved. Commas remain part
+of the text and do not separate values. New NOFOs can edit this field even when
+the source does not provide it. Existing NOFOs gain it only after a matching Word
+re-import. See [IMPORT-083](IMPORT_RULES.md#import-083--related-opportunities-from-an-unlabeled-word-cover-page-block).
 
 **Steps**
 

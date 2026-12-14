@@ -35,45 +35,48 @@ document.addEventListener("DOMContentLoaded", () => {
     t = setTimeout(setTableWidthVariable, 200);
   });
 
-  // Set full table CSS when checkbox is clicked
-  const checkbox = document.getElementById("toggle-tables-checkbox");
-  if (!checkbox) return; // nothing to do
+  const setupToggle = (checkbox) => {
+    if (!checkbox) return;
 
-  // Fire POST on toggle; disable during request; restore on error
-  checkbox.addEventListener("change", async () => {
-    const prev = checkbox.checked;
-    checkbox.disabled = true;
+    // Fire POST on toggle; disable during request; restore on error
+    checkbox.addEventListener("change", async () => {
+      const prev = checkbox.checked;
+      checkbox.disabled = true;
 
-    try {
-      const res = await fetch(checkbox.dataset.url, {
-        method: "POST",
-        headers: {
-          "X-CSRFToken": checkbox.dataset.csrfToken,
-          "Content-Type": "application/json",
-        },
-        credentials: "same-origin",
-      });
+      try {
+        const res = await fetch(checkbox.dataset.url, {
+          method: "POST",
+          headers: {
+            "X-CSRFToken": checkbox.dataset.csrfToken,
+            "Content-Type": "application/json",
+          },
+          credentials: "same-origin",
+        });
 
-      const data = await res.json();
+        const data = await res.json();
 
-      if (data?.success) {
-        // Server decides the final state (default => unchecked, else checked)
-        checkbox.checked = data.state !== "default";
-        showMessage(data.message || "Saved.", "success");
-      } else {
+        if (data?.success) {
+          // Server decides the final state (default => unchecked, else checked)
+          checkbox.checked = data.state !== "default";
+          showMessage(data.message || "Saved.", "success");
+        } else {
+          checkbox.checked = prev;
+          showMessage(
+            data?.message || "An error occurred. Please try again.",
+            "error"
+          );
+        }
+      } catch (err) {
+        console.error("Toggle error:", err);
         checkbox.checked = prev;
-        showMessage(
-          data?.message || "An error occurred. Please try again.",
-          "error"
-        );
+        showMessage("An error occurred. Please try again.", "error");
+      } finally {
+        checkbox.disabled = false;
+        checkbox.focus();
       }
-    } catch (err) {
-      console.error("Toggle error:", err);
-      checkbox.checked = prev;
-      showMessage("An error occurred. Please try again.", "error");
-    } finally {
-      checkbox.disabled = false;
-      checkbox.focus();
-    }
-  });
+    });
+  };
+
+  setupToggle(document.getElementById("toggle-tables-checkbox"));
+  setupToggle(document.getElementById("toggle-compact-callouts-checkbox"));
 });
