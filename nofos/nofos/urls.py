@@ -122,6 +122,11 @@ urlpatterns = [
         name="nofo_edit_number",
     ),
     path(
+        "<uuid:pk>/edit/related-opportunities",
+        views.NofoEditRelatedOpportunitiesView.as_view(),
+        name="nofo_edit_related_opportunities",
+    ),
+    path(
         "<uuid:pk>/edit/assistance-listing-number",
         views.NofoEditAssistanceListingNumberView.as_view(),
         name="nofo_edit_assistance_listing_number",
@@ -226,6 +231,11 @@ urlpatterns = [
         "<uuid:pk>/section/<uuid:section_pk>/toggle-full-width-tables",
         views.SectionToggleTablesView.as_view(),
         name="section_toggle_tables",
+    ),
+    path(
+        "<uuid:pk>/section/<uuid:section_pk>/toggle-compact-callouts",
+        views.SectionToggleCompactCalloutsView.as_view(),
+        name="section_toggle_compact_callouts",
     ),
     path(
         "<uuid:pk>/section/<uuid:section_pk>/subsection/<uuid:subsection_pk>/edit",

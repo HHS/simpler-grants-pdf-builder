@@ -71,6 +71,25 @@ OpDiv, Agency, Opportunity name, Opportunity number and Application deadline `{I
 instructions remain literal values, subject to existing field validation. Replace them
 with real values before using the document. No subject generation is added.
 
+## Related opportunities on the cover page
+
+**Related opportunity numbers** is optional cover-page text, not a labelled
+field in the trailing **Metadata** block. On a Word import, Builder captures the
+contiguous unlabeled text directly below `Opportunity Number:` on the cover page,
+stopping at a blank paragraph, non-paragraph element, or the next labelled field.
+It does not split or validate the text as opportunity numbers or titles.
+
+For a consistent source format, place each related opportunity in its own normal
+Word paragraph. An explicit Word soft line break is also preserved as a newline.
+Commas are retained as source text, not interpreted as separators, because a
+related opportunity title can contain commas. The stored field renders below the
+opportunity number only when it has a value.
+
+New NOFOs expose the optional field even when the source has no related-opportunity
+block. Existing records are not backfilled or exposed by the migration; a matching
+Word re-import extracts the value and exposes the field. See
+[IMPORT-083](IMPORT_RULES.md#import-083--related-opportunities-from-an-unlabeled-word-cover-page-block).
+
 ## Legacy imports and saved records
 
 ### ACL theme selection
