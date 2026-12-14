@@ -92,16 +92,13 @@ class ImportOrchestrationTests(SimpleTestCase):
             for function, (name, result) in transforms.items():
                 module = (
                     "nofos.import_preparation."
-                    if function == "parse_uploaded_file_as_html_string"
-                    else (
-                        "nofos.views."
-                        if function
-                        in {
-                            "add_final_subsection_to_step_3",
-                            "add_line_breaks_to_key_dates_values",
-                        }
-                        else "nofos.content_processing."
-                    )
+                    if function
+                    in {
+                        "parse_uploaded_file_as_html_string",
+                        "add_final_subsection_to_step_3",
+                        "add_line_breaks_to_key_dates_values",
+                    }
+                    else "nofos.content_processing."
                 )
                 stack.enter_context(
                     patch(module + function, side_effect=step(name, result))
@@ -165,7 +162,8 @@ class ImportOrchestrationTests(SimpleTestCase):
             with (
                 self.subTest(function=function),
                 patch(
-                    "nofos.views." + function, side_effect=RuntimeError("postprocess")
+                    "nofos.import_preparation." + function,
+                    side_effect=RuntimeError("postprocess"),
                 ),
                 patch("nofos.views.log_exception") as log,
             ):

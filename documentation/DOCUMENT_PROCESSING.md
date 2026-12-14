@@ -50,8 +50,14 @@ The optional section parser preserves the existing view extension point and
 receives soup and heading level, plus the existing Builder-only consumption
 keywords when that caller opts in. Composer instruction attachment stays
 in the parsing error scope. Step 3 and key-date postprocessing stay outside it.
-Metadata inference, persistence, transactions, auditing, readability snapshots
-and reimport confirmation remain in their existing owners.
+
+Ordinary new Word imports and the local design candidate share
+`prepare_new_word_nofo`, `apply_import_section_defaults`, and
+`create_imported_nofo` in `import_preparation.py`. This shares the new-import
+conversion options, section defaults, heading IDs, standard page breaks and
+metadata inference without sharing the candidate lifecycle, audit events or
+readability checkpoints. The candidate still uses its own text cover and
+conversion provenance. Existing candidates are not re-imported by this change.
 
 For future callers, the timing of draft creation belongs to the workflow.
 Today's manual uploader still saves in the same request. The

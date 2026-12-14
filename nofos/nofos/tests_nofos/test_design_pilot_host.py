@@ -18,6 +18,7 @@ from django.urls import reverse
 from users.models import BloomUser
 
 from nofos import design_pilot_host as host
+from nofos import import_preparation
 from nofos.design_candidate import DesignRequestError
 from nofos.models import DesignPilotCandidate, Nofo
 from nofos.tests_nofos.test_editable_introduction import fy27_docx
@@ -211,6 +212,64 @@ class ConnectedDesignPilotTests(TestCase):
             [name for _, name in expected],
         )
 
+    def test_fy27_word_candidate_matches_ordinary_draft_content(self):
+        self.user.force_password_reset = False
+        self.user.save(update_fields=["force_password_reset"])
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        ).read_bytes()
+        response = self.client.post(
+            reverse("nofos:nofo_import"), {"nofo-import": self.upload()}
+        )
+        self.assertEqual(response.status_code, 302)
+        ordinary = Nofo.objects.get()
+        candidate = self.candidate().nofo
+
+        def content(nofo):
+            return [
+                (
+                    section.name,
+                    section.html_id,
+                    section.html_class,
+                    section.role,
+                    list(
+                        section.subsections.order_by("order").values_list(
+                            "name",
+                            "html_id",
+                            "tag",
+                            "body",
+                            "html_class",
+                            "callout_box",
+                            "callout_style",
+                        )
+                    ),
+                )
+                for section in nofo.sections.order_by("order")
+            ]
+
+        self.assertTrue(
+            ordinary.sections.filter(
+                subsections__name="Important: public information"
+            ).exists()
+        )
+        self.assertEqual(content(candidate), content(ordinary))
+        for field in (
+            "title",
+            "number",
+            "opdiv",
+            "agency",
+            "subagency",
+            "subagency2",
+            "tagline",
+            "author",
+            "application_deadline",
+            "theme",
+            "introductory_page_family",
+            "introductory_content_mode",
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(getattr(candidate, field), getattr(ordinary, field))
+
     def test_duplicate_upload_rejects_invalid_candidate_without_replacing_it(self):
         run = self.candidate()
         updated = host.update_candidate(self.user, run.pk, self.command(run))
@@ -307,13 +366,15 @@ class ConnectedDesignPilotTests(TestCase):
             host.update_candidate(self.user, run.pk, command)
 
     def test_retired_theme_can_be_kept_but_not_reselected(self):
-        suggest = host.suggest_all_nofo_fields
+        suggest = import_preparation.suggest_all_nofo_fields
 
         def legacy_import(nofo, *args, **kwargs):
             suggest(nofo, *args, **kwargs)
             nofo.theme = "portrait-hrsa-blue"
 
-        with patch.object(host, "suggest_all_nofo_fields", side_effect=legacy_import):
+        with patch.object(
+            import_preparation, "suggest_all_nofo_fields", side_effect=legacy_import
+        ):
             run = self.candidate()
         self.assertEqual(run.nofo.theme, "portrait-hrsa-blue")
         choices = host.candidate_capabilities(self.user, run)["choices"]["theme"]
