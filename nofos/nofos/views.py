@@ -191,6 +191,7 @@ from .note_paragraphs import normalize_note_labels
 from .pdf_metadata import PDF_METADATA_FIELDS, is_missing_pdf_metadata_value
 from .pdf_service import PDFGenerationError, generate_nofo_pdf
 from .policy_language import (
+    PLACEHOLDER_PATTERN,
     get_policy_language_export_summary,
     refresh_policy_language_tags,
 )
@@ -435,6 +436,22 @@ def can_prepare_clearance(user):
     )
 
 
+def _clearance_omissions_safe(nofo):
+    # The export omits a whole subsection, never just the matched phrase.
+    # Partial or variable references could hide the author's additions.
+    for section in nofo.sections.all():
+        for subsection in section.subsections.all():
+            if subsection.policy_language_status != "intact":
+                continue
+            slot = subsection.policy_language_slot
+            if slot.match_scope != "whole_subsection" or any(
+                PLACEHOLDER_PATTERN.search(variant.canonical_text)
+                for variant in slot.variants.all()
+            ):
+                return False
+    return True
+
+
 def _clearance_html(upload, group):
     content = prepare_new_word_nofo(upload, capture_debug=False).content
     apply_import_section_defaults(content.sections)
@@ -449,6 +466,8 @@ def _clearance_html(upload, group):
             word_import=True,
         )
         context = clearance_context(nofo)
+        if not _clearance_omissions_safe(nofo):
+            raise ValidationError("Unsafe partial omission", code="partial_omission")
         metrics = (context["clearance_metrics"] or {}).get("metrics", {})
         if any(
             metrics.get(key, {}).get("value") is None
@@ -515,11 +534,17 @@ def prepare_clearance(request):
         is_current=True, variants__isnull=False
     ).exists():
         return form(
-            "Standard language is not configured. Contact Builder support.", 503
+            "Standard language is not configured. Contact Builder support.",
+            503,
         )
     try:
         html = _clearance_html(files[0], request.user.group)
-    except ValidationError:
+    except ValidationError as error:
+        if getattr(error, "code", None) == "partial_omission":
+            return form(
+                "A section may mix standard language with program text. We stopped to avoid hiding it. Keep the original and contact Builder support.",
+                422,
+            )
         return form(
             "We couldn’t read this NOFO. Check the Word headings and required fields, then save a new .docx and try again.",
             422,

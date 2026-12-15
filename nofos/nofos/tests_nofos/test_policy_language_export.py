@@ -149,6 +149,28 @@ class WordClearanceWorkflowTests(TestCase):
         )
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_partial_references_cannot_hide_program_sentences(self):
+        slot = PolicyLanguageSlot.objects.get(name="Application review")
+        first_sentence = self.intact.split(". ")[0] + "."
+        for scope, reference in [
+            ("span_within_subsection", first_sentence),
+            ("whole_subsection", first_sentence + " {program text}"),
+        ]:
+            with self.subTest(scope=scope):
+                slot.match_scope = scope
+                slot.save()
+                slot.variants.update(canonical_text=reference)
+                self.assertContains(
+                    self.client.post(self.url, {"nofo-import": self.upload()}),
+                    "avoid hiding",
+                    status_code=422,
+                )
+        slot.variants.update(canonical_text="An unrelated {program} phrase.")
+        self.assertContains(
+            self.client.post(self.url, {"nofo-import": self.upload()}), self.intact
+        )
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_access_and_kill_switch(self):
         index = reverse("nofos:nofo_index")
         self.assertContains(self.client.get(index), self.url)

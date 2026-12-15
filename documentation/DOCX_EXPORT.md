@@ -24,7 +24,14 @@ Each export template wraps the document in `<div id="download_target">`. GrabzIt
 [Prepare for clearance](EDITOR_TASKS.md#task-prepare-clearance) is a separate
 entry point, not a switch for saved NOFO exports. Verify the active policy
 slots and variants against approved language and install the pinned metrics
-package. Enable `HHS_NOFO_CLEARANCE_PILOT_ENABLED` in Constance (default off)
+package. The public FY27 data module is empty. Confirm approved references
+in the target database; don't substitute demo wording. If an omission uses
+a phrase-only slot or a slot with placeholder variants, the pilot stops:
+the existing export would remove the whole subsection, potentially hiding
+program text. Use the original for review and ask support to check the
+reference. Unrelated slots do not block the upload. The saved export is unchanged.
+
+Enable `HHS_NOFO_CLEARANCE_PILOT_ENABLED` in Constance (default off)
 only for a supervised superuser pilot. Leave `HHS_NOFO_POLICY_EXPORT_ENABLED`
 unchanged. Turn the pilot off to hide the link and block direct GETs and POSTs,
 including forms already open. No restart is needed.
