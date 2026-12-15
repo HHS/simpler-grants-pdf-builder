@@ -1003,7 +1003,10 @@ title spacing and wrapping on desktop and narrow layouts.
 follows **Word downloads** for Bloom metrics viewers. Both links follow
 the dashboard’s OpDiv selection. Reuse the Reports eyebrow, back link and
 heading include. The reporting group selector separates internal testing
-from agency activity. Keep the weekly table in a labeled, keyboard-scrollable
+from agency activity. Match the unboxed summaries on Word downloads and
+Readability Checker usage. Stack each small heading, large count and supporting
+text vertically. The two columns stack on mobile.
+Keep the weekly table in a labeled, keyboard-scrollable
 region on narrow screens.
 
 ## Standalone results pages and actions
