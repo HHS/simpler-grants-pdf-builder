@@ -1,8 +1,17 @@
 {% load tz %}
+<p>&nbsp;</p> <!-- remove this if grabzit fixes their issue -->
+<table class="policy-export-watermark">
+  <tr>
+    <td>
+      <strong>PRE-DECISIONAL — FOR OMB/DEPARTMENTAL REVIEW ONLY. NOT THE OFFICIAL SUBMISSION COPY. NOT FOR PUBLICATION.</strong>
+      Abbreviated version generated to support review under HHS's NOFO clearance process. Formatting may not fully reflect the original NOFO due to this abbreviated export process; consult the {% if clearance_upload %}original Word document{% else %}full PDF version{% endif %} for the authoritative content and layout.
+    </td>
+  </tr>
+</table>
 <div class="clearance-summary">
   <h2>Clearance Review Summary</h2>
   <p class="text-italic">
-    Generated from NOFO Builder's current revision, last updated
+    {% if clearance_upload %}Generated from the uploaded Word document on{% else %}Generated from NOFO Builder's current revision, last updated{% endif %}
     {{ nofo.updated|timezone:"America/New_York"|date:"N j, Y, g:i a" }} ET. This is a NOFO Builder-generated aid
     for this review pass, not a substitute for the official NOFO Summary
     Template still required as part of the Departmental/OMB clearance
@@ -72,3 +81,4 @@
     {% endif %}
   </ul>
 </div>
+<span class="page-break"></span>

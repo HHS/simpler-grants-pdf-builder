@@ -54,6 +54,7 @@ def get_sections_and_subsections_from_soup(
 def process_document_content(
     html,
     *,
+    capture_debug=True,
     section_parser=None,
     builder_import=False,
     extract_scoped_tagline=False,
@@ -67,6 +68,6 @@ def process_document_content(
         builder_import=builder_import,
         extract_scoped_tagline=extract_scoped_tagline,
         editable_intro=editable_intro,
-        debug_capture=capture_debug_soup if settings.DEBUG else None,
+        debug_capture=capture_debug_soup if settings.DEBUG and capture_debug else None,
         metadata_trace=metadata_trace,
     )

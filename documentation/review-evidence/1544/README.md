@@ -1,0 +1,36 @@
+# Prepare for clearance — #1544
+
+December 15, 2026 · `codex/clearance-1544` based on `2e5a4d7f` · local
+Django, SQLite, Chromium and hhs-nofo-metrics 0.8.1. See the
+[pilot guide](../../DOCX_EXPORT.md#prepare-for-clearance-pilot).
+
+## Local evidence
+
+The same superuser opened the NOFO list menu with the pilot [off](before.png)
+and [on](after.png). On the [dev form](form.png), submitting without a file
+showed an [inline error at 390 px](error.png). Retrying with the repository's
+`full_fy27.docx` showed the [abbreviated review](result.png). The policy
+references are test data, chosen to exercise one omission, two flags, a
+missing requirement and unchanged program content. The [download form](download.png)
+is a local rendering of the production action, not a deployed capture.
+
+The signed-in test client also processed two local Announcement Module
+exports. All three inputs rendered four metric rows without a remaining
+NOFO or converter call. This is a smoke test, not verification that every
+division's wording is configured. No source documents are included here.
+
+Reproduce the automated checks from `nofos/` with
+`poetry run python manage.py test nofos.tests_nofos.test_policy_language_export.WordClearanceWorkflowTests`.
+The conversion client is mocked: these tests check the HTML sent to it,
+the returned attachment handling and access controls, not Word layout.
+
+## Still to verify
+
+1. In dev, verify both source types against reviewed policy variants. Confirm
+   the summary, metrics, notices, flags, retained content and HTML-only mode.
+2. In an authorized production pilot, verify tester and non-tester access,
+   including direct requests. Use only synthetic examples of both input types.
+   Open both downloads in Word; compare first-page metrics, pagination,
+   notices, flags, missing language and retained text to the expected results.
+3. Disable the pilot, retry a previously open form and check the normal
+   export is unchanged. Broader rollout requires a separate decision.

@@ -556,6 +556,7 @@ document pages keep their own toolbar headers; see
 | **Home** (`index`) | Everyone | All NOFOs and other `nofos:` pages |
 | **Compare** | Signed-in users | `compare:` pages |
 | **Readability Checker** | Signed-in users, while `checker_access()` allows them | The checker |
+| **Prepare for clearance** | Active superusers while the [pilot](DOCX_EXPORT.md#prepare-for-clearance-pilot) is enabled | Clearance upload |
 | **Admin** | Superusers | — |
 | **Account** (with email) / **Sign in** | Signed in / signed out | `users:` pages |
 

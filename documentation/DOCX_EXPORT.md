@@ -19,6 +19,34 @@ Full-document Word downloads use `generate_docx_download_response` in [`nofos/bl
 
 Each export template wraps the document in `<div id="download_target">`. GrabzIt converts only that element (`targetElement = "#download_target"`), so the page header, navigation and buttons are left out of the Word file.
 
+### Prepare for clearance pilot
+
+[Prepare for clearance](EDITOR_TASKS.md#task-prepare-clearance) is a separate
+entry point, not a switch for saved NOFO exports. Verify the active policy
+slots and variants against approved language and install the pinned metrics
+package. Enable `HHS_NOFO_CLEARANCE_PILOT_ENABLED` in Constance (default off)
+only for a supervised superuser pilot. Leave `HHS_NOFO_POLICY_EXPORT_ENABLED`
+unchanged. Turn the pilot off to hide the link and block direct GETs and POSTs,
+including forms already open. No restart is needed.
+
+`nofos:prepare_clearance` accepts a single Word file. Builder uses the normal
+Word parser and temporarily creates the related objects in a transaction,
+then rolls back before conversion. There is no saved draft or readability
+checkpoint. The summary measures the imported NOFO before omissions using
+the existing clearance fields (including Reading Ease, not the standalone
+report's words per sentence). The pilot requires all four values and configured
+standard language. Only recognized matches are abbreviated.
+
+Dev (`ENVIRONMENT=infra-dev` or `dev`) and local debug show the rendered
+HTML only. Production (`prod`) requires the existing allowed host and credentials.
+The pilot sends **the entire abbreviated review HTML**, including program
+content and the export stylesheet, directly to GrabzIt using
+`generate_html_docx_download_response`. Unlike saved NOFO exports, it sends
+no session cookies or callback URL. The provider may cache the DOCX.
+Optional download accounting uses `nofo_clearance` without a saved NOFO.
+
+Before expanding access, follow the [pilot verification steps](review-evidence/1544/README.md).
+
 ### Readability metrics reports
 
 The Readability Checker’s **Download Word** action and the NOFO Builder
@@ -260,6 +288,9 @@ Any change to these files triggers the check:
 - `nofos/nofos/readability_word_export.py`
 - `nofos/composer/templates/composer/composer_export.html`
 - `nofos/composer/templates/composer/writer/docx_export.html`
+- `nofos/nofos/templates/nofos/clearance_document.html`
+- `nofos/nofos/templates/nofos/prepare_clearance.html`
+- `nofos/nofos/templates/nofos/includes/nofo_export_clearance_summary.html`
 - `nofos/nofos/templates/nofos/includes/nofo_export_document.html`
 - `nofos/nofos/templates/nofos/nofo_export.html`
 - `nofos/nofos/templatetags/truncate_anchor_links_for_docx.py`

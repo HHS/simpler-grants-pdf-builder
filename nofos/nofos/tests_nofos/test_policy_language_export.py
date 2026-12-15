@@ -1,9 +1,11 @@
 import re
+from pathlib import Path
 from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 from constance.test import override_config
 from django.contrib.staticfiles import finders
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -16,9 +18,175 @@ from nofos.models import (
     Section,
     Subsection,
 )
-from nofos.nofo import _build_document
+from nofos.nofo import WORD_DOCUMENT_CONTENT_TYPE, _build_document
 from nofos.readability import ReadabilityMetricsUnavailable
 from nofos.views import duplicate_nofo
+
+
+@override_settings(
+    DEPLOYMENT_ENVIRONMENT="infra-dev",
+    GRABZIT_WORD_EXPORT_ALLOWED_HOSTS=("testserver",),
+    GRABZIT_APPLICATION_KEY="test",
+    GRABZIT_APPLICATION_SECRET="test",
+)
+class WordClearanceWorkflowTests(TestCase):
+    """Exercise the existing upload and clearance rendering together (#1544)."""
+
+    def setUp(self):
+        self.url = reverse("nofos:prepare_clearance")
+        self.user = BloomUser.objects.create_user(
+            email="review@example.com",
+            password=None,
+            group="bloom",
+            force_password_reset=False,
+        )
+        self.user.is_superuser = True
+        self.user.save()
+        self.client.force_login(self.user)
+        self.intact = (
+            "The fictional review team checks eligibility before it scores the work plan. "
+            "It considers whether the project can start on time and reach the intended audience."
+        )
+        self.prior = (
+            "In this practice example, a funding decision follows the internal review. "
+            "A recommendation is not permission to start work."
+        )
+        for name, text, current in [
+            ("Application review", self.intact, True),
+            ("Selection", self.prior, False),
+            ("Selection", "Current selection language.", True),
+            ("Eligibility", "Current eligibility language.", True),
+            ("Missing requirement", "Required language.", True),
+        ]:
+            slot = PolicyLanguageSlot.objects.create(
+                slot_key=name.lower().replace(" ", "-"),
+                name=name,
+                slot_type="fixed",
+                template_version="v2" if current else "v1",
+                is_current=current,
+                required=True,
+            )
+            PolicyLanguageVariant.objects.create(slot=slot, canonical_text=text)
+
+        self.source = (
+            Path(__file__).resolve().parents[1] / "fixtures/design_pilot/full_fy27.docx"
+        )
+
+    def upload(self):
+        return SimpleUploadedFile(
+            self.source.name,
+            self.source.read_bytes(),
+            content_type=WORD_DOCUMENT_CONTENT_TYPE,
+        )
+
+    @override_config(
+        HHS_NOFO_CLEARANCE_PILOT_ENABLED=True, HHS_NOFO_POLICY_EXPORT_ENABLED=False
+    )
+    @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
+    def test_word_to_clearance_html_without_conversion(self, converter):
+        self.assertContains(self.client.get(self.url), "View HTML")
+        response = self.client.post(self.url, {"nofo-import": self.upload()})
+        self.assertEqual(response.status_code, 200)
+        document = BeautifulSoup(response.content, "html.parser").select_one(
+            "#download_target"
+        )
+        summary = document.select_one(".clearance-summary").get_text(" ", strip=True)
+        self.assertIn("Readability metrics", summary)
+        self.assertIn("Total Words", summary)
+        self.assertEqual(len(document.select(".clearance-summary-table tr")), 5)
+        self.assertIn("original Word document", document.get_text())
+        self.assertIn("Missing requirement", summary)
+        text = document.get_text(" ", strip=True)
+        self.assertNotIn(self.intact, text)
+        self.assertIn("omitted from this abbreviated review copy", text)
+        self.assertIn(self.prior, text)
+        self.assertIn("matches a prior version of Selection", text)
+        self.assertIn("corresponds to Eligibility", text)
+        self.assertIn("Public libraries and local public agencies can apply", text)
+        self.assertIn("Describe how you will identify the workshop topics", text)
+        self.assertFalse(Nofo.objects.exists())
+        self.assertIn("no-store", response["Cache-Control"])
+        converter.assert_not_called()
+
+        self.client.post(reverse("nofos:nofo_import"), {"nofo-import": self.upload()})
+        url = reverse("nofos:nofo_export", args=[Nofo.objects.get().pk])
+        self.assertContains(self.client.get(url, {"policy_stripped": "1"}), self.intact)
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    @override_settings(DEPLOYMENT_ENVIRONMENT="prod", IS_PROD=True)
+    @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
+    def test_word_download_posts_only_document_and_keeps_no_draft(self, converter):
+        self.assertContains(self.client.get(self.url), "Download for Clearance")
+        converter.return_value.SaveTo.return_value = self.source.read_bytes()
+        response = self.client.post(self.url, {"nofo-import": self.upload()})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(".docx", response["Content-Disposition"])
+        html = converter.return_value.HTMLToDOCX.call_args.args[0]
+        self.assertIn("Readability metrics", html)
+        self.assertIn("clearance-summary", html)
+        self.assertNotIn(self.intact, html)
+        self.assertNotIn(self.user.email, html)
+        converter.return_value.SetCookie.assert_not_called()
+        self.assertFalse(Nofo.objects.exists())
+        with override_settings(GRABZIT_WORD_EXPORT_ALLOWED_HOSTS=()):
+            response = self.client.post(self.url, {"nofo-import": self.upload()})
+            self.assertEqual(response.status_code, 503)
+        converter.assert_called_once()
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_no_policy_reference_or_unknown_environment(self):
+        with override_settings(DEPLOYMENT_ENVIRONMENT="staging"):
+            self.assertContains(
+                self.client.post(self.url, {"nofo-import": self.upload()}),
+                "Word download is unavailable",
+                status_code=503,
+            )
+        PolicyLanguageSlot.objects.update(is_current=False)
+        self.assertContains(
+            self.client.post(self.url, {"nofo-import": self.upload()}),
+            "Standard language is not configured",
+            status_code=503,
+        )
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_access_and_kill_switch(self):
+        index = reverse("nofos:nofo_index")
+        self.assertContains(self.client.get(index), self.url)
+        with override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=False):
+            self.assertNotContains(self.client.get(index), self.url)
+            self.assertEqual(self.client.get(self.url).status_code, 404)
+            self.assertEqual(self.client.post(self.url).status_code, 404)
+        self.user.is_superuser = False
+        self.user.save()
+        self.assertNotContains(self.client.get(index), self.url)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.post(self.url).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_bad_input_and_missing_metrics(self):
+        self.assertContains(
+            self.client.post(self.url), "Choose one Word", status_code=400
+        )
+        bad = SimpleUploadedFile(
+            "broken.docx", b"bad", content_type=WORD_DOCUMENT_CONTENT_TYPE
+        )
+        self.assertContains(
+            self.client.post(self.url, {"nofo-import": bad}),
+            "Check the Word headings",
+            status_code=422,
+        )
+        with patch(
+            "nofos.views.analyze_nofo_readability",
+            side_effect=ReadabilityMetricsUnavailable,
+        ):
+            self.assertContains(
+                self.client.post(self.url, {"nofo-import": self.upload()}),
+                "all four metrics",
+                status_code=422,
+            )
+        self.assertFalse(Nofo.objects.exists())
 
 
 class PolicyLanguageImportTaggingTests(TestCase):

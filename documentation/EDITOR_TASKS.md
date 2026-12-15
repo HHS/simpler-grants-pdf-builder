@@ -113,6 +113,7 @@ is needed, contact the SimplerNOFOs team.
 
 **Notes**
 
+- To prepare a review copy without creating a draft, see [Prepare for clearance](#task-prepare-clearance).
 - If you only need readability scores, use the **Readability Checker** link
   above the import field when available. See [Check Word or PDF
   readability](#task-readability-upload).
@@ -1111,6 +1112,24 @@ manual checkpoint. Historical results remain available after measurement-version
 changes; compare version/profile information before treating a score difference
 as a content change. Automatic saves are best effort: an import or download can
 succeed even if metrics could not be saved. See [readability metrics](readability/READABILITY_METRICS.md).
+
+<a id="task-prepare-clearance"></a>
+
+### TASK-PREPARE-CLEARANCE — Prepare a Word NOFO for HHS and OMB review
+
+**Starting point:** Signed in as a superuser while the [clearance pilot](DOCX_EXPORT.md#prepare-for-clearance-pilot) is on.
+
+1. Open **Menu → Prepare for clearance**. Choose a finished FY27 Word NOFO
+   or a GrantSolutions Announcement Module Word export (`.docx`).
+2. In production, select **Download for Clearance**. In dev, select **View HTML**
+   to inspect the content only. No draft appears in **All NOFOs**.
+3. Check the summary, metrics and notices against the original. Matching
+   standard language is abbreviated. Review changed, older and missing language.
+   Unflagged text isn’t necessarily new or approved. This copy does not replace
+   the official NOFO Summary Template or send anything to reviewers.
+4. If Builder can’t read the file, check the headings and required fields,
+   save a fresh Word copy and reselect it. For unavailable downloads or
+   missing configuration, contact Builder support.
 
 <a id="task-readability-upload"></a>
 

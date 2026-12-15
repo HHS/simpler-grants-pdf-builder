@@ -20,6 +20,8 @@ from bloom_nofos.logs import log_exception
 from bloom_nofos.utils import (
     cast_to_boolean,
     generate_docx_download_response,
+    generate_html_docx_download_response,
+    is_grabzit_word_export_enabled,
     with_word_download_outcome,
 )
 from bloom_nofos.views import checker_access
@@ -39,11 +41,13 @@ from django.db.models import Q, prefetch_related_objects
 from django.forms.models import model_to_dict
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils import dateformat, dateparse, timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -136,6 +140,7 @@ from .models import (
     ImportAttempt,
     Nofo,
     NofoReadabilityCheckpoint,
+    PolicyLanguageSlot,
     Section,
     Subsection,
 )
@@ -198,6 +203,7 @@ from .readability import (
     save_automatic_checkpoint,
 )
 from .readability_history import checkpoint_rows
+from .readability_upload_limits import MIB, WORD_UPLOAD_BYTES
 from .readability_word_export import (
     add_builder_report_header,
     builder_salt,
@@ -407,6 +413,145 @@ class NofosDetailView(DetailView):
         return context
 
 
+def clearance_context(nofo):
+    # Recheck current wording even if import-time tagging was off or is stale.
+    prefetch_related_objects([nofo], "sections__subsections")
+    refresh_policy_language_tags(nofo)
+    summary = get_policy_language_export_summary(nofo)
+    try:
+        metrics = analyze_nofo_readability(nofo)
+    except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
+        # Saved NOFOs still support the historical summary without metrics.
+        metrics = None
+    return {"clearance_summary": summary, "clearance_metrics": metrics}
+
+
+def can_prepare_clearance(user):
+    return (
+        user.is_authenticated
+        and user.is_active
+        and user.is_superuser
+        and config.HHS_NOFO_CLEARANCE_PILOT_ENABLED
+    )
+
+
+def _clearance_html(upload, group):
+    content = prepare_new_word_nofo(upload, capture_debug=False).content
+    apply_import_section_defaults(content.sections)
+    # The existing templates and matcher traverse saved related objects.
+    # Roll back the entire graph before any network call, including on errors.
+    with transaction.atomic():
+        nofo = create_imported_nofo(
+            soup=content.soup,
+            sections=content.sections,
+            group=group,
+            imported_tagline=content.imported_tagline,
+            word_import=True,
+        )
+        context = clearance_context(nofo)
+        metrics = (context["clearance_metrics"] or {}).get("metrics", {})
+        if any(
+            metrics.get(key, {}).get("value") is None
+            for key in (
+                "word_count",
+                "flesch_reading_ease",
+                "flesch_kincaid_grade_level",
+                "passive_sentence_percentage",
+            )
+        ):
+            raise ReadabilityMetricsUnavailable
+        if nofo.introductory_page_family:
+            context.update(get_nofo_document_context(nofo))
+        context.update(
+            nofo=nofo,
+            clearance_upload=True,
+            strip_policy_language=True,
+            export_css=(
+                settings.BASE_DIR / "bloom_nofos/static/theme-export.css"
+            ).read_text(),
+        )
+        html = render_to_string("nofos/clearance_document.html", context)
+        transaction.set_rollback(True)
+    return html
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def prepare_clearance(request):
+    if not can_prepare_clearance(request.user):
+        raise Http404
+    preview = settings.DEPLOYMENT_ENVIRONMENT in {"dev", "infra-dev"} or (
+        not settings.DEPLOYMENT_ENVIRONMENT and settings.DEBUG and not settings.IS_PROD
+    )
+
+    def form(error=None, status=200):
+        return render(
+            request,
+            "nofos/prepare_clearance.html",
+            {"preview": preview, "error": error},
+            status=status,
+        )
+
+    if request.method == "GET":
+        return form()
+    started = time.monotonic()
+    files = request.FILES.getlist("nofo-import")
+    if (
+        len(files) != 1
+        or not files[0].name.lower().endswith(".docx")
+        or files[0].content_type != WORD_DOCUMENT_CONTENT_TYPE
+    ):
+        return form("Choose one Word document (.docx).", 400)
+    if files[0].size > WORD_UPLOAD_BYTES:
+        return form(
+            f"Choose a Word document no larger than {WORD_UPLOAD_BYTES // MIB} MB.", 400
+        )
+    if not preview and (
+        settings.DEPLOYMENT_ENVIRONMENT != "prod"
+        or not is_grabzit_word_export_enabled(request.get_host())
+    ):
+        return form("Word download is unavailable. Contact Builder support.", 503)
+    if not PolicyLanguageSlot.objects.filter(
+        is_current=True, variants__isnull=False
+    ).exists():
+        return form(
+            "Standard language is not configured. Contact Builder support.", 503
+        )
+    try:
+        html = _clearance_html(files[0], request.user.group)
+    except ValidationError:
+        return form(
+            "We couldn’t read this NOFO. Check the Word headings and required fields, then save a new .docx and try again.",
+            422,
+        )
+    except ReadabilityMetricsUnavailable:
+        return form(
+            "We couldn’t calculate all four metrics. Check that the file contains complete sentences, then try again or contact Builder support.",
+            422,
+        )
+    if not can_prepare_clearance(request.user):
+        raise Http404
+    if preview:
+        return HttpResponse(
+            html,
+            headers={
+                "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+            },
+        )
+    response = generate_html_docx_download_response(
+        request=request, html=html, filename_base="NOFO clearance review"
+    )
+    record_word_download(
+        request, source="nofo_clearance", response=response, started=started
+    )
+    if response.status_code != 200:
+        return form(
+            "We couldn’t create the Word file. Select the document and try again or contact Builder support.",
+            response.status_code,
+        )
+    return response
+
+
 class NOFOsExportView(DetailView):
     model = Nofo
     template_name = "nofos/nofo_export.html"
@@ -436,24 +581,7 @@ class NOFOsExportView(DetailView):
         )
 
         if context["strip_policy_language"]:
-            # Recompute fresh against current content before rendering -
-            # never trust the status stored at import time here, since a
-            # subsection edit, a "Duplicate NOFO," or a later canonical
-            # slot revision can all leave it stale. See
-            # refresh_policy_language_tags for why.
-            prefetch_related_objects([self.object], "sections__subsections")
-            refresh_policy_language_tags(self.object)
-
-            context["clearance_summary"] = get_policy_language_export_summary(
-                self.object
-            )
-            try:
-                context["clearance_metrics"] = analyze_nofo_readability(self.object)
-            except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
-                # Not fatal to the export - the summary section just omits the
-                # metrics table when the optional package isn't installed or
-                # can't analyze this revision.
-                context["clearance_metrics"] = None
+            context.update(clearance_context(self.object))
 
         return context
 

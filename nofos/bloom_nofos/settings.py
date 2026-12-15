@@ -744,7 +744,8 @@ CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 
 # Trusted deployment metadata, not a Host header or an administrator toggle.
 # This diagnostic is inert when ENVIRONMENT is missing or is not infra-dev.
-READABILITY_OBSERVATION_ENVIRONMENT = env.str("ENVIRONMENT", default="")
+DEPLOYMENT_ENVIRONMENT = env.str("ENVIRONMENT", default="")
+READABILITY_OBSERVATION_ENVIRONMENT = DEPLOYMENT_ENVIRONMENT
 
 CONSTANCE_CONFIG = {
     "HHS_NOFO_DESIGN_REPLAY_ENABLED": (
@@ -822,6 +823,11 @@ CONSTANCE_CONFIG = {
     "WORD_IMPORT_STRICT_MODE": (
         False,
         "In strict mode, unhandled formatting in a .docx file throws an exception and prints the failure message to the screen.",
+        bool,
+    ),
+    "HHS_NOFO_CLEARANCE_PILOT_ENABLED": (
+        False,
+        "Prepare for clearance: active superusers only. Configure current policy language and readability metrics first. Dev shows HTML only; production needs approved Word export credentials and host. Turn off to stop uploads without changing saved NOFO exports.",
         bool,
     ),
     "HHS_NOFO_POLICY_EXPORT_ENABLED": (
