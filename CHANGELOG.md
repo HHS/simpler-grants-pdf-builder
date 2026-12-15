@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.73.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.72.0...nofos-v3.73.0) (2026-12-15)
+
+
+### Features
+
+* import Word and design settings in one Builder step ([#1520](https://github.com/HHS/simpler-grants-pdf-builder/issues/1520)) ([e960751](https://github.com/HHS/simpler-grants-pdf-builder/commit/e960751fd943526875ecc2b661ef5d72ea338336))
+* replay design settings on a fresh Word import ([#1517](https://github.com/HHS/simpler-grants-pdf-builder/issues/1517)) ([85f52d9](https://github.com/HHS/simpler-grants-pdf-builder/commit/85f52d980dbb3e0a51ef77208e7ffa8429aad372))
+* review one suggested internal link repair in the imported draft ([#1521](https://github.com/HHS/simpler-grants-pdf-builder/issues/1521)) ([0d1b34d](https://github.com/HHS/simpler-grants-pdf-builder/commit/0d1b34db771a0247c546fd85e55b75fa0c7ddaf9))
+* show H2 beside section headings on the NOFO edit page ([#1543](https://github.com/HHS/simpler-grants-pdf-builder/issues/1543)) ([bbabac5](https://github.com/HHS/simpler-grants-pdf-builder/commit/bbabac5b231347cadd498be134b89878f1708290))
+* show targets on readability trend charts ([#1541](https://github.com/HHS/simpler-grants-pdf-builder/issues/1541)) ([b90c7c3](https://github.com/HHS/simpler-grants-pdf-builder/commit/b90c7c3bbf77caf636e54e0d5fb03a49620904ac))
+
+
+### Bug Fixes
+
+* align appendix action menu styling ([#1534](https://github.com/HHS/simpler-grants-pdf-builder/issues/1534)) ([4cdc1aa](https://github.com/HHS/simpler-grants-pdf-builder/commit/4cdc1aae989e37c744bbd7635a97e59121f43a64))
+* align values and descriptions in readability portfolio cards ([#1542](https://github.com/HHS/simpler-grants-pdf-builder/issues/1542)) ([184a71a](https://github.com/HHS/simpler-grants-pdf-builder/commit/184a71a8016c5585fb0b0168b36198567f861362))
+* restore spacing above the first H3 after PDF body content ([#1537](https://github.com/HHS/simpler-grants-pdf-builder/issues/1537)) ([056a641](https://github.com/HHS/simpler-grants-pdf-builder/commit/056a641ffcd73a23934f3b4b998e9deab475a78f))
+* use ordinary Word import rules for design candidates ([#1516](https://github.com/HHS/simpler-grants-pdf-builder/issues/1516)) ([93f9c2f](https://github.com/HHS/simpler-grants-pdf-builder/commit/93f9c2fbbad96df0c649d824c03ec680f632d98d))
+
+
+### Documentation
+
+* illustrate a NOFO Builder rich-text editor ([#1535](https://github.com/HHS/simpler-grants-pdf-builder/issues/1535)) ([45b3fb1](https://github.com/HHS/simpler-grants-pdf-builder/commit/45b3fb14345d71f873fbe82f6dfed3ecab55c5b1))
+
+
+### Miscellaneous Chores
+
+* bump the python-minor-and-patch group with 2 updates ([#1539](https://github.com/HHS/simpler-grants-pdf-builder/issues/1539)) ([04a92c1](https://github.com/HHS/simpler-grants-pdf-builder/commit/04a92c11b25951dfe79d0c4c6f69cf793a037a9b))
+
+
+### Code Refactoring
+
+* separate NOFO upload preparation from saving ([#1500](https://github.com/HHS/simpler-grants-pdf-builder/issues/1500)) ([801bd94](https://github.com/HHS/simpler-grants-pdf-builder/commit/801bd94f987971e602a5c114b29498fd5d1c1bbe))
+
 ## [3.72.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.71.0...nofos-v3.72.0) (2026-12-13)
 
 
