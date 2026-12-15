@@ -431,13 +431,15 @@ class ReadabilityOverviewTests(TestCase):
             response.content.decode(),
         )
         self.assertIn("<summary><span>View monthly data", response.content.decode())
-        summary_cards = soup.select(".grid-row.grid-gap-2 .height-full")
+        summary_cards = soup.select(".portfolio-summary > div")
         self.assertEqual(len(summary_cards), 4)
         for card in summary_cards:
-            self.assertIsNotNone(card.select_one(".font-sans-2xs.text-bold"))
-            self.assertIsNotNone(
-                card.select_one(".font-heading-lg.line-height-sans-2.margin-top-05")
-            )
+            label, value, detail = card.find_all("div", recursive=False)
+            self.assertIn("text-bold", label["class"])
+            self.assertIn("font-heading-lg", value["class"])
+            self.assertIn("line-height-sans-2", value["class"])
+            self.assertIn("margin-top-05", value["class"])
+            self.assertIn("text-base-dark", detail["class"])
 
     def test_report_respects_the_opdiv_filter_for_summary_and_rows(self):
         self.checkpoint(value=200)
