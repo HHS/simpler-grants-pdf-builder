@@ -1127,7 +1127,8 @@ succeed even if metrics could not be saved. See [readability metrics](readabilit
    standard language is abbreviated. Review changed, older and missing language.
    Unflagged text isn’t necessarily new or approved. This copy does not replace
    the official NOFO Summary Template or send anything to reviewers.
-4. If Builder can’t read the file, check the headings and required fields,
+4. Follow any notices about retained instruction boxes or list numbering.
+   If Builder can’t read the file, check the headings, opportunity name and number,
    save a fresh Word copy and reselect it. If a notice says program text
    could be hidden, keep the original and contact support. For unavailable downloads or
    missing configuration, contact Builder support.

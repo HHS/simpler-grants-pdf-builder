@@ -49,6 +49,10 @@
     </table>
   {% endif %}
 
+  {% if clearance_warnings %}
+    <h3>Check against the original Word document</h3>
+    <ul>{% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+  {% endif %}
   <h3>Department Governance language handling</h3>
   <ul>
     <li>

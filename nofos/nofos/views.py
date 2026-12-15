@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import time
 import uuid
 from contextlib import nullcontext
@@ -72,6 +73,7 @@ from .audits import (
     get_audit_events_page,
     safe_get_changed_fields,
 )
+from .content_processing import DEFAULT_NOFO_OPPORTUNITY_NUMBER
 from .design_candidate import DesignRequestError
 from .document_processing import get_sections_and_subsections_from_soup
 from .email_link_warnings import find_email_link_warnings
@@ -453,18 +455,36 @@ def _clearance_omissions_safe(nofo):
 
 
 def _clearance_html(upload, group):
-    content = prepare_new_word_nofo(upload, capture_debug=False).content
+    prepared = prepare_new_word_nofo(upload, capture_debug=False)
+    content = prepared.content
     apply_import_section_defaults(content.sections)
     # The existing templates and matcher traverse saved related objects.
     # Roll back the entire graph before any network call, including on errors.
     with transaction.atomic():
-        nofo = create_imported_nofo(
-            soup=content.soup,
-            sections=content.sections,
-            group=group,
-            imported_tagline=content.imported_tagline,
-            word_import=True,
-        )
+        try:
+            nofo = create_imported_nofo(
+                soup=content.soup,
+                sections=content.sections,
+                group=group,
+                imported_tagline=content.imported_tagline,
+                word_import=True,
+            )
+        except ValueError:
+            # Heading ID generation can reject punctuation-only headings.
+            raise ValidationError(
+                "Invalid Word heading", code="invalid_heading"
+            ) from None
+        # Ordinary imports confirm these temporary values in the editor. This
+        # one-step export must never present them as source metadata.
+        if (
+            not nofo.title
+            or re.fullmatch(r"NOFO: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", nofo.title)
+            or not nofo.number
+            or nofo.number == DEFAULT_NOFO_OPPORTUNITY_NUMBER
+        ):
+            raise ValidationError(
+                "Missing opportunity details", code="missing_opportunity"
+            )
         context = clearance_context(nofo)
         if not _clearance_omissions_safe(nofo):
             raise ValidationError("Unsafe partial omission", code="partial_omission")
@@ -484,6 +504,7 @@ def _clearance_html(upload, group):
         context.update(
             nofo=nofo,
             clearance_upload=True,
+            clearance_warnings=prepared.review_warnings + prepared.list_review_warnings,
             strip_policy_language=True,
             export_css=(
                 settings.BASE_DIR / "bloom_nofos/static/theme-export.css"
@@ -530,6 +551,14 @@ def prepare_clearance(request):
         or not is_grabzit_word_export_enabled(request.get_host())
     ):
         return form("Word download is unavailable. Contact Builder support.", 503)
+    if (
+        not preview
+        and PolicyLanguageSlot.objects.filter(slot_key__startswith="DEMO-").exists()
+    ):
+        return form(
+            "Demo language is configured. Contact Builder support before preparing a clearance copy.",
+            503,
+        )
     if not PolicyLanguageSlot.objects.filter(
         is_current=True, variants__isnull=False
     ).exists():
@@ -540,6 +569,16 @@ def prepare_clearance(request):
     try:
         html = _clearance_html(files[0], request.user.group)
     except ValidationError as error:
+        if getattr(error, "code", None) == "missing_opportunity":
+            return form(
+                "Check that “Opportunity name:” and “Opportunity number:” are filled in on the first page, then upload the Word file again.",
+                422,
+            )
+        if getattr(error, "code", None) == "invalid_heading":
+            return form(
+                "Give each section heading a name with letters or numbers, then upload the Word file again.",
+                422,
+            )
         if getattr(error, "code", None) == "partial_omission":
             return form(
                 "A section may mix standard language with program text. We stopped to avoid hiding it. Keep the original and contact Builder support.",

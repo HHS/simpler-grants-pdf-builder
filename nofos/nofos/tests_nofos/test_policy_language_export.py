@@ -1,6 +1,8 @@
 import re
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
 from constance.test import override_config
@@ -11,6 +13,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
+from nofos.import_preparation import prepare_new_word_nofo
 from nofos.models import (
     Nofo,
     PolicyLanguageSlot,
@@ -132,6 +135,48 @@ class WordClearanceWorkflowTests(TestCase):
             response = self.client.post(self.url, {"nofo-import": self.upload()})
             self.assertEqual(response.status_code, 503)
         converter.assert_called_once()
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    @override_settings(DEPLOYMENT_ENVIRONMENT="prod")
+    @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
+    def test_invalid_word_and_mixed_demo_policy_never_reach_conversion(self, converter):
+        for field, replacement, message in [
+            (b"Opportunity name:", b"Missing name:", "Opportunity name:"),
+            (b"Opportunity number:", b"Missing number:", "Opportunity number:"),
+            (b"Step 1: Review the Opportunity", b"???", "letters or numbers"),
+        ]:
+            with self.subTest(field=field):
+                stream = BytesIO()
+                with ZipFile(self.source) as original, ZipFile(stream, "w") as changed:
+                    for item in original.infolist():
+                        data = original.read(item)
+                        if item.filename == "word/document.xml":
+                            data = data.replace(field, replacement)
+                        changed.writestr(item, data)
+                upload = SimpleUploadedFile(
+                    self.source.name,
+                    stream.getvalue(),
+                    content_type=WORD_DOCUMENT_CONTENT_TYPE,
+                )
+                response = self.client.post(self.url, {"nofo-import": upload})
+                self.assertContains(response, message, status_code=422)
+                self.assertFalse(Nofo.objects.exists())
+        PolicyLanguageSlot.objects.filter(name="Eligibility").update(
+            slot_key="DEMO-001"
+        )
+        response = self.client.post(self.url, {"nofo-import": self.upload()})
+        self.assertContains(response, "Demo language", status_code=503)
+        converter.assert_not_called()
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_actionable_import_warnings_reach_the_review_copy(self):
+        prepared = prepare_new_word_nofo(self.upload())
+        prepared.review_warnings = ("Check retained boxes.",)
+        prepared.list_review_warnings = ("Check numbering.",)
+        with patch("nofos.views.prepare_new_word_nofo", return_value=prepared):
+            response = self.client.post(self.url, {"nofo-import": self.upload()})
+        self.assertContains(response, "Check retained boxes.")
+        self.assertContains(response, "Check numbering.")
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_no_policy_reference_or_unknown_environment(self):

@@ -25,7 +25,9 @@ Each export template wraps the document in `<div id="download_target">`. GrabzIt
 entry point, not a switch for saved NOFO exports. Verify the active policy
 slots and variants against approved language and install the pinned metrics
 package. The public FY27 data module is empty. Confirm approved references
-in the target database; don't substitute demo wording. If an omission uses
+in the target database. Production blocks demo references (`DEMO-`),
+including a mix of demo and real data. Confirm the reference set with its
+owner rather than deleting records to bypass the check. If an omission uses
 a phrase-only slot or a slot with placeholder variants, the pilot stops:
 the existing export would remove the whole subsection, potentially hiding
 program text. Use the original for review and ask support to check the
@@ -39,7 +41,9 @@ including forms already open. No restart is needed.
 `nofos:prepare_clearance` accepts a single Word file. Builder uses the normal
 Word parser and temporarily creates the related objects in a transaction,
 then rolls back before conversion. There is no saved draft or readability
-checkpoint. The summary measures the imported NOFO before omissions using
+checkpoint. Missing opportunity names or numbers stop the upload rather
+than exporting provisional identifiers. The review copy carries warnings
+about retained boxes and list numbering. The summary measures the imported NOFO before omissions using
 the existing clearance fields (including Reading Ease, not the standalone
 report's words per sentence). The pilot requires all four values and configured
 standard language. Only recognized matches are abbreviated.
