@@ -1,8 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Prepare for clearance{% endblock %}
 {% block content %}
-  {% url 'nofos:nofo_index' as back_href %}
-  {% include "includes/page_heading.html" with title="Prepare for clearance" back_text="All NOFOs" back_href=back_href only %}
+  {% include "includes/page_heading.html" with title="Prepare for clearance" only %}
   <div class="usa-prose">
     <p>Upload your completed NOFO once to get readability metrics and a review copy for HHS and OMB. You don’t need to run the Readability Checker separately.</p>
     <p>NOFO Builder calculates the metrics for your full NOFO{% if not preview %} and includes them on the first page of the Word document{% endif %}. In the review copy, it replaces matching standard HHS language with a notice and flags possible changes.</p>
