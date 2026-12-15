@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views, word_comparisons
+from .clearance_metrics import ClearanceUsageView
 from .pdf_readability_metrics import PdfReadabilityMetricsView
 from .readability_history_views import NofoReadabilityHistoryView
 from .readability_overview import BuilderReadabilityScoresView
@@ -259,6 +260,11 @@ urlpatterns = [
         "metrics/word-downloads",
         WordDownloadMetricsView.as_view(),
         name="builder_metrics_word_downloads",
+    ),
+    path(
+        "metrics/prepare-for-clearance-usage",
+        ClearanceUsageView.as_view(),
+        name="builder_metrics_clearance_usage",
     ),
     path(
         "metrics/import-errors",

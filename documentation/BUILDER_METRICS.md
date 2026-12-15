@@ -458,15 +458,57 @@ are a best-effort baseline, not a reconstruction of historical membership. Once
 captured, group facts survive account/NOFO deletion and are not refreshed from
 current records. No agency-transfer workflow or correction UI is introduced.
 
+## Prepare for clearance usage
+
+Bloom viewers with `nofos.view_builder_metrics` can open **Reports → Prepare
+for clearance usage** at `/nofos/metrics/prepare-for-clearance-usage`. The page
+keeps the dashboard’s OpDiv filter. For JSON, send `Accept: application/json`.
+[Review the example screens](review-evidence/1544/usage/README.md).
+
+- **Preparations** counts signed-in, authorized submissions to the standalone
+  tool. A results page counts as ready even with warnings. Handled 4xx responses
+  count as rejected, including a missing file. Handled 5xx responses count as
+  service failures. Opening the form and viewing HTML do not count.
+- **Word downloads** uses the same `prepare_clearance` rows as the
+  [Word downloads report](#word-downloads-page). Returning a document counts
+  as success. A retry, expired result or failed conversion counts as its own
+  attempt. An author can prepare a copy without downloading it or download it
+  several times. These are action counts. They cannot identify unique users
+  or measure the percentage of preparations that led to downloads.
+- **Weekly activity** covers the current week and eleven previous weeks in
+  the application time zone. A dash indicates no retained observations for
+  that stage. A zero means there were attempts and none succeeded.
+- **Internal pilot (Bloom)** (`?group=bloom`) shows aggregate Bloom activity
+  separately because the initial pilot requires a superuser. All OpDivs
+  excludes Bloom and staging. Staging is never included in the pilot view.
+  Returning from the pilot view opens the dashboard at All OpDivs.
+
+### Enable or stop clearance recording
+
+Apply the database migration before enabling preparation recording. In Django
+admin under Constance, turn on `CLEARANCE_PREPARATION_RECORDING_ENABLED`
+(default off) for submissions. Use `WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED`
+for downloads. Each switch applies on the next request. Turn either off to
+stop recording its events. Neither changes access to the tool or the reports.
+
+A preparation row stores only a local date, the account group and an outcome
+besides its database key. It has no document identifier, filename, text, scores,
+user identifier or report token. The rows are excluded from EasyAudit and have
+no automatic expiration. Download rows follow the existing Word cleanup policy.
+The two stages can cover different periods. Earlier `nofo_clearance` rows keep
+their original attribution because a missing NOFO reference can also mean a
+saved NOFO was deleted.
+
 ## Word download recording (#1432)
 
 Builder can record one content-free row (`WordDownloadAttempt`) for each Word
-(.docx) download attempt from four sources:
+(.docx) download attempt from five sources:
 
 | Source | Where it starts |
 |---|---|
 | `nofo_export` | NOFO export page › **Download Word** |
 | `nofo_clearance` | NOFO export page › **Download for Clearance** |
+| `prepare_clearance` | Standalone Clearance results › **Download for Clearance** |
 | `readability_panel` | NOFO edit page › readability metrics › **Download metrics as Word** |
 | `readability_checker` | Readability Checker › **Download Word** |
 
@@ -526,7 +568,9 @@ the OpDiv filter, but the page keeps the selected OpDiv in its back link, filter
 form and pagination, so switching back to another source restores it. The
 by-source table's selected row and the Checker signed-in/public counts use the
 same filters as the totals above them. Bloomworks and staging
-downloads are excluded everywhere, as on the dashboard. Add
+downloads are excluded from these totals, as on the dashboard. With All OpDivs
+and either All sources or Prepare for clearance selected, a separate **Internal
+clearance pilot** note shows recorded Bloom attempts and returns when present. Add
 `Accept: application/json` for the same figures as JSON. This page and its
 dashboard card are unavailable to non-Bloom metrics viewers. Screenshots:
 [review evidence for #1432](review-evidence/1432/README.md).

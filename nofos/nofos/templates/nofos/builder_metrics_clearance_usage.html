@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Prepare for clearance usage{% endblock %}
+{% block content %}
+{% include "includes/page_heading.html" with eyebrow="Reports" title="Prepare for clearance usage" back_text="Back to usage &amp; quality metrics" back_href=metrics_href only %}
+<p class="usa-prose">See how often authors prepare a clearance copy and how many Word documents NOFO Builder returns.</p>
+<details class="margin-bottom-3 border-1px border-base-lighter radius-md padding-2">
+  <summary class="text-bold">About these metrics</summary>
+  <div class="usa-prose">
+    <p>Each submission counts once, including a corrected upload. A preparation succeeds when NOFO Builder shows results, even with review warnings. Rejected submissions include file and validation errors. Service failures include unavailable metrics or export services.</p>
+    <p>Downloads count separately. One preparation can lead to no downloads or several, including retries. Returning a Word file doesn’t tell us whether the author saved it. HTML previews and clearance exports from saved NOFOs are excluded.</p>
+    <p>Counts use the author’s OpDiv at the time of each action. All OpDivs excludes Bloomworks and staging accounts. Select Internal pilot (Bloom) to see Bloom activity separately. The two recording settings can be turned on independently. Missing records can reflect periods when recording was off.</p>
+  </div>
+</details>
+<form method="get" class="no-print maxw-mobile-lg" id="clearance-usage-filter">
+  <label class="usa-label margin-top-0" for="clearance-group">Reporting group</label>
+  <span class="usa-hint" id="clearance-group-hint">Select Internal pilot (Bloom) for superuser testing.</span>
+  <select class="usa-select" name="group" id="clearance-group" aria-describedby="clearance-group-hint">
+    <option value="all"{% if metrics.group == "all" %} selected{% endif %}>All OpDivs</option>
+    {% for value, label in opdiv_choices %}<option value="{{ value }}"{% if value == metrics.group %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <noscript><button class="usa-button margin-top-2" type="submit">Apply filter</button></noscript>
+</form>
+{% if not metrics.recording or not metrics.word_recording %}
+  <div class="usa-alert usa-alert--info usa-alert--slim margin-top-3" role="note">
+    <div class="usa-alert__body">
+      <p class="usa-alert__text">{% if not metrics.recording %}Preparation recording is off. {% endif %}{% if not metrics.word_recording %}Word download recording is off. {% endif %}Previously recorded activity is still included.</p>
+    </div>
+  </div>
+{% endif %}
+<p>Reporting group: <strong>{{ metrics.group_label }}</strong> · All retained activity</p>
+<div class="grid-row grid-gap-2 margin-top-3">
+  <div class="tablet:grid-col-6">
+    <h2 class="font-heading-sm">Results shown</h2>
+    {% if metrics.attempts %}
+      <p class="font-heading-xl margin-y-1">{{ metrics.ready }}</p>
+      <p>{{ metrics.attempts }} submission{{ metrics.attempts|pluralize }} · {{ metrics.invalid }} rejected · {{ metrics.unavailable }} service failure{{ metrics.unavailable|pluralize }}</p>
+    {% else %}
+      <p>No preparations recorded for this selection.</p>
+    {% endif %}
+  </div>
+  <div class="tablet:grid-col-6">
+    <h2 class="font-heading-sm">Documents returned</h2>
+    {% if metrics.downloads %}
+      <p class="font-heading-xl margin-y-1">{{ metrics.returned }}</p>
+      <p>{{ metrics.downloads }} download attempt{{ metrics.downloads|pluralize }} · {{ metrics.failed_downloads }} failed</p>
+    {% else %}
+      <p>No Word downloads recorded for this selection.</p>
+    {% endif %}
+    {% if metrics.group == "bloom" %}
+      <p>Internal activity is separate from agency totals.</p>
+    {% else %}
+      <a class="usa-link text-bold" href="{{ downloads_href }}">Review Word downloads</a>
+    {% endif %}
+  </div>
+</div>
+{% if metrics.attempts or metrics.downloads %}
+<h2 class="font-heading-md margin-top-4 margin-bottom-1">Weekly activity</h2>
+<p>Weeks start Monday. The current week is in progress. A dash means no records for that activity.</p>
+<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Weekly clearance activity">
+  <table class="usa-table usa-table--borderless width-full margin-top-1">
+    <caption class="usa-sr-only">Last 12 weeks of clearance activity</caption>
+    <thead><tr>
+      <th scope="col">Week of</th><th scope="col">Submissions</th><th scope="col">Results shown</th>
+      <th scope="col">Download attempts</th><th scope="col">Documents returned</th>
+    </tr></thead>
+    <tbody>
+      {% for row in metrics.weeks %}
+        <tr>
+          <th scope="row" class="text-no-wrap">{{ row.week|date:"M j, Y" }}</th>
+          <td>{{ row.attempts|default_if_none:"—" }}</td><td>{{ row.ready|default_if_none:"—" }}</td>
+          <td>{{ row.downloads|default_if_none:"—" }}</td><td>{{ row.returned|default_if_none:"—" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+<script>
+  document.getElementById("clearance-group").addEventListener("change", function () {
+    this.form.submit();
+  });
+</script>
+{% endblock %}

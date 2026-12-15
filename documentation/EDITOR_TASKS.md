@@ -1140,6 +1140,23 @@ your full NOFO. You don’t need to run the Readability Checker separately.
    and retry with the corrected file. If Builder cannot preserve your
    program text or the service is unavailable, use the support link.
 
+<a id="task-clearance-usage"></a>
+
+### TASK-CLEARANCE-USAGE — Review preparation and download counts
+
+**Starting point:** Sign in with a Bloom account that can view metrics.
+
+1. Open **Menu → Reports** and select **Prepare for clearance usage** after
+   **Word downloads**.
+2. Choose a **Reporting group**. Select **Internal pilot (Bloom)** to see
+   superuser testing. **All OpDivs** excludes that activity.
+3. Compare submissions and results shown, then check download attempts and
+   documents returned. Each retry adds a download attempt.
+4. For agency activity, select **Review Word downloads** to investigate
+   failures. The filter selects **Prepare for clearance** and keeps the OpDiv.
+
+See [recording and coverage](BUILDER_METRICS.md#prepare-for-clearance-usage).
+
 <a id="task-readability-upload"></a>
 
 ### TASK-READABILITY-UPLOAD — Check Word or PDF readability without creating a NOFO
