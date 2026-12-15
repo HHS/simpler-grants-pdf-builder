@@ -88,15 +88,27 @@ class WordClearanceWorkflowTests(TestCase):
     @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
     def test_word_to_clearance_html_without_conversion(self, converter):
         form = self.client.get(self.url)
-        self.assertContains(form, "View HTML")
+        self.assertContains(form, "Prepare for clearance")
         self.assertContains(form, "Word downloads are disabled")
         self.assertNotContains(form, "first page of the Word document")
         response = self.client.post(self.url, {"nofo-import": self.upload()})
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "View HTML")
+        self.assertNotContains(response, "Download for Clearance")
+        self.assertContains(response, "Missing requirement")
+        self.assertNotContains(response, self.prior)
+        results = BeautifulSoup(response.content, "html.parser")
+        response = self.client.post(
+            self.url, {"report": response.context["report_token"]}
+        )
         document = BeautifulSoup(response.content, "html.parser").select_one(
             "#download_target"
         )
         summary = document.select_one(".clearance-summary").get_text(" ", strip=True)
+        self.assertEqual(
+            [c.text for c in results.select(".clearance-summary-table td")],
+            [c.text for c in document.select(".clearance-summary-table td")],
+        )
         self.assertIn("Readability metrics", summary)
         self.assertIn("Total Words", summary)
         self.assertEqual(len(document.select(".clearance-summary-table tr")), 5)
@@ -123,7 +135,7 @@ class WordClearanceWorkflowTests(TestCase):
     @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
     def test_word_download_posts_only_document_and_keeps_no_draft(self, converter):
         form = self.client.get(self.url)
-        self.assertContains(form, "Download for Clearance")
+        self.assertNotContains(form, "Download for Clearance")
         self.assertContains(form, "readability metrics and a review copy")
         self.assertContains(form, "Readability Checker separately")
         self.assertContains(form, "first page of the Word document")
@@ -131,6 +143,18 @@ class WordClearanceWorkflowTests(TestCase):
         converter.return_value.SaveTo.return_value = self.source.read_bytes()
         response = self.client.post(self.url, {"nofo-import": self.upload()})
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Download for Clearance")
+        self.assertContains(response, "Prepare another NOFO")
+        converter.assert_not_called()
+        report = response.context["report_token"]
+        with patch(
+            "nofos.views.generate_html_docx_download_response",
+            return_value=HttpResponse(status=502),
+        ):
+            self.assertEqual(
+                self.client.post(self.url, {"report": report}).status_code, 502
+            )
+        response = self.client.post(self.url, {"report": report})
         self.assertIn(".docx", response["Content-Disposition"])
         html = converter.return_value.HTMLToDOCX.call_args.args[0]
         self.assertIn("Readability metrics", html)
@@ -173,18 +197,23 @@ class WordClearanceWorkflowTests(TestCase):
             slot_key="DEMO-001"
         )
         response = self.client.post(self.url, {"nofo-import": self.upload()})
-        self.assertContains(response, "Demo language", status_code=503)
+        self.assertNotContains(response, "Demo", status_code=503)
+        self.assertContains(response, "mailto:", status_code=503)
         converter.assert_not_called()
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_actionable_import_warnings_reach_the_review_copy(self):
         prepared = prepare_new_word_nofo(self.upload())
+        prepared.warning_count = 2
         prepared.review_warnings = ("Check retained boxes.",)
         prepared.list_review_warnings = ("Check numbering.",)
         with patch("nofos.views.prepare_new_word_nofo", return_value=prepared):
             response = self.client.post(self.url, {"nofo-import": self.upload()})
         self.assertContains(response, "Check retained boxes.")
         self.assertContains(response, "Check numbering.")
+        self.assertContains(response, "2 formatting issues")
+        copy = self.client.post(self.url, {"report": response.context["report_token"]})
+        self.assertContains(copy, "2 formatting issues")
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_no_policy_reference_or_unknown_environment(self):
@@ -197,7 +226,7 @@ class WordClearanceWorkflowTests(TestCase):
         PolicyLanguageSlot.objects.update(is_current=False)
         self.assertContains(
             self.client.post(self.url, {"nofo-import": self.upload()}),
-            "Standard language is not configured",
+            "check standard language",
             status_code=503,
         )
 
@@ -213,15 +242,38 @@ class WordClearanceWorkflowTests(TestCase):
                 slot.match_scope = scope
                 slot.save()
                 slot.variants.update(canonical_text=reference)
-                self.assertContains(
-                    self.client.post(self.url, {"nofo-import": self.upload()}),
-                    "avoid hiding",
-                    status_code=422,
+                result = self.client.post(self.url, {"nofo-import": self.upload()})
+                self.assertContains(result, "Review “Application review”")
+                self.assertEqual(
+                    result.context["clearance_summary"]["stripped_count"], 0
                 )
-        slot.variants.update(canonical_text="An unrelated {program} phrase.")
-        self.assertContains(
-            self.client.post(self.url, {"nofo-import": self.upload()}), self.intact
+                copy = self.client.post(
+                    self.url, {"report": result.context["report_token"]}
+                )
+                self.assertContains(copy, self.intact)
+                self.assertContains(copy, "Review “Application review”")
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_prepared_copy_requires_current_access_and_same_login(self):
+        result = self.client.post(self.url, {"nofo-import": self.upload()})
+        token = result.context["report_token"]
+        with override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=False):
+            self.assertEqual(
+                self.client.post(self.url, {"report": token}).status_code, 404
+            )
+        with patch("django.core.signing.time.time", return_value=4_000_000_000):
+            self.assertContains(
+                self.client.post(self.url, {"report": token}),
+                "expired",
+                status_code=410,
+            )
+        self.assertEqual(
+            self.client.post(self.url, {"report": token + "x"}).status_code, 410
         )
+        other = Client()
+        other.force_login(self.user)
+        self.assertEqual(other.post(self.url, {"report": token}).status_code, 410)
+        self.assertFalse(Nofo.objects.exists())
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_access_and_kill_switch(self):
@@ -249,7 +301,7 @@ class WordClearanceWorkflowTests(TestCase):
         )
         self.assertContains(
             self.client.post(self.url, {"nofo-import": bad}),
-            "Check the Word headings",
+            "IMPORT-DOCX-CONVERSION",
             status_code=422,
         )
         with patch(
@@ -259,7 +311,7 @@ class WordClearanceWorkflowTests(TestCase):
             self.assertContains(
                 self.client.post(self.url, {"nofo-import": self.upload()}),
                 "all four metrics",
-                status_code=422,
+                status_code=503,
             )
         self.assertFalse(Nofo.objects.exists())
 

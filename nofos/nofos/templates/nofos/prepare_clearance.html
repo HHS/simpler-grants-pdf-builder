@@ -1,18 +1,53 @@
 {% extends 'base.html' %}
-{% block title %}Prepare for clearance{% endblock %}
+{% load static %}
+{% block title %}{% if report_token %}Clearance results{% else %}Prepare for clearance{% endif %}{% endblock %}
+{% block body_class %}nofo_import{% endblock %}
 {% block content %}
-  {% include "includes/page_heading.html" with title="Prepare for clearance" only %}
-  <div class="usa-prose">
-    <p>Upload your completed NOFO once to get readability metrics and a review copy for HHS and OMB. You don’t need to run the Readability Checker separately.</p>
-    <p>NOFO Builder calculates the metrics for your full NOFO{% if not preview %} and includes them on the first page of the Word document{% endif %}. In the review copy, it replaces matching standard HHS language with a notice and flags possible changes.</p>
-    <p>Check the review copy against your original before sending it for review. NOFO Builder won’t add the document to your NOFO list.</p>
-  </div>
-  {% if preview %}
-    <p class="usa-prose">This environment shows the review copy as HTML only. Word downloads are disabled.</p>
+  {% if report_token %}
+    {% include "includes/page_heading.html" with title="Clearance results" only %}
+    <p class="font-sans-lg margin-bottom-05"><strong>{{ nofo.title }}</strong></p>
+    <p class="margin-top-0">Opportunity number: {{ nofo.number }}</p>
+    {% include "nofos/includes/nofo_export_clearance_summary.html" with results_page=True %}
+    <p>Check the review copy against the original before sharing. No draft was saved.</p>
+    {% if preview %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="report" value="{{ report_token }}">
+        <button class="usa-button" type="submit">View HTML</button>
+      </form>
+    {% else %}
+      {% include "includes/document_progress_styles.html" %}
+      {% include "includes/docx_download_button_form.html" with action_url=request.path clearance_report=True button_label="Download for Clearance" primary=True %}
+    {% endif %}
+    <p><a class="usa-link text-bold" href="{{ request.path }}">Prepare another NOFO</a></p>
+  {% else %}
+    {% include "includes/page_heading.html" with title="Prepare for clearance" only %}
+    <div class="usa-prose">
+      <p>Upload your completed NOFO once to get readability metrics and a review copy for HHS and OMB. You don’t need to run the Readability Checker separately.</p>
+      <p>NOFO Builder calculates the metrics for your full NOFO{% if not preview %} and includes them on the first page of the Word document{% endif %}. In the review copy, it replaces matching standard HHS language with a notice and flags possible changes.</p>
+      <p>Check the review copy against your original before sending it for review. NOFO Builder won’t add the document to your NOFO list.</p>
+    </div>
+    {% if preview %}
+      <p class="usa-prose">This environment shows the review copy as HTML only. Word downloads are disabled.</p>
+    {% endif %}
+    {% if problem %}
+      <div class="usa-alert usa-alert--error" role="alert">
+        <div class="usa-alert__body">
+          <p class="usa-alert__text">{{ problem }} <a href="mailto:simplerNOFOs@agile6.com">Contact Builder support</a></p>
+        </div>
+      </div>
+    {% endif %}
+    <form class="form-import--loading" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% include "includes/file_input.html" with id="nofo-import" label="Select NOFO file" hint=upload_hint accept=".docx" error=error only %}
+      {% include "includes/loading_horse.html" with progress="Preparing your clearance copy…" %}
+      <button type="submit" class="usa-button margin-top-3 width-auto">Prepare for clearance</button>
+    </form>
   {% endif %}
-  <form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {% include "includes/file_input.html" with id="nofo-import" label="Select NOFO file" hint=upload_hint accept=".docx" error=error only %}
-    <button type="submit" class="usa-button margin-top-3">{% if preview %}View HTML{% else %}Download for Clearance{% endif %}</button>
-  </form>
+{% endblock %}
+{% block js_footer %}
+  {% if report_token and not preview %}
+    <script src="{% static 'js/nofo_export.js' %}?v={{ VERSION|urlencode }}" defer></script>
+    <script src="{% static 'js/nofo_export_button.js' %}?v={{ VERSION|urlencode }}" defer></script>
+  {% endif %}
 {% endblock %}

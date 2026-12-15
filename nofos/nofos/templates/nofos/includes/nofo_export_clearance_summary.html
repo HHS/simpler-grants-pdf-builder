@@ -1,4 +1,5 @@
 {% load tz %}
+{% if not results_page %}
 <p>&nbsp;</p> <!-- remove this if grabzit fixes their issue -->
 <table class="policy-export-watermark">
   <tr>
@@ -23,9 +24,12 @@
   {% if nofo.agency %}<p>Agency: {{ nofo.agency }}</p>{% endif %}
   {% if nofo.number %}<p>Opportunity number: {{ nofo.number }}</p>{% endif %}
 
+{% else %}
+<div class="grid-row grid-gap"><div class="desktop:grid-col-6">
+{% endif %}
   {% if clearance_metrics %}
-    <h3>Readability metrics</h3>
-    <table class="clearance-summary-table">
+    {% if results_page %}<h2 class="font-heading-lg">Readability metrics</h2>{% else %}<h3>Readability metrics</h3>{% endif %}
+    <table class="clearance-summary-table{% if results_page %} usa-table usa-table--borderless width-full margin-y-1{% endif %}">
       <tr>
         <th>Metric</th>
         <th>Result</th>
@@ -49,11 +53,12 @@
     </table>
   {% endif %}
 
+  {% if results_page %}</div><div class="desktop:grid-col-6">{% endif %}
   {% if clearance_warnings %}
-    <h3>Check against the original Word document</h3>
+    {% if results_page %}<h2 class="font-heading-lg">Check against the original Word document</h2>{% else %}<h3>Check against the original Word document</h3>{% endif %}
     <ul>{% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
   {% endif %}
-  <h3>Department Governance language handling</h3>
+  {% if results_page %}<h2 class="font-heading-lg">Standard HHS language</h2>{% else %}<h3>Department Governance language handling</h3>{% endif %}
   <ul>
     <li>
       {{ clearance_summary.stripped_count }} section{{ clearance_summary.stripped_count|pluralize }}
@@ -63,7 +68,7 @@
     {% if clearance_summary.flagged %}
       <li>
         {{ clearance_summary.flagged|length }} section{{ clearance_summary.flagged|length|pluralize }}
-        flagged for review (see the flag noted inline at each section below):
+        flagged for review{% if not results_page %} (see the flag noted inline at each section below){% endif %}:
         <ul>
           {% for subsection in clearance_summary.flagged %}
             <li>
@@ -84,5 +89,9 @@
       </li>
     {% endif %}
   </ul>
+{% if results_page %}
+</div></div>
+{% else %}
 </div>
 <span class="page-break"></span>
+{% endif %}

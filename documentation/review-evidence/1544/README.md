@@ -8,11 +8,19 @@ Django, SQLite, Chromium and hhs-nofo-metrics 0.8.1. See the
 
 The same superuser opened the NOFO list menu with the pilot [off](before.png)
 and [on](after.png). On the [dev form](form.png), submitting without a file
-showed an [inline error at 390 px](error.png). Retrying with the repository's
-`full_fy27.docx` showed the [abbreviated review](result.png). The policy
-references are test data, chosen to exercise one omission, two flags, a
-missing requirement and unchanged program content. The [download form](download.png)
-is a local rendering of the production action, not a deployed capture.
+showed an [inline error at 390 px](error.png). The [damaged file](damaged.png) and [long heading](heading.png)
+screens show different correction steps. Retrying with the repository’s
+`full_fy27.docx` showed the [abbreviated HTML review](result.png).
+
+Local simulations, not production captures:
+
+- [Processing](processing.png): paused submission to show the inline status.
+- [Results with warnings](download.png) and [without warnings](clean.png):
+  test reference variants and controlled import warnings. Compare the
+  four metrics to the HTML review.
+- [Generating Word](word.png) and [failed conversion](retry.png): the first
+  mocked conversion failed; the next returned an attachment from the same
+  results page without another upload. Neither created a draft.
 
 The signed-in test client also processed two local Announcement Module
 exports. All three inputs rendered four metric rows without a remaining

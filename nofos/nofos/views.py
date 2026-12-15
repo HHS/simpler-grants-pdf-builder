@@ -194,6 +194,8 @@ from .pdf_metadata import PDF_METADATA_FIELDS, is_missing_pdf_metadata_value
 from .pdf_service import PDFGenerationError, generate_nofo_pdf
 from .policy_language import (
     PLACEHOLDER_PATTERN,
+    _subsection_plain_text,
+    _variant_matches,
     get_policy_language_export_summary,
     refresh_policy_language_tags,
 )
@@ -416,17 +418,22 @@ class NofosDetailView(DetailView):
         return context
 
 
-def clearance_context(nofo):
+def clearance_context(nofo, *, upload=False):
     # Recheck current wording even if import-time tagging was off or is stale.
     prefetch_related_objects([nofo], "sections__subsections")
     refresh_policy_language_tags(nofo)
+    warnings = _retain_uncertain_subsections(nofo) if upload else []
     summary = get_policy_language_export_summary(nofo)
     try:
         metrics = analyze_nofo_readability(nofo)
     except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
         # Saved NOFOs still support the historical summary without metrics.
         metrics = None
-    return {"clearance_summary": summary, "clearance_metrics": metrics}
+    return {
+        "clearance_summary": summary,
+        "clearance_metrics": metrics,
+        "clearance_warnings": warnings,
+    }
 
 
 def can_prepare_clearance(user):
@@ -438,20 +445,66 @@ def can_prepare_clearance(user):
     )
 
 
-def _clearance_omissions_safe(nofo):
-    # The export omits a whole subsection, never just the matched phrase.
-    # Partial or variable references could hide the author's additions.
+def _retain_uncertain_subsections(nofo):
+    """Narrow omissions on the refreshed, prefetched upload only, before counting."""
+    warnings = []
     for section in nofo.sections.all():
         for subsection in section.subsections.all():
             if subsection.policy_language_status != "intact":
                 continue
             slot = subsection.policy_language_slot
-            if slot.match_scope != "whole_subsection" or any(
-                PLACEHOLDER_PATTERN.search(variant.canonical_text)
+            text = _subsection_plain_text(subsection.body)
+            if slot.match_scope == "whole_subsection" and any(
+                not PLACEHOLDER_PATTERN.search(variant.canonical_text)
+                and _variant_matches(variant.canonical_text, text, slot.match_scope)
                 for variant in slot.variants.all()
             ):
-                return False
-    return True
+                continue
+            # The export reconstructs Basic information from fields, skipping
+            # the original body. We can't promise to preserve additions there.
+            if (
+                subsection.name or ""
+            ).lower() == "basic information" and subsection == nofo.get_first_subsection():
+                raise ValidationError(
+                    "Unsafe partial omission", code="partial_omission"
+                )
+            # Keep the slot so it isn't reported missing. A partial match
+            # does not establish that the approved wording was altered.
+            subsection.policy_language_status = "none"
+            name = subsection.name or section.name
+            warnings.append(
+                f"Review “{name}”. We kept the full subsection because it may "
+                "include program text alongside standard HHS language."
+            )
+    return warnings
+
+
+def clearance_import_error(request, error, upload):
+    """Use the import catalog, but send authors back to clearance, not the editor."""
+    retry = {
+        "retry_url": request.path,
+        "retry_label": "Try preparing for clearance again",
+    }
+    if isinstance(error, MistaggedHeadingError):
+        return render_mistagged_heading_error(request, error, **retry)
+    fields = getattr(error, "error_dict", {})
+    if any(item.code == "blank" for item in fields.get("opdiv", [])):
+        return render_import_error(request, "IMPORT-OPDIV-BLANK", **retry)
+    if fields:
+        return render_import_error(
+            request,
+            "IMPORT-CREATE-INVALID",
+            error_details=document_validation_details(error),
+            **retry,
+        )
+    codes = {
+        **SHARED_PARSE_VALIDATION_ERROR_CODES,
+        **BUILDER_PARSE_VALIDATION_ERROR_CODES,
+    }
+    code = codes.get(getattr(error, "code", None), "IMPORT-VALIDATION-OTHER")
+    return render_import_error(
+        request, code, error_details=parse_error_details(error, code, upload), **retry
+    )
 
 
 def _clearance_html(upload, group):
@@ -469,25 +522,39 @@ def _clearance_html(upload, group):
                 imported_tagline=content.imported_tagline,
                 word_import=True,
             )
-        except ValueError:
+        except ValueError as error:
             # Heading ID generation can reject punctuation-only headings.
+            prefix = "html_id blank for section: "
+            if not str(error).startswith(prefix):
+                raise
+            heading = str(error).removeprefix(prefix)
             raise ValidationError(
-                "Invalid Word heading", code="invalid_heading"
+                f"Give the section heading “{heading}” a name with letters or numbers."
             ) from None
-        # Ordinary imports confirm these temporary values in the editor. This
-        # one-step export must never present them as source metadata.
-        if (
-            not nofo.title
-            or re.fullmatch(r"NOFO: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", nofo.title)
-            or not nofo.number
-            or nofo.number == DEFAULT_NOFO_OPPORTUNITY_NUMBER
+        # Clearance skips the editor where ordinary imports confirm these defaults.
+        missing = []
+        if not nofo.title or re.fullmatch(
+            r"NOFO: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", nofo.title
         ):
+            missing.append("Opportunity name:")
+        if not nofo.number or nofo.number == DEFAULT_NOFO_OPPORTUNITY_NUMBER:
+            missing.append("Opportunity number:")
+        if missing:
             raise ValidationError(
-                "Missing opportunity details", code="missing_opportunity"
+                [
+                    f"Add the missing value on the same line as “{field}” in Metadata "
+                    "or on page 1 if your template has no Metadata section."
+                    for field in missing
+                ]
             )
-        context = clearance_context(nofo)
-        if not _clearance_omissions_safe(nofo):
-            raise ValidationError("Unsafe partial omission", code="partial_omission")
+        context = clearance_context(nofo, upload=True)
+        context["clearance_warnings"].extend(prepared.review_warnings)
+        context["clearance_warnings"].extend(prepared.list_review_warnings)
+        if prepared.warning_count:
+            context["clearance_warnings"].append(
+                f"Word conversion flagged {prepared.warning_count} formatting "
+                f"{'issue' if prepared.warning_count == 1 else 'issues'}. Compare the formatting with the original."
+            )
         metrics = (context["clearance_metrics"] or {}).get("metrics", {})
         if any(
             metrics.get(key, {}).get("value") is None
@@ -504,7 +571,6 @@ def _clearance_html(upload, group):
         context.update(
             nofo=nofo,
             clearance_upload=True,
-            clearance_warnings=prepared.review_warnings + prepared.list_review_warnings,
             strip_policy_language=True,
             export_css=(
                 settings.BASE_DIR / "bloom_nofos/static/theme-export.css"
@@ -512,7 +578,7 @@ def _clearance_html(upload, group):
         )
         html = render_to_string("nofos/clearance_document.html", context)
         transaction.set_rollback(True)
-    return html
+    return html, context
 
 
 @never_cache
@@ -524,13 +590,14 @@ def prepare_clearance(request):
         not settings.DEPLOYMENT_ENVIRONMENT and settings.DEBUG and not settings.IS_PROD
     )
 
-    def form(error=None, status=200):
+    def form(error=None, status=200, *, problem=None):
         return render(
             request,
             "nofos/prepare_clearance.html",
             {
                 "preview": preview,
                 "error": error,
+                "problem": problem,
                 "upload_hint": (
                     "Choose a completed FY27 Word NOFO or a Word export from the "
                     f"GrantSolutions Announcement Module (.docx, up to {WORD_UPLOAD_BYTES // MIB} MB)."
@@ -541,7 +608,56 @@ def prepare_clearance(request):
 
     if request.method == "GET":
         return form()
-    started = time.monotonic()
+    if not preview and (
+        settings.DEPLOYMENT_ENVIRONMENT != "prod"
+        or not is_grabzit_word_export_enabled(request.get_host())
+    ):
+        return form(
+            problem="Word download is unavailable. Please try again later.", status=503
+        )
+    if (
+        not preview
+        and PolicyLanguageSlot.objects.filter(slot_key__startswith="DEMO-").exists()
+    ) or not PolicyLanguageSlot.objects.filter(
+        is_current=True, variants__isnull=False
+    ).exists():
+        return form(
+            problem="We can’t check standard language right now. Please try again later.",
+            status=503,
+        )
+
+    # Keep the prepared copy in the no-store page, not a draft, session row
+    # or worker-local cache. Only this login and environment can return it.
+    salt = f"clearance.{settings.DEPLOYMENT_ENVIRONMENT}.{request.user.pk}.{request.session.session_key}"
+    if "report" in request.POST:
+        try:
+            html = signing.loads(request.POST["report"], salt=salt, max_age=3600)
+        except signing.BadSignature:
+            return form(
+                problem="These results expired or are no longer available. Choose the Word file and prepare it again.",
+                status=410,
+            )
+        if preview:
+            return HttpResponse(
+                html,
+                headers={
+                    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+                },
+            )
+        started = time.monotonic()
+        response = generate_html_docx_download_response(
+            request=request, html=html, filename_base="NOFO clearance review"
+        )
+        record_word_download(
+            request, source="nofo_clearance", response=response, started=started
+        )
+        if response.status_code != 200:
+            return form(
+                problem="We couldn’t create the Word file. Go back to the results and try the download again.",
+                status=response.status_code,
+            )
+        return response
+
     files = request.FILES.getlist("nofo-import")
     if (
         len(files) != 1
@@ -553,74 +669,36 @@ def prepare_clearance(request):
         return form(
             f"Choose a Word document no larger than {WORD_UPLOAD_BYTES // MIB} MB.", 400
         )
-    if not preview and (
-        settings.DEPLOYMENT_ENVIRONMENT != "prod"
-        or not is_grabzit_word_export_enabled(request.get_host())
-    ):
-        return form("Word download is unavailable. Contact Builder support.", 503)
-    if (
-        not preview
-        and PolicyLanguageSlot.objects.filter(slot_key__startswith="DEMO-").exists()
-    ):
-        return form(
-            "Demo language is configured. Contact Builder support before preparing a clearance copy.",
-            503,
-        )
-    if not PolicyLanguageSlot.objects.filter(
-        is_current=True, variants__isnull=False
-    ).exists():
-        return form(
-            "Standard language is not configured. Contact Builder support.",
-            503,
-        )
     try:
-        html = _clearance_html(files[0], request.user.group)
+        html, context = _clearance_html(files[0], request.user.group)
     except ValidationError as error:
-        if getattr(error, "code", None) == "missing_opportunity":
-            return form(
-                "Check that “Opportunity name:” and “Opportunity number:” are filled in on the first page, then upload the Word file again.",
-                422,
-            )
-        if getattr(error, "code", None) == "invalid_heading":
-            return form(
-                "Give each section heading a name with letters or numbers, then upload the Word file again.",
-                422,
-            )
         if getattr(error, "code", None) == "partial_omission":
             return form(
-                "A section may mix standard language with program text. We stopped to avoid hiding it. Keep the original and contact Builder support.",
-                422,
+                problem="We stopped because we couldn’t keep all the program text. Keep your original and contact support.",
+                status=422,
             )
-        return form(
-            "We couldn’t read this NOFO. Check the Word headings and required fields, then save a new .docx and try again.",
-            422,
-        )
+        return clearance_import_error(request, error, files[0])
     except ReadabilityMetricsUnavailable:
         return form(
-            "We couldn’t calculate all four metrics. Check that the file contains complete sentences, then try again or contact Builder support.",
-            422,
+            problem="We couldn’t calculate all four metrics. Check for complete sentences and try again.",
+            status=503,
         )
     if not can_prepare_clearance(request.user):
         raise Http404
-    if preview:
-        return HttpResponse(
-            html,
-            headers={
-                "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"
-            },
-        )
-    response = generate_html_docx_download_response(
-        request=request, html=html, filename_base="NOFO clearance review"
-    )
-    record_word_download(
-        request, source="nofo_clearance", response=response, started=started
-    )
-    if response.status_code != 200:
+    report = signing.dumps(html, salt=salt, compress=True)
+    if (
+        settings.DATA_UPLOAD_MAX_MEMORY_SIZE
+        and len(report) + 1024 > settings.DATA_UPLOAD_MAX_MEMORY_SIZE
+    ):
         return form(
-            "We couldn’t create the Word file. Select the document and try again or contact Builder support.",
-            response.status_code,
+            problem="This review copy is too large to download. Contact support for help.",
+            status=413,
         )
-    return response
+    return render(
+        request,
+        "nofos/prepare_clearance.html",
+        {**context, "preview": preview, "report_token": report},
+    )
 
 
 class NOFOsExportView(DetailView):

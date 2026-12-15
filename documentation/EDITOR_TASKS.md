@@ -1124,17 +1124,19 @@ your full NOFO. You don’t need to run the Readability Checker separately.
 
 1. Open **Menu → Prepare for clearance**. Choose a finished FY27 Word NOFO
    or a GrantSolutions Announcement Module Word export (`.docx`, up to 15 MB).
-2. In production, select **Download for Clearance**. In dev, select **View HTML**
-   to inspect the content only. No draft appears in **All NOFOs**.
-3. Check the summary, metrics and notices against the original. Matching
-   standard language is abbreviated. Review changed, older and missing language.
-   Unflagged text isn’t necessarily new or approved. This copy does not replace
-   the official NOFO Summary Template or send anything to reviewers.
-4. Follow any notices about retained instruction boxes or list numbering.
-   If Builder can’t read the file, check the headings, opportunity name and number,
-   save a fresh Word copy and reselect it. If a notice says program text
-   could be hidden, keep the original and contact support. For unavailable downloads or
-   missing configuration, contact Builder support.
+2. Select **Prepare for clearance**. Check the opportunity name and number,
+   the four metrics, omitted sections, flagged sections and missing language.
+   Compare any warnings with your original. A partial match stays in the
+   copy for review when Builder can preserve the full text.
+3. Select **Download for Clearance** in production or **View HTML** in dev.
+   Check the copy before sharing. Unflagged text isn’t necessarily approved.
+   This does not replace the official NOFO Summary Template, send anything
+   to reviewers or add a draft to **All NOFOs**.
+4. If Word generation fails, close the message and retry the download on
+   the results page. After one hour, select **Prepare another NOFO** and
+   choose the file again. For import errors, follow the correction steps
+   and retry with the corrected file. If Builder cannot preserve your
+   program text or the service is unavailable, use the support link.
 
 <a id="task-readability-upload"></a>
 

@@ -27,11 +27,10 @@ slots and variants against approved language and install the pinned metrics
 package. The public FY27 data module is empty. Confirm approved references
 in the target database. Production blocks demo references (`DEMO-`),
 including a mix of demo and real data. Confirm the reference set with its
-owner rather than deleting records to bypass the check. If an omission uses
-a phrase-only slot or a slot with placeholder variants, the pilot stops:
-the existing export would remove the whole subsection, potentially hiding
-program text. Use the original for review and ask support to check the
-reference. Unrelated slots do not block the upload. The saved export is unchanged.
+owner rather than deleting records to bypass the check. Only a fixed whole-subsection match permits omission, even if the same
+slot has other variants. For phrase or placeholder matches, keep the full
+subsection, identify it in both summaries and exclude it from the omission
+count. Stop if the template cannot preserve that body. Saved exports are unchanged.
 
 Enable `HHS_NOFO_CLEARANCE_PILOT_ENABLED` in Constance (default off)
 only for a supervised superuser pilot. Leave `HHS_NOFO_POLICY_EXPORT_ENABLED`
@@ -45,10 +44,19 @@ Word parser and temporarily creates the related objects in a transaction,
 then rolls back before conversion. There is no saved draft or readability
 checkpoint. Missing opportunity names or numbers stop the upload rather
 than exporting provisional identifiers. The review copy carries warnings
-about retained boxes and list numbering. The summary measures the imported NOFO before omissions using
+about retained boxes, list numbering and Word formatting. The summary measures the imported NOFO before omissions using
 the existing clearance fields (including Reading Ease, not the standalone
 report's words per sentence). The pilot requires all four values and configured
 standard language. Only recognized matches are abbreviated.
+
+The results page shares the Word summary's metrics and findings. Its hidden
+form field holds the compressed review HTML, signed (not encrypted) for this
+login and environment for one hour. Treat it like the document: never log or
+share it. Responses are marked no-store. No draft or server-side report cache
+is needed across workers. Preparation stops if the signed copy cannot fit the
+request body limit. Each download POST checks access and environment again;
+the Word dialog allows retry without repeating import. An invalid or expired
+copy requires fresh preparation.
 
 Dev (`ENVIRONMENT=infra-dev` or `dev`) and local debug show the rendered
 HTML only. Production (`prod`) requires the existing allowed host and credentials.
