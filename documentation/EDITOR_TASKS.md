@@ -1119,8 +1119,11 @@ succeed even if metrics could not be saved. See [readability metrics](readabilit
 
 **Starting point:** Signed in as a superuser while the [clearance pilot](DOCX_EXPORT.md#prepare-for-clearance-pilot) is on.
 
+One upload gives you a review copy and the clearance readability metrics for
+your full NOFO. You don’t need to run the Readability Checker separately.
+
 1. Open **Menu → Prepare for clearance**. Choose a finished FY27 Word NOFO
-   or a GrantSolutions Announcement Module Word export (`.docx`).
+   or a GrantSolutions Announcement Module Word export (`.docx`, up to 15 MB).
 2. In production, select **Download for Clearance**. In dev, select **View HTML**
    to inspect the content only. No draft appears in **All NOFOs**.
 3. Check the summary, metrics and notices against the original. Matching

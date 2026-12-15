@@ -3,14 +3,17 @@
 {% block content %}
   {% url 'nofos:nofo_index' as back_href %}
   {% include "includes/page_heading.html" with title="Prepare for clearance" back_text="All NOFOs" back_href=back_href only %}
-  <p class="usa-prose">Choose a finished FY27 Word NOFO or a Word export from the GrantSolutions Announcement Module. Builder won’t add it to your NOFO list.</p>
-  <p class="usa-prose">The review copy includes readability metrics for the full NOFO. Builder replaces matching standard HHS language with a notice and flags possible changes. Check the copy against your original before sending it for review.</p>
+  <div class="usa-prose">
+    <p>Upload your completed NOFO once to get readability metrics and a review copy for HHS and OMB. You don’t need to run the Readability Checker separately.</p>
+    <p>NOFO Builder calculates the metrics for your full NOFO{% if not preview %} and includes them on the first page of the Word document{% endif %}. In the review copy, it replaces matching standard HHS language with a notice and flags possible changes.</p>
+    <p>Check the review copy against your original before sending it for review. NOFO Builder won’t add the document to your NOFO list.</p>
+  </div>
   {% if preview %}
     <p class="usa-prose">This environment shows the review copy as HTML only. Word downloads are disabled.</p>
   {% endif %}
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
-    {% include "includes/file_input.html" with id="nofo-import" label="Select NOFO file" hint="Choose one Word document (.docx)." accept=".docx" error=error only %}
+    {% include "includes/file_input.html" with id="nofo-import" label="Select NOFO file" hint=upload_hint accept=".docx" error=error only %}
     <button type="submit" class="usa-button margin-top-3">{% if preview %}View HTML{% else %}Download for Clearance{% endif %}</button>
   </form>
 {% endblock %}

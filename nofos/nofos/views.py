@@ -528,7 +528,14 @@ def prepare_clearance(request):
         return render(
             request,
             "nofos/prepare_clearance.html",
-            {"preview": preview, "error": error},
+            {
+                "preview": preview,
+                "error": error,
+                "upload_hint": (
+                    "Choose a completed FY27 Word NOFO or a Word export from the "
+                    f"GrantSolutions Announcement Module (.docx, up to {WORD_UPLOAD_BYTES // MIB} MB)."
+                ),
+            },
             status=status,
         )
 

@@ -87,7 +87,10 @@ class WordClearanceWorkflowTests(TestCase):
     )
     @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
     def test_word_to_clearance_html_without_conversion(self, converter):
-        self.assertContains(self.client.get(self.url), "View HTML")
+        form = self.client.get(self.url)
+        self.assertContains(form, "View HTML")
+        self.assertContains(form, "Word downloads are disabled")
+        self.assertNotContains(form, "first page of the Word document")
         response = self.client.post(self.url, {"nofo-import": self.upload()})
         self.assertEqual(response.status_code, 200)
         document = BeautifulSoup(response.content, "html.parser").select_one(
@@ -119,7 +122,12 @@ class WordClearanceWorkflowTests(TestCase):
     @override_settings(DEPLOYMENT_ENVIRONMENT="prod", IS_PROD=True)
     @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
     def test_word_download_posts_only_document_and_keeps_no_draft(self, converter):
-        self.assertContains(self.client.get(self.url), "Download for Clearance")
+        form = self.client.get(self.url)
+        self.assertContains(form, "Download for Clearance")
+        self.assertContains(form, "readability metrics and a review copy")
+        self.assertContains(form, "Readability Checker separately")
+        self.assertContains(form, "first page of the Word document")
+        self.assertContains(form, ".docx, up to 15 MB")
         converter.return_value.SaveTo.return_value = self.source.read_bytes()
         response = self.client.post(self.url, {"nofo-import": self.upload()})
         self.assertEqual(response.status_code, 200)

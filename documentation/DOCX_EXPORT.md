@@ -38,7 +38,9 @@ only for a supervised superuser pilot. Leave `HHS_NOFO_POLICY_EXPORT_ENABLED`
 unchanged. Turn the pilot off to hide the link and block direct GETs and POSTs,
 including forms already open. No restart is needed.
 
-`nofos:prepare_clearance` accepts a single Word file. Builder uses the normal
+`nofos:prepare_clearance` accepts a single Word file up to 15 MB. The upload
+page explains that the first page of the Word review copy includes the
+clearance metrics from the same upload. Builder uses the normal
 Word parser and temporarily creates the related objects in a transaction,
 then rolls back before conversion. There is no saved draft or readability
 checkpoint. Missing opportunity names or numbers stop the upload rather
