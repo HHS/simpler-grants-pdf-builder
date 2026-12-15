@@ -465,8 +465,13 @@ class ReadabilityOverviewTests(TestCase):
 
         self.assertContains(response, "Synthetic CDC NOFO")
         self.assertNotContains(response, "Synthetic HRSA NOFO")
-        self.assertContains(response, "200")
-        self.assertNotContains(response, "999")
+        # The build SHA in the page metadata can contain either number.
+        soup = BeautifulSoup(response.content, "html.parser")
+        for selector in (".portfolio-summary", ".scores-table tbody"):
+            with self.subTest(selector=selector):
+                values = list(soup.select_one(selector).stripped_strings)
+                self.assertIn("200", values)
+                self.assertNotIn("999", values)
 
     def test_permissions_and_private_response(self):
         self.checkpoint()
