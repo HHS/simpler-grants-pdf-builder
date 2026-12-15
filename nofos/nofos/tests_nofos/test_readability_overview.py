@@ -431,13 +431,15 @@ class ReadabilityOverviewTests(TestCase):
             response.content.decode(),
         )
         self.assertIn("<summary><span>View monthly data", response.content.decode())
-        summary_cards = soup.select(".grid-row.grid-gap-2 .height-full")
+        summary_cards = soup.select(".portfolio-summary > div")
         self.assertEqual(len(summary_cards), 4)
         for card in summary_cards:
-            self.assertIsNotNone(card.select_one(".font-sans-2xs.text-bold"))
-            self.assertIsNotNone(
-                card.select_one(".font-heading-lg.line-height-sans-2.margin-top-05")
-            )
+            label, value, detail = card.find_all("div", recursive=False)
+            self.assertIn("text-bold", label["class"])
+            self.assertIn("font-heading-lg", value["class"])
+            self.assertIn("line-height-sans-2", value["class"])
+            self.assertIn("margin-top-1", value["class"])
+            self.assertIn("text-base-dark", detail["class"])
 
     def test_report_respects_the_opdiv_filter_for_summary_and_rows(self):
         self.checkpoint(value=200)
@@ -463,8 +465,13 @@ class ReadabilityOverviewTests(TestCase):
 
         self.assertContains(response, "Synthetic CDC NOFO")
         self.assertNotContains(response, "Synthetic HRSA NOFO")
-        self.assertContains(response, "200")
-        self.assertNotContains(response, "999")
+        # The build SHA in the page metadata can contain either number.
+        soup = BeautifulSoup(response.content, "html.parser")
+        for selector in (".portfolio-summary", ".scores-table tbody"):
+            with self.subTest(selector=selector):
+                values = list(soup.select_one(selector).stripped_strings)
+                self.assertIn("200", values)
+                self.assertNotIn("999", values)
 
     def test_permissions_and_private_response(self):
         self.checkpoint()
