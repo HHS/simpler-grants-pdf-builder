@@ -995,16 +995,17 @@ title spacing and wrapping on desktop and narrow layouts.
 Start with the results heading and document identity. Follow with the
 findings, any guidance about temporary results, then the actions. Use a
 primary button for the download and a bold text link for starting over.
-Keep the download first in reading and keyboard order.
+Keep the download first in reading and keyboard order. Use the shared
+[`standalone-results-actions` row](../nofos/bloom_nofos/static/styles.css)
+to align the controls horizontally and wrap them when space is limited.
 
 - The [Readability Checker](../nofos/bloom_nofos/templates/pdf_readability.html)
   groups **Download Word** when available, **Copy metrics** and **Analyze
-  another document** in a [wrapping action row](../nofos/bloom_nofos/static/pdf_readability.css).
-  Keep the actions together when they fit and let them wrap at narrow widths.
+  another document**.
   The reminder above the actions tells users to save or copy unsaved results
   before leaving.
-- **Clearance results** places **Prepare another NOFO** below **Download for
-  Clearance** (or **View HTML** in dev) at all widths. The reminder asks
+- **Clearance results** pairs **Download for Clearance** (or **View HTML**
+  in dev) with the **Prepare another NOFO** link. The reminder asks
   authors to check the copy and confirms that no draft was saved. The
   prepared copy is available for up to one hour in the same login session.
   The dialog explains [how to recover after expiration](#clearance-preparation-and-download).

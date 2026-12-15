@@ -15,7 +15,6 @@
 .readability-reliability { break-inside: avoid; }
 .readability-copy-fallback { display: block; width: 100%; min-height: 10rem; margin-top: 1rem; }
 .readability-copy-fallback[hidden] { display: none; }
-.readability-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: 2rem; }
 @media print {
   @page { margin: .65in; }
   body { color: #000; font-size: 10pt; }

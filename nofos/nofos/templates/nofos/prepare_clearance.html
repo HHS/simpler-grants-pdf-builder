@@ -9,17 +9,19 @@
     <p class="margin-top-0">Opportunity number: {{ nofo.number }}</p>
     {% include "nofos/includes/nofo_export_clearance_summary.html" with results_page=True %}
     <p class="margin-top-4">Check the review copy against the original before sharing. No draft was saved.</p>
-    {% if preview %}
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="report" value="{{ report_token }}">
-        <button class="usa-button" type="submit">View HTML</button>
-      </form>
-    {% else %}
-      {% include "includes/document_progress_styles.html" %}
-      {% include "includes/docx_download_button_form.html" with action_url=request.path clearance_report=True button_label="Download for Clearance" primary=True %}
-    {% endif %}
-    <p><a class="usa-link text-bold" href="{{ request.path }}">Prepare another NOFO</a></p>
+    <div class="standalone-results-actions" role="group" aria-label="Clearance actions">
+      {% if preview %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="report" value="{{ report_token }}">
+          <button class="usa-button" type="submit">View HTML</button>
+        </form>
+      {% else %}
+        {% include "includes/document_progress_styles.html" %}
+        {% include "includes/docx_download_button_form.html" with action_url=request.path clearance_report=True button_label="Download for Clearance" primary=True %}
+      {% endif %}
+      <a class="usa-link text-bold" href="{{ request.path }}">Prepare another NOFO</a>
+    </div>
   {% else %}
     {% include "includes/page_heading.html" with title="Prepare for clearance" only %}
     <div class="usa-prose">

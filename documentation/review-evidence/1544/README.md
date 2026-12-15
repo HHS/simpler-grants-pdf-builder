@@ -18,7 +18,9 @@ Local simulations, not production captures:
 - [Results with warnings](download.png) and [without warnings](clean.png):
   test reference variants and controlled import warnings. The [mobile view](results-mobile.png)
   shows the same reading order. At 320, 390 and 1,240 px, both states fit
-  without horizontal scrolling. Section headings have 32 px above and 16 px below. Compare the
+  without horizontal scrolling. **Prepare another NOFO** sits beside the Word
+  download at 1,240 px and wraps below it at 320 and 390 px. Tab moves from
+  the primary action to the link at each width. Section headings have 32 px above and 16 px below. Compare the
   four metrics to the HTML review.
 - [Generating Word](word.png) and [failed conversion](retry.png): the first
   mocked conversion failed; the next returned an attachment from the same
