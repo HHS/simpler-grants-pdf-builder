@@ -290,6 +290,22 @@ instead.
 - On success, the modal says the result is ready and closes itself after
   3 seconds. On failure, it shows an error and an OK button.
 
+### Clearance preparation and download
+
+On [Prepare for clearance](../nofos/nofos/templates/nofos/prepare_clearance.html),
+selecting a file alone does not start processing. On submission with a file,
+show the [inline horse](../nofos/bloom_nofos/templates/includes/loading_horse.html),
+disable duplicate submissions and announce **Preparing your clearance copy…**
+through the status region. Restore the button when users navigate back.
+A missing file goes straight to the inline error.
+
+On the results page, **Download for Clearance** opens the shared Word modal.
+If conversion fails, **OK** returns users to the same results so they can
+retry without uploading again. For a 410 response, show **Clearance results
+expired**. After dismissing the dialog, users select **Prepare another NOFO**
+and choose the file again. In dev, **View HTML** opens the review copy
+without starting Word conversion. See the [progress and retry examples](review-evidence/1544/README.md).
+
 ### Expired readability downloads
 
 When a prepared readability download expires, keep the existing Word download
@@ -384,8 +400,15 @@ section rendered by
 [`import_error_support.html`](../nofos/bloom_nofos/templates/includes/import_error_support.html),
 with an H2, contact instructions, and the error code. This support layout is scoped
 to import errors; see [Import error page layout](IMPORT_ERROR_CODES.md#import-error-page-layout).
-The PDF checker's "Analyze another PDF" link is an existing example of the same
-strong navigation-link styling.
+For a clearance import error, **Try preparing for clearance again** returns
+to the clearance upload form. Keep the catalog’s document-specific recovery
+steps and support links. For a service failure, use the form’s error alert
+and support link. Reserve file-field errors for problems users can fix by
+choosing a file.
+
+**Analyze another document** in the Readability Checker and **Prepare another
+NOFO** in Clearance use the same strong navigation-link styling. See
+[Standalone results pages and actions](#standalone-results-pages-and-actions).
 
 ### Verify before shipping
 
@@ -537,6 +560,20 @@ keeps 1.5rem at every width. The notice's wording is
 limited by the [upload privacy notice](readability/PDF_READABILITY_PILOT.md#upload-privacy-notice)
 rules. See [the before-and-after review](review-evidence/1329/README.md).
 
+### Clearance upload guidance
+
+The [clearance upload page](../nofos/nofos/templates/nofos/prepare_clearance.html)
+uses introductory text above the shared file input. Explain that one upload
+provides a review copy and readability metrics for the full NOFO, and that
+no saved draft appears in the NOFO list. The field hint identifies the two
+accepted Word sources, file type and size limit.
+
+Keep document-handling guidance specific to this tool. The Checker’s
+assurance about outside services does not apply to clearance downloads.
+In production, generating the Word file sends the prepared review HTML to
+GrabzIt. Dev offers HTML only. See [the clearance data flow](DOCX_EXPORT.md#prepare-for-clearance-pilot)
+before adding or changing an upload notice.
+
 <a id="site-menu"></a>
 
 ## Site menu
@@ -556,7 +593,7 @@ document pages keep their own toolbar headers; see
 | **Home** (`index`) | Everyone | All NOFOs and other `nofos:` pages |
 | **Compare** | Signed-in users | `compare:` pages |
 | **Readability Checker** | Signed-in users, while `checker_access()` allows them | The checker |
-| **Clearance** | Active superusers while the [pilot](DOCX_EXPORT.md#prepare-for-clearance-pilot) is enabled | Clearance upload |
+| **Clearance** | Active superusers while the [pilot](DOCX_EXPORT.md#prepare-for-clearance-pilot) is enabled | **Prepare for clearance** and **Clearance results** |
 | **Admin** | Superusers | — |
 | **Account** (with email) / **Sign in** | Signed in / signed out | `users:` pages |
 
@@ -730,6 +767,15 @@ confirm uncertain content remains available for review, and verify that known
 instruction removal and content-callout preservation still work. Do not claim
 production verification from local tests or screenshots.
 
+### Clearance copies without a draft
+
+On the [clearance results page](#standalone-results-pages-and-actions),
+show retained instruction-box and list-numbering warnings under **Check
+against the original Word document**. Include them in the review copy too.
+Tell authors what to compare with the source. If corrections are needed,
+they edit the original Word document and prepare it again. Omit directions
+to name a draft, open the editor or save a subsection.
+
 ## Word list numbering review warning
 
 Unsupported native numbering formats or ambiguous style/numbering associations
@@ -747,6 +793,7 @@ includes the actual new-import warning. Its computed heading uses Source Sans
 Pro Web at weight 700, matching the existing USWDS alert pattern. Automated
 tests verify unsupported import remains successful and guidance is shown.
 No new blocking error code or persistent warning field is introduced.
+For a clearance upload, follow [Clearance copies without a draft](#clearance-copies-without-a-draft).
 
 ## Word OpDiv mismatch warning
 
@@ -942,6 +989,35 @@ report subpages also pass `eyebrow="Reports"`.
 For example, resolve nofos:builder_metrics into metrics_href and use
 back_text="Back to usage &amp; quality metrics". Check the arrow, link focus,
 title spacing and wrapping on desktop and narrow layouts.
+
+## Standalone results pages and actions
+
+Start with the results heading and document identity. Follow with the
+findings, any guidance about temporary results, then the actions. Use a
+primary button for the download and a bold text link for starting over.
+Keep the download first in reading and keyboard order.
+
+- The [Readability Checker](../nofos/bloom_nofos/templates/pdf_readability.html)
+  groups **Download Word** when available, **Copy metrics** and **Analyze
+  another document** in a [wrapping action row](../nofos/bloom_nofos/static/pdf_readability.css).
+  Keep the actions together when they fit and let them wrap at narrow widths.
+  The reminder above the actions tells users to save or copy unsaved results
+  before leaving.
+- **Clearance results** places **Prepare another NOFO** below **Download for
+  Clearance** (or **View HTML** in dev) at all widths. The reminder asks
+  authors to check the copy and confirms that no draft was saved. The
+  prepared copy is available for up to one hour in the same login session.
+  The dialog explains [how to recover after expiration](#clearance-preparation-and-download).
+
+### Clearance results layout
+
+Keep [clearance results](../nofos/nofos/templates/nofos/prepare_clearance.html)
+in one column at every width. The [shared summary](../nofos/nofos/templates/nofos/includes/nofo_export_clearance_summary.html)
+shows readability metrics, any import warnings, then standard HHS language
+findings. Use `maxw-tablet` for the summary and `font-heading-lg margin-top-4 margin-bottom-2`
+for its H2s. Leave the same `margin-top-4` before the closing reminder.
+Check [both results states](review-evidence/1544/README.md) and verify that
+the Word copy keeps its own heading styles and page break.
 
 ## Print actions on metrics reports
 
