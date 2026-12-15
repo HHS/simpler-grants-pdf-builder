@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
@@ -5,7 +6,7 @@ from bs4 import BeautifulSoup
 from constance.test import override_config
 from django.contrib.auth.models import Permission
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -249,6 +250,34 @@ class ReadabilityOverviewTests(TestCase):
             "Latest saved value · 3 NOFOs",
         )
         self.assertEqual(summary_by_id["passive_sentence_percentage"]["value"], "40.0%")
+
+    def test_monthly_charts_use_current_configured_targets(self):
+        grade = "flesch_kincaid_grade_level"
+        passive = "passive_sentence_percentage"
+        configured_goals = {
+            grade: {
+                "label": "Target by NOFO type",
+                "operator": "at_most_by_category",
+                "minimum": 10,
+                "maximum": 12,
+            },
+            passive: {"label": "Target", "operator": "at_most", "value": 7.25},
+        }
+        for goals in (configured_goals, {}):
+            with self.subTest(goals=goals), override_settings(
+                HHS_NOFO_METRIC_GOALS=goals
+            ):
+                response = self.client.get(self.url())
+                self.assertEqual(response.status_code, 200)
+                html = BeautifulSoup(response.content, "html.parser")
+                trends = json.loads(html.find(id="readability-trends-data").string)
+                self.assertEqual(
+                    {trend["id"]: trend["goals"] for trend in trends},
+                    {
+                        metric: [goals[metric]] if metric in goals else []
+                        for metric in (grade, passive)
+                    },
+                )
 
     def test_bloomworks_and_staging_nofos_are_excluded(self):
         self.checkpoint()

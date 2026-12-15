@@ -13,7 +13,17 @@
   .metrics-chart-card h3 { font-size: .95rem; font-weight: 700; margin: 0; }
   .metrics-chart-card svg { width: 100%; height: auto; display: block; overflow: visible; }
   .metrics-grid-line { stroke: var(--color--light-grey); stroke-width: 1; }
+  .metrics-target-line { stroke: var(--color--text-grey); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .metrics-target-label::before {
+    content: "";
+    display: inline-block;
+    width: 1.5rem;
+    margin-right: .4rem;
+    border-top: 2px dashed currentColor;
+    vertical-align: middle;
+  }
   .metrics-axis-label { fill: var(--color--text-grey); font-size: 9.5px; }
+  .metrics-point-label { paint-order: stroke; stroke: Canvas; stroke-width: 3; stroke-linejoin: round; }
   .metrics-hit-target { fill: transparent; cursor: crosshair; }
   .metrics-data-table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
   .metrics-data-table caption { text-align: left; font-weight: 700; }
@@ -136,7 +146,16 @@
     var plotW = W - PAD.left - PAD.right, plotH = H - PAD.top - PAD.bottom;
     function x(date, first, last) { return first === last ? PAD.left + plotW / 2 : PAD.left + ((date - first) / (last - first)) * plotW; }
     function y(value, minimum, maximum) { return PAD.top + plotH - ((value - minimum) / (maximum - minimum)) * plotH; }
-    function format(trend, value) { return value.toFixed(1) + (trend.id === "passive_sentence_percentage" ? "%" : ""); }
+    function withUnit(trend, value) { return value + (trend.id === "passive_sentence_percentage" ? "%" : ""); }
+    function format(trend, value) { return withUnit(trend, value.toFixed(1)); }
+    function targetLabel(trend, goal) {
+      if (goal.operator === "at_most_by_category") {
+        return goal.label + ": ≤" + withUnit(trend, goal.minimum) +
+          " or ≤" + withUnit(trend, goal.maximum);
+      }
+      var comparison = goal.operator === "at_least" ? "≥" : "≤";
+      return goal.label + ": " + comparison + withUnit(trend, goal.value);
+    }
     function monthLabel(month, short) { return new Intl.DateTimeFormat("en-US", { month: "short", ...(short ? {} : { year: "numeric" }), timeZone: "UTC" }).format(new Date(month)); }
     var tooltip = document.getElementById("readability-metrics-tooltip");
     var tooltipHideTimer = null;
@@ -183,7 +202,12 @@
       }, 250);
     }
     data.forEach(function (trend) {
-      var values = trend.points.map(function (point) { return point.value; });
+      var targetValues = new Set(trend.goals.flatMap(function (goal) {
+        return goal.operator === "at_most_by_category"
+          ? [goal.minimum, goal.maximum]
+          : [goal.value];
+      }));
+      var values = trend.points.map(function (point) { return point.value; }).concat(Array.from(targetValues));
       var minimum = values.length ? Math.min.apply(null, values) : 0;
       var maximum = values.length ? Math.max.apply(null, values) : 1;
       if (minimum === maximum) { minimum -= 1; maximum += 1; }
@@ -196,16 +220,28 @@
       trend.points.forEach(function (point, index) { path += (index ? "L" : "M") + x(dates[index], firstDate, lastDate) + "," + y(point.value, minimum, maximum) + " "; });
       var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + trend.label + ' by month">';
       for (var line = 0; line <= 2; line++) { var gy = PAD.top + (plotH / 2) * line; svg += '<line class="metrics-grid-line" x1="' + PAD.left + '" x2="' + (W - PAD.right) + '" y1="' + gy + '" y2="' + gy + '" />'; }
+      targetValues.forEach(function (value) {
+        var targetY = y(value, minimum, maximum);
+        svg += '<line class="metrics-target-line" x1="' + PAD.left + '" x2="' + (W - PAD.right) + '" y1="' + targetY + '" y2="' + targetY + '" />';
+      });
       svg += '<path d="' + path.trim() + '" fill="none" stroke="var(--color--usa-link)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
       trend.points.forEach(function (point, index) {
         var pointX = x(dates[index], firstDate, lastDate), pointY = y(point.value, minimum, maximum);
-        svg += '<circle cx="' + pointX + '" cy="' + pointY + '" r="3.5" fill="var(--color--usa-link)"/><circle class="metrics-hit-target" data-month="' + monthLabel(point.month) + '" data-value="' + format(trend, point.value) + '" data-count="' + point.count + '" cx="' + pointX + '" cy="' + pointY + '" r="12"/><text class="metrics-axis-label" x="' + pointX + '" y="' + (H - 6) + '" text-anchor="middle">' + monthLabel(point.month, true) + '</text><text class="metrics-axis-label" x="' + pointX + '" y="' + (pointY - 8) + '" text-anchor="middle">' + format(trend, point.value) + '</text>';
+        svg += '<circle cx="' + pointX + '" cy="' + pointY + '" r="3.5" fill="var(--color--usa-link)"/><circle class="metrics-hit-target" data-month="' + monthLabel(point.month) + '" data-value="' + format(trend, point.value) + '" data-count="' + point.count + '" cx="' + pointX + '" cy="' + pointY + '" r="12"/><text class="metrics-axis-label" x="' + pointX + '" y="' + (H - 6) + '" text-anchor="middle">' + monthLabel(point.month, true) + '</text><text class="metrics-axis-label metrics-point-label" x="' + pointX + '" y="' + (pointY - 8) + '" text-anchor="middle">' + format(trend, point.value) + '</text>';
       });
       svg += '</svg>';
       var table = trend.points.map(function (point) { return '<tr><th scope="row">' + monthLabel(point.month) + '</th><td>' + format(trend, point.value) + '</td><td>' + point.count + '</td></tr>'; }).join("") || '<tr><td colspan="3">No saved results yet.</td></tr>';
       var card = document.createElement("div");
       card.className = "metrics-chart-card border-1px border-base-lighter radius-md padding-2";
-      card.innerHTML = '<header><h3>' + trend.label + '</h3><span class="font-sans-2xs">monthly average</span></header><p class="font-sans-2xs text-italic margin-y-05">Latest saved checkpoint per NOFO</p>' + svg + '<details class="metrics-data-details margin-top-2 font-sans-2xs"><summary><span>View monthly data<span class="usa-sr-only"> for ' + trend.label + '</span></span></summary><table class="metrics-data-table"><caption>' + trend.label + ' monthly values</caption><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>' + table + '</tbody></table></details>';
+      var plot = trend.points.length ? svg : '<p class="font-sans-2xs margin-y-2">No monthly results to plot.</p>';
+      card.innerHTML = '<header><h3>' + trend.label + '</h3><span class="font-sans-2xs">monthly average</span></header><p class="font-sans-2xs text-italic margin-y-05">Latest saved checkpoint per NOFO</p>' + plot + '<details class="metrics-data-details margin-top-2 font-sans-2xs"><summary><span>View monthly data<span class="usa-sr-only"> for ' + trend.label + '</span></span></summary><table class="metrics-data-table"><caption>' + trend.label + ' monthly values</caption><thead><tr><th>Month</th><th>Average</th><th>NOFOs</th></tr></thead><tbody>' + table + '</tbody></table></details>';
+      var dataDetails = card.querySelector("details");
+      trend.goals.forEach(function (goal) {
+        var label = document.createElement("p");
+        label.className = "metrics-target-label font-sans-2xs margin-y-05";
+        label.textContent = targetLabel(trend, goal);
+        card.insertBefore(label, dataDetails);
+      });
       grid.appendChild(card);
     });
     grid.querySelectorAll(".metrics-hit-target").forEach(function (point) {

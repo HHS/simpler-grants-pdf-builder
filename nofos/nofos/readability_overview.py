@@ -5,6 +5,7 @@ from datetime import datetime
 from statistics import median
 
 from constance import config
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Max, Q, Window
 from django.db.models.functions import RowNumber, TruncMonth
@@ -16,6 +17,7 @@ from .metrics import opdiv_choices
 from .metrics_signals import EXCLUDED_GROUPS
 from .mixins import MetricsViewerRequiredMixin
 from .models import Nofo
+from .readability import normalize_readability_metric_goals
 from .readability_history import (
     DISPLAY_METRICS,
     checkpoint_queryset,
@@ -117,6 +119,7 @@ def reporting_summary_and_trends(group, start):
     grouped = defaultdict(list)
     for row in monthly:
         grouped[row["month"]].append(row)
+    goals = normalize_readability_metric_goals(settings.HHS_NOFO_METRIC_GOALS)
     trends = []
     for metric_id, label in DISPLAY_METRICS:
         if metric_id not in TREND_METRIC_IDS:
@@ -136,7 +139,14 @@ def reporting_summary_and_trends(group, start):
                         "count": len(values),
                     }
                 )
-        trends.append({"id": metric_id, "label": label, "points": points})
+        trends.append(
+            {
+                "id": metric_id,
+                "label": label,
+                "points": points,
+                "goals": goals.get(metric_id, []),
+            }
+        )
     return summary, trends
 
 
