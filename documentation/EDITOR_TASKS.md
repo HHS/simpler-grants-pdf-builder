@@ -384,8 +384,10 @@ document is organized.
 - The current UI offers Heading 7, but the supplied design/style guidance
   limits structural headings to H1–H6. Do not recommend H7 as an accessibility fix.
 - The selector offers Heading 2 through Heading 7 for headed subsections.
-  Ordinary section names are Heading 2 and can't be changed here. Opening
-  introductory prose is headingless and has no heading-level selector.
+  On the edit page, compare the **H2** label beside the section’s copy link
+  button with the level shown in each subsection row. For example, a heading
+  directly under the section is **H3**. You can’t change the section’s level
+  here. Opening introductory prose is headingless and has no heading-level selector.
 - Headings inside the content editor (lines starting with `#`) are separate
   from the **Heading level** setting. Check those too.
 
