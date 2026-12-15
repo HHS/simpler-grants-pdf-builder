@@ -438,7 +438,7 @@ class ReadabilityOverviewTests(TestCase):
             self.assertIn("text-bold", label["class"])
             self.assertIn("font-heading-lg", value["class"])
             self.assertIn("line-height-sans-2", value["class"])
-            self.assertIn("margin-top-05", value["class"])
+            self.assertIn("margin-top-1", value["class"])
             self.assertIn("text-base-dark", detail["class"])
 
     def test_report_respects_the_opdiv_filter_for_summary_and_rows(self):

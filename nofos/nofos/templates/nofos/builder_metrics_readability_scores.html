@@ -83,13 +83,13 @@
   <div class="portfolio-summary">
     <div class="border-1px border-base-lighter radius-md padding-2 margin-bottom-2">
       <div class="font-sans-2xs text-bold">NOFOs with saved results</div>
-      <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ scores_page.paginator.count }}</div>
+      <div class="font-heading-lg line-height-sans-2 margin-top-1">{{ scores_page.paginator.count }}</div>
       <div class="font-sans-2xs text-base-dark margin-top-05">In the selected OpDiv scope</div>
     </div>
     {% for item in portfolio_summary %}
     <div class="border-1px border-base-lighter radius-md padding-2 margin-bottom-2">
       <div class="font-sans-2xs text-bold">{{ item.label }}</div>
-      <div class="font-heading-lg line-height-sans-2 margin-top-05">{{ item.value }}</div>
+      <div class="font-heading-lg line-height-sans-2 margin-top-1">{{ item.value }}</div>
       <div class="font-sans-2xs text-base-dark margin-top-05">{{ item.detail }}</div>
     </div>
     {% endfor %}
