@@ -25,10 +25,10 @@
   {% if nofo.number %}<p>Opportunity number: {{ nofo.number }}</p>{% endif %}
 
 {% else %}
-<div class="grid-row grid-gap"><div class="desktop:grid-col-6">
+<div class="maxw-tablet">
 {% endif %}
   {% if clearance_metrics %}
-    {% if results_page %}<h2 class="font-heading-lg">Readability metrics</h2>{% else %}<h3>Readability metrics</h3>{% endif %}
+    {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Readability metrics</h2>{% else %}<h3>Readability metrics</h3>{% endif %}
     <table class="clearance-summary-table{% if results_page %} usa-table usa-table--borderless width-full margin-y-1{% endif %}">
       <tr>
         <th>Metric</th>
@@ -53,12 +53,11 @@
     </table>
   {% endif %}
 
-  {% if results_page %}</div><div class="desktop:grid-col-6">{% endif %}
   {% if clearance_warnings %}
-    {% if results_page %}<h2 class="font-heading-lg">Check against the original Word document</h2>{% else %}<h3>Check against the original Word document</h3>{% endif %}
+    {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Check against the original Word document</h2>{% else %}<h3>Check against the original Word document</h3>{% endif %}
     <ul>{% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
   {% endif %}
-  {% if results_page %}<h2 class="font-heading-lg">Standard HHS language</h2>{% else %}<h3>Department Governance language handling</h3>{% endif %}
+  {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Standard HHS language</h2>{% else %}<h3>Department Governance language handling</h3>{% endif %}
   <ul>
     <li>
       {{ clearance_summary.stripped_count }} section{{ clearance_summary.stripped_count|pluralize }}
@@ -89,9 +88,7 @@
       </li>
     {% endif %}
   </ul>
-{% if results_page %}
-</div></div>
-{% else %}
 </div>
+{% if not results_page %}
 <span class="page-break"></span>
 {% endif %}

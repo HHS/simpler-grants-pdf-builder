@@ -8,7 +8,7 @@
     <p class="font-sans-lg margin-bottom-05"><strong>{{ nofo.title }}</strong></p>
     <p class="margin-top-0">Opportunity number: {{ nofo.number }}</p>
     {% include "nofos/includes/nofo_export_clearance_summary.html" with results_page=True %}
-    <p>Check the review copy against the original before sharing. No draft was saved.</p>
+    <p class="margin-top-4">Check the review copy against the original before sharing. No draft was saved.</p>
     {% if preview %}
       <form method="post">
         {% csrf_token %}

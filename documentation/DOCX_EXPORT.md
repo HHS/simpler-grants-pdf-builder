@@ -49,7 +49,9 @@ the existing clearance fields (including Reading Ease, not the standalone
 report's words per sentence). The pilot requires all four values and configured
 standard language. Only recognized matches are abbreviated.
 
-The results page shares the Word summary's metrics and findings. Its hidden
+The results page presents the Word summary’s metrics, optional warnings and
+policy findings in a single column. The web layout leaves the Word summary’s
+heading styles and page break unchanged. Its hidden
 form field holds the compressed review HTML, signed (not encrypted) for this
 login and environment for one hour. Treat it like the document: never log or
 share it. Responses are marked no-store. No draft or server-side report cache
