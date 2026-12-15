@@ -1122,7 +1122,7 @@ succeed even if metrics could not be saved. See [readability metrics](readabilit
 One upload gives you a review copy and the clearance readability metrics for
 your full NOFO. You don’t need to run the Readability Checker separately.
 
-1. Open **Menu → Prepare for clearance**. Choose a finished FY27 Word NOFO
+1. Open **Menu → Clearance**. Choose a finished FY27 Word NOFO
    or a GrantSolutions Announcement Module Word export (`.docx`, up to 15 MB).
 2. Select **Prepare for clearance**. Check the opportunity name and number,
    the four metrics, omitted sections, flagged sections and missing language.
