@@ -54,8 +54,19 @@
   {% endif %}
 
   {% if clearance_warnings %}
-    {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Check against the original Word document</h2>{% else %}<h3>Check against the original Word document</h3>{% endif %}
-    <ul>{% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    {% if results_page %}
+      <div class="usa-alert usa-alert--warning margin-top-4" role="alert">
+        <div class="usa-alert__body">
+          <h2 class="usa-alert__heading text-bold">Items to review</h2>
+          <ul class="usa-list margin-y-0">
+            {% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% else %}
+      <h3>Check against the original Word document</h3>
+      <ul>{% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    {% endif %}
   {% endif %}
   {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Standard HHS language</h2>{% else %}<h3>Department Governance language handling</h3>{% endif %}
   <ul>

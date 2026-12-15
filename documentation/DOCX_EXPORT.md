@@ -50,7 +50,9 @@ report's words per sentence). The pilot requires all four values and configured
 standard language. Only recognized matches are abbreviated.
 
 The results page presents the Word summary’s metrics, optional warnings and
-policy findings in a single column. The download button and **Prepare another
+policy findings in a single column. The **Items to review** warning appears
+only on the results page. The same findings appear under **Check against
+the original Word document** in the Word copy. The download button and **Prepare another
 NOFO** link share the [responsive action row](UI_PATTERNS.md#standalone-results-pages-and-actions)
 used by the Readability Checker. The web layout leaves the Word summary’s
 heading styles and page break unchanged. Its hidden

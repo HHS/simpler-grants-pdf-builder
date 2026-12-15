@@ -563,7 +563,8 @@ rules. See [the before-and-after review](review-evidence/1329/README.md).
 ### Clearance upload guidance
 
 The [clearance upload page](../nofos/nofos/templates/nofos/prepare_clearance.html)
-uses introductory text above the shared file input. Explain that one upload
+uses the Checker’s `usa-intro` for the opening paragraph. Keep the form and
+its file hint within `maxw-mobile-lg` (30rem) so the hint wraps at the picker width. Explain that one upload
 provides a review copy and readability metrics for the full NOFO, and that
 no saved draft appears in the NOFO list. The field hint identifies the two
 accepted Word sources, file type and size limit.
@@ -770,8 +771,10 @@ production verification from local tests or screenshots.
 ### Clearance copies without a draft
 
 On the [clearance results page](#standalone-results-pages-and-actions),
-show retained instruction-box and list-numbering warnings under **Check
-against the original Word document**. Include them in the review copy too.
+show **Items to review** only when there are warnings. Group them in one
+nonblocking yellow `usa-alert--warning` with a bold `usa-alert__heading`
+and a list. Keep the download available. The Word copy retains its own
+**Check against the original Word document** heading.
 Tell authors what to compare with the source. If corrections are needed,
 they edit the original Word document and prepare it again. Omit directions
 to name a draft, open the editor or save a subsection.
@@ -1016,7 +1019,7 @@ Keep [clearance results](../nofos/nofos/templates/nofos/prepare_clearance.html)
 in one column at every width. The [shared summary](../nofos/nofos/templates/nofos/includes/nofo_export_clearance_summary.html)
 shows readability metrics, any import warnings, then standard HHS language
 findings. Use `maxw-tablet` for the summary and `font-heading-lg margin-top-4 margin-bottom-2`
-for its H2s. Leave the same `margin-top-4` before the closing reminder.
+for regular section headings. The warning uses the alert’s built-in heading spacing. Leave the same `margin-top-4` before the closing reminder.
 Check [both results states](review-evidence/1544/README.md) and verify that
 the Word copy keeps its own heading styles and page break.
 

@@ -136,7 +136,11 @@ class WordClearanceWorkflowTests(TestCase):
     def test_word_download_posts_only_document_and_keeps_no_draft(self, converter):
         form = self.client.get(self.url)
         self.assertNotContains(form, "Download for Clearance")
-        self.assertContains(form, "readability metrics and a review copy")
+        page = BeautifulSoup(form.content, "html.parser")
+        self.assertIn(
+            "readability metrics and a review copy", page.select_one(".usa-intro").text
+        )
+        self.assertIsNotNone(page.select_one("form.maxw-mobile-lg #nofo-import"))
         self.assertContains(form, "Readability Checker separately")
         self.assertContains(form, "first page of the Word document")
         self.assertContains(form, ".docx, up to 15 MB")
@@ -209,11 +213,28 @@ class WordClearanceWorkflowTests(TestCase):
         prepared.list_review_warnings = ("Check numbering.",)
         with patch("nofos.views.prepare_new_word_nofo", return_value=prepared):
             response = self.client.post(self.url, {"nofo-import": self.upload()})
+        page = BeautifulSoup(response.content, "html.parser")
+        warning = page.select_one(".usa-alert--warning[role=alert]")
+        self.assertEqual(warning.h2.text, "Items to review")
+        self.assertEqual(len(warning.select("li")), 3)
+        self.assertContains(response, "View HTML")
         self.assertContains(response, "Check retained boxes.")
         self.assertContains(response, "Check numbering.")
         self.assertContains(response, "2 formatting issues")
         copy = self.client.post(self.url, {"report": response.context["report_token"]})
         self.assertContains(copy, "2 formatting issues")
+        self.assertContains(copy, "Check against the original Word document")
+        self.assertNotContains(copy, "Items to review")
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_no_import_alert_when_only_policy_findings_are_present(self):
+        prepared = prepare_new_word_nofo(self.upload())
+        prepared.warning_count = 0
+        prepared.review_warnings = prepared.list_review_warnings = ()
+        with patch("nofos.views.prepare_new_word_nofo", return_value=prepared):
+            response = self.client.post(self.url, {"nofo-import": self.upload()})
+        self.assertNotContains(response, "Items to review")
+        self.assertContains(response, "Missing requirement")
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_no_policy_reference_or_unknown_environment(self):

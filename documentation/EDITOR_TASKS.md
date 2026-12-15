@@ -1126,7 +1126,8 @@ your full NOFO. You don’t need to run the Readability Checker separately.
    or a GrantSolutions Announcement Module Word export (`.docx`, up to 15 MB).
 2. Select **Prepare for clearance**. Check the opportunity name and number,
    the four metrics, omitted sections, flagged sections and missing language.
-   Compare any warnings with your original. A partial match stays in the
+   If **Items to review** appears, compare the listed items with your original.
+   You can still download the copy. A partial match stays in the
    copy for review when Builder can preserve the full text.
 3. Select **Download for Clearance** in production or **View HTML** in dev.
    Check the copy before sharing. Unflagged text isn’t necessarily approved.

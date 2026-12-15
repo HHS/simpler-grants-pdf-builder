@@ -24,8 +24,8 @@
     </div>
   {% else %}
     {% include "includes/page_heading.html" with title="Prepare for clearance" only %}
+    <p class="usa-intro">Upload your completed NOFO once to get readability metrics and a review copy for HHS and OMB. You don’t need to run the Readability Checker separately.</p>
     <div class="usa-prose">
-      <p>Upload your completed NOFO once to get readability metrics and a review copy for HHS and OMB. You don’t need to run the Readability Checker separately.</p>
       <p>NOFO Builder calculates the metrics for your full NOFO{% if not preview %} and includes them on the first page of the Word document{% endif %}. In the review copy, it replaces matching standard HHS language with a notice and flags possible changes.</p>
       <p>Check the review copy against your original before sending it for review. NOFO Builder won’t add the document to your NOFO list.</p>
     </div>
@@ -39,7 +39,7 @@
         </div>
       </div>
     {% endif %}
-    <form class="form-import--loading" method="post" enctype="multipart/form-data">
+    <form class="form-import--loading maxw-mobile-lg" method="post" enctype="multipart/form-data">
       {% csrf_token %}
       {% include "includes/file_input.html" with id="nofo-import" label="Select NOFO file" hint=upload_hint accept=".docx" error=error only %}
       {% include "includes/loading_horse.html" with progress="Preparing your clearance copy…" %}

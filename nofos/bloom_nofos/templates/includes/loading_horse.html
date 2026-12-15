@@ -31,6 +31,13 @@
       if (!form.querySelector("input[type=file]").files.length) return;
       button.disabled = true;
       status.textContent = button.textContent = "{{ progress|escapejs }}";
+      // Wrapped hints and inline errors change the position of the file picker.
+      const picker = form.querySelector(".usa-file-input").getBoundingClientRect();
+      const bounds = form.getBoundingClientRect();
+      loadingGif.style.top = (picker.top - bounds.top) + "px";
+      loadingGif.style.left = (picker.left - bounds.left) + "px";
+      loadingGif.style.width = picker.width + "px";
+      loadingGif.style.height = picker.height + "px";
       loadingGif.classList.add("visible");
     });
     {% else %}
