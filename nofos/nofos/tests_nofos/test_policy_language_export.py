@@ -97,6 +97,10 @@ class WordClearanceWorkflowTests(TestCase):
         self.assertNotContains(response, "Download for Clearance")
         self.assertContains(response, "Missing requirement")
         self.assertNotContains(response, self.prior)
+        self.assertContains(response, "We removed 1 section of pre-approved HHS language")
+        self.assertContains(response, "May have changed")
+        self.assertContains(response, "Matches an earlier approved version")
+        self.assertContains(response, "Expected HHS language was not found")
         results = BeautifulSoup(response.content, "html.parser")
         response = self.client.post(
             self.url, {"report": response.context["report_token"]}
@@ -114,6 +118,10 @@ class WordClearanceWorkflowTests(TestCase):
         self.assertEqual(len(document.select(".clearance-summary-table tr")), 5)
         self.assertIn("original Word document", document.get_text())
         self.assertIn("Missing requirement", summary)
+        self.assertIn("May be altered", summary)
+        self.assertIn("Matches a prior canonical version", summary)
+        self.assertIn("Missing expected Department Governance language", summary)
+        self.assertIn("stripped from this copy", summary)
         text = document.get_text(" ", strip=True)
         self.assertNotIn(self.intact, text)
         self.assertIn("omitted from this abbreviated review copy", text)

@@ -55,7 +55,8 @@ only on the results page. The same findings appear under **Check against
 the original Word document** in the Word copy. The download button and **Prepare another
 NOFO** link share the [responsive action row](UI_PATTERNS.md#standalone-results-pages-and-actions)
 used by the Readability Checker. The web layout leaves the Word summary’s
-heading styles and page break unchanged. Its hidden
+heading styles, policy status labels and page break unchanged. The results
+page uses plain-language labels for changed, older and missing wording. Its hidden
 form field holds the compressed review HTML, signed (not encrypted) for this
 login and environment for one hour. Treat it like the document: never log or
 share it. Responses are marked no-store. No draft or server-side report cache

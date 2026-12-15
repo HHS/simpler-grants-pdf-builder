@@ -1009,7 +1009,7 @@ to align the controls horizontally and wrap them when space is limited.
   before leaving.
 - **Clearance results** pairs **Download for Clearance** (or **View HTML**
   in dev) with the **Prepare another NOFO** link. The reminder asks
-  authors to check the copy and confirms that no draft was saved. The
+  authors to compare the clearance copy with the Word file they uploaded. The
   prepared copy is available for up to one hour in the same login session.
   The dialog explains [how to recover after expiration](#clearance-preparation-and-download).
 

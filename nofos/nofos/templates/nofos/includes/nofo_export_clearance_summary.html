@@ -71,9 +71,13 @@
   {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Standard HHS language</h2>{% else %}<h3>Department Governance language handling</h3>{% endif %}
   <ul>
     <li>
+      {% if results_page %}
+        We removed {{ clearance_summary.stripped_count }} section{{ clearance_summary.stripped_count|pluralize }} of pre-approved HHS language from your review copy.
+      {% else %}
       {{ clearance_summary.stripped_count }} section{{ clearance_summary.stripped_count|pluralize }}
       matched current HHS Department Governance language and
       {{ clearance_summary.stripped_count|pluralize:"was,were" }} stripped from this copy.
+      {% endif %}
     </li>
     {% if clearance_summary.flagged %}
       <li>
@@ -83,7 +87,14 @@
           {% for subsection in clearance_summary.flagged %}
             <li>
               {{ subsection.name }}
-              — {{ subsection.get_policy_language_status_display }}
+              —
+              {% if results_page and subsection.policy_language_status == "may_be_altered" %}
+                May have changed
+              {% elif results_page and subsection.policy_language_status == "matches_prior_version" %}
+                Matches an earlier approved version
+              {% else %}
+                {{ subsection.get_policy_language_status_display }}
+              {% endif %}
               {% if subsection.policy_language_slot.flag_prominently %}(priority review){% endif %}
             </li>
           {% endfor %}
@@ -94,7 +105,7 @@
     {% endif %}
     {% if clearance_summary.missing_slots %}
       <li class="policy-language-flag-note">
-        Missing expected Department Governance language:
+        {% if results_page %}Expected HHS language was not found:{% else %}Missing expected Department Governance language:{% endif %}
         {% for slot in clearance_summary.missing_slots %}{{ slot.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
       </li>
     {% endif %}
