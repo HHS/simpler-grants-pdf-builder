@@ -1,5 +1,7 @@
 # Portfolio summary alignment
 
+[Pull request #1542](https://github.com/HHS/simpler-grants-pdf-builder/pull/1542)
+
 Captured December 15, 2026 in local Chromium using the report template from
 `b90c7c3b` ([before](before.png)) and `codex/align-portfolio-summary`
 ([after](after.png)). Both images use synthetic data and a 1,228 CSS pixel viewport.
