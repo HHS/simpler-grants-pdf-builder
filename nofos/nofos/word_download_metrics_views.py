@@ -7,13 +7,14 @@ from datetime import datetime, time, timedelta
 from bloom_nofos.utils import is_grabzit_word_export_enabled
 from constance import config
 from django.core.paginator import Paginator
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db.models.functions import TruncDay, TruncWeek
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.views.generic import TemplateView
 
+from .clearance_metrics import internal_clearance_downloads
 from .metrics import eligible_word_downloads, opdiv_choices
 from .mixins import CentralMetricsViewerRequiredMixin
 from .models import WordDownloadAttempt
@@ -25,6 +26,7 @@ OUTCOME_LABELS = dict(WordDownloadAttempt.OUTCOME_CHOICES)
 SOURCE_LOCATIONS = {
     "nofo_export": "Export page › Download Word",
     "nofo_clearance": "Export page › Download for Clearance",
+    "prepare_clearance": "Clearance results › Download for Clearance",
     "readability_panel": "NOFO edit page › Download metrics as Word",
     "readability_checker": "Readability Checker › Download Word",
 }
@@ -38,7 +40,7 @@ OUTCOME_MEANINGS = {
     "cookie_rejected": "GrabzIt didn’t accept the session cookies.",
     "conversion_failed": "GrabzIt returned an error or no result.",
     "invalid_docx": "GrabzIt returned a file that isn’t a usable Word document.",
-    "results_expired": "The readability results were more than an hour old (HTTP 410).",
+    "results_expired": "The prepared results expired or were no longer valid (HTTP 410).",
     "results_invalid": "The readability results token was missing or not valid (HTTP 400).",
     "unknown": "The response wasn’t classified.",
 }
@@ -285,8 +287,17 @@ class WordDownloadMetricsView(CentralMetricsViewerRequiredMixin, TemplateView):
             "pages": page.paginator.num_pages,
             "word_export_enabled": is_grabzit_word_export_enabled(request.get_host()),
             "clearance_export_enabled": config.HHS_NOFO_POLICY_EXPORT_ENABLED,
+            "clearance_pilot_enabled": config.HHS_NOFO_CLEARANCE_PILOT_ENABLED,
             "readability_word_export_enabled": config.HHS_NOFO_READABILITY_WORD_EXPORT_ENABLED,
             "recording_enabled": config.WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED,
             "retention_days": retention_days(),
         }
+        if (
+            group == "all"
+            and source in ("all", "prepare_clearance")
+            and not exclude_checker
+        ):
+            data["clearance_pilot"] = internal_clearance_downloads().aggregate(
+                attempts=Count("pk"), returned=Count("pk", filter=Q(outcome="success"))
+            )
         return data, page

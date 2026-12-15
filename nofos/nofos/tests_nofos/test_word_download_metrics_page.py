@@ -131,7 +131,7 @@ class WordDownloadMetricsPageTests(TestCase):
         ]
         self.assertEqual(
             sorted(reasons),
-            ["Readability results expired", "Word conversion failed (GrabzIt)"],
+            ["Results expired or invalid", "Word conversion failed (GrabzIt)"],
         )
 
     def test_source_filter(self):
@@ -153,6 +153,7 @@ class WordDownloadMetricsPageTests(TestCase):
             {
                 "nofo_export": False,
                 "nofo_clearance": True,
+                "prepare_clearance": False,
                 "readability_panel": False,
                 "readability_checker": False,
             },
@@ -295,7 +296,12 @@ class WordDownloadMetricsNavigationTests(TestCase):
         )
         self.assertEqual(
             [a.get_text(strip=True) for a in nav.find_all("a")],
-            ["Readability metrics", "Readability Checker usage", "Word downloads"],
+            [
+                "Readability metrics",
+                "Readability Checker usage",
+                "Word downloads",
+                "Prepare for clearance usage",
+            ],
         )
         self.assertNotIn("NOFO readability metrics", nav.get_text())
         link = nav.select_one("#metrics-word-downloads-link")

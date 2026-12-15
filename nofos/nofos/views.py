@@ -73,6 +73,7 @@ from .audits import (
     get_audit_events_page,
     safe_get_changed_fields,
 )
+from .clearance_metrics import record_preparation
 from .content_processing import DEFAULT_NOFO_OPPORTUNITY_NUMBER
 from .design_candidate import DesignRequestError
 from .document_processing import get_sections_and_subsections_from_soup
@@ -224,7 +225,7 @@ from .subsection_conflicts import (
     saved_values,
 )
 from .utils import create_nofo_audit_event, create_subsection_html_id, user_is_nih_group
-from .word_download_metrics import record_word_download
+from .word_download_metrics import outcome_for, record_word_download
 
 GroupAccessObjectMixin = GroupAccessObjectMixinFactory(Nofo)
 
@@ -590,6 +591,22 @@ def prepare_clearance(request):
         not settings.DEPLOYMENT_ENVIRONMENT and settings.DEBUG and not settings.IS_PROD
     )
 
+    if request.method != "POST":
+        return _clearance_response(request, preview)
+
+    download = "report" in request.POST
+    started = time.monotonic()
+    response = _clearance_response(request, preview)
+    if not download:
+        record_preparation(request.user.group, response.status_code)
+    elif not preview:
+        record_word_download(
+            request, source="prepare_clearance", response=response, started=started
+        )
+    return response
+
+
+def _clearance_response(request, preview):
     def form(error=None, status=200, *, problem=None):
         return render(
             request,
@@ -644,17 +661,16 @@ def prepare_clearance(request):
                     "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"
                 },
             )
-        started = time.monotonic()
         response = generate_html_docx_download_response(
             request=request, html=html, filename_base="NOFO clearance review"
         )
-        record_word_download(
-            request, source="nofo_clearance", response=response, started=started
-        )
         if response.status_code != 200:
-            return form(
-                problem="We couldn’t create the Word file. Go back to the results and try the download again.",
-                status=response.status_code,
+            return with_word_download_outcome(
+                form(
+                    problem="We couldn’t create the Word file. Go back to the results and try the download again.",
+                    status=response.status_code,
+                ),
+                outcome_for(response),
             )
         return response
 
@@ -4037,6 +4053,9 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
             context["metrics_data"].update(
                 {
                     "wordDownloads": word_downloads_by_month(months, group),
+                    "clearanceUsageUrl": "{}?group={}".format(
+                        reverse("nofos:builder_metrics_clearance_usage"), group
+                    ),
                     "wordDownloadsUrl": "{}?group={}".format(
                         reverse("nofos:builder_metrics_word_downloads"), group
                     ),

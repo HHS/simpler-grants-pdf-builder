@@ -71,7 +71,10 @@ The pilot sends **the entire abbreviated review HTML**, including program
 content and the export stylesheet, directly to GrabzIt using
 `generate_html_docx_download_response`. Unlike saved NOFO exports, it sends
 no session cookies or callback URL. The provider may cache the DOCX.
-Optional download accounting uses `nofo_clearance` without a saved NOFO.
+The [clearance usage report](BUILDER_METRICS.md#prepare-for-clearance-usage)
+counts preparation separately from Word downloads. The standalone download
+source is `prepare_clearance`. The export from a saved NOFO retains
+`nofo_clearance`. Dev HTML previews generate no Word download events.
 
 Before expanding access, confirm the disclosure wording and retention
 practices with the appropriate stakeholders. Follow the [pilot verification steps](review-evidence/1544/README.md).
