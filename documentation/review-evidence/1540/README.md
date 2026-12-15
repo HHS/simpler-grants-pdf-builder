@@ -7,6 +7,6 @@ Captured December 15, 2026, in local Chromium at a 1280 × 960 viewport. The bef
 | Capture | What to look for |
 | --- | --- |
 | [Before](before.png) | Monthly averages from three synthetic months. |
-| [After](after.png) | The same averages, with two grade-level ceilings and the passive-sentence ceiling marked by labeled dashed lines. |
+| [After](after.png) | The same averages, with two grade-level ceilings and the passive-sentence ceiling marked by labeled dark green dashed lines. |
 
 To reproduce, create three monthly saved checkpoints for two synthetic NOFOs in one OpDiv. Enable readability metrics, sign in with metrics-viewer permission, select that OpDiv on **Saved readability metrics**, and compare the **Monthly readability trends** section before and after the change. For these captures the averages were 13.8, 12.0 and 10.9 for grade level and 10.6%, 7.4% and 6.2% for passive sentences.
