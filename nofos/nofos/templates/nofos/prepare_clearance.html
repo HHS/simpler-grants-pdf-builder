@@ -27,7 +27,6 @@
     <p class="usa-intro">Upload your completed NOFO once to get readability metrics and a review copy for HHS and OMB. You don’t need to run the Readability Checker separately.</p>
     <div class="usa-prose">
       <p>NOFO Builder calculates the metrics for your full NOFO{% if not preview %} and includes them on the first page of the Word document{% endif %}. In the review copy, it replaces matching standard HHS language with a notice and flags possible changes.</p>
-      <p>Check the review copy against your original before sending it for review. NOFO Builder won’t add the document to your NOFO list.</p>
     </div>
     {% if preview %}
       <p class="usa-prose">This environment shows the review copy as HTML only. Word downloads are disabled.</p>
@@ -41,6 +40,23 @@
     {% endif %}
     <form class="form-import--loading maxw-mobile-lg" method="post" enctype="multipart/form-data">
       {% csrf_token %}
+      <div class="usa-alert usa-alert--info usa-alert--slim margin-top-0" role="note">
+        <div class="usa-alert__body">
+          <p class="usa-alert__text">Only upload documents you’re authorized to share. NOFO Builder won’t save your document as a draft.</p>
+        </div>
+      </div>
+      <details class="readability-additional-info margin-top-2">
+        <summary><span>How we handle your document</span></summary>
+        <div class="usa-prose">
+          <ul class="usa-list">
+            <li>We use your document to calculate readability metrics and prepare your clearance copy.</li>
+            {% if not preview %}
+              <li>When you request a download, we send your clearance copy to an outside service to create the Word file.</li>
+            {% endif %}
+          </ul>
+          <p>Follow your agency’s rules for sharing drafts.</p>
+        </div>
+      </details>
       {% include "includes/file_input.html" with id="nofo-import" label="Select NOFO file" hint=upload_hint accept=".docx" error=error only %}
       {% include "includes/loading_horse.html" with progress="Preparing your clearance copy…" %}
       <button type="submit" class="usa-button margin-top-3 width-auto">Prepare for clearance</button>

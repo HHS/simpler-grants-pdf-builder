@@ -569,11 +569,17 @@ provides a review copy and readability metrics for the full NOFO, and that
 no saved draft appears in the NOFO list. The field hint identifies the two
 accepted Word sources, file type and size limit.
 
+Place the slim informational note and **How we handle your document**
+disclosure before the picker. Explain that authors need permission to
+share the file and that NOFO Builder does not save a draft. In production,
+explain that choosing **Download for Clearance** sends the clearance copy
+to an outside service to create the Word file. Omit this step in dev.
+
 Keep document-handling guidance specific to this tool. The Checker’s
 assurance about outside services does not apply to clearance downloads.
 In production, generating the Word file sends the prepared review HTML to
 GrabzIt. Dev offers HTML only. See [the clearance data flow](DOCX_EXPORT.md#prepare-for-clearance-pilot)
-before adding or changing an upload notice.
+before changing the disclosure.
 
 <a id="site-menu"></a>
 

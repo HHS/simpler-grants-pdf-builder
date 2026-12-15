@@ -90,6 +90,8 @@ class WordClearanceWorkflowTests(TestCase):
         form = self.client.get(self.url)
         self.assertContains(form, "Prepare for clearance")
         self.assertContains(form, "Word downloads are disabled")
+        self.assertContains(form, "How we handle your document")
+        self.assertNotContains(form, "outside service")
         self.assertNotContains(form, "first page of the Word document")
         response = self.client.post(self.url, {"nofo-import": self.upload()})
         self.assertEqual(response.status_code, 200)
@@ -97,7 +99,9 @@ class WordClearanceWorkflowTests(TestCase):
         self.assertNotContains(response, "Download for Clearance")
         self.assertContains(response, "Missing requirement")
         self.assertNotContains(response, self.prior)
-        self.assertContains(response, "We removed 1 section of pre-approved HHS language")
+        self.assertContains(
+            response, "We removed 1 section of pre-approved HHS language"
+        )
         self.assertContains(response, "May have changed")
         self.assertContains(response, "Matches an earlier approved version")
         self.assertContains(response, "Expected HHS language was not found")
@@ -149,6 +153,13 @@ class WordClearanceWorkflowTests(TestCase):
             "readability metrics and a review copy", page.select_one(".usa-intro").text
         )
         self.assertIsNotNone(page.select_one("form.maxw-mobile-lg #nofo-import"))
+        notice = page.select_one("form .usa-alert--info.usa-alert--slim[role=note]")
+        self.assertIn("authorized to share", notice.text)
+        disclosure = notice.find_next_sibling("details")
+        self.assertEqual(disclosure.summary.text, "How we handle your document")
+        self.assertIn("send your clearance copy to an outside service", disclosure.text)
+        self.assertNotIn("GrabzIt", disclosure.text)
+        self.assertIsNotNone(disclosure.find_next("input", id="nofo-import"))
         self.assertContains(form, "Readability Checker separately")
         self.assertContains(form, "first page of the Word document")
         self.assertContains(form, ".docx, up to 15 MB")

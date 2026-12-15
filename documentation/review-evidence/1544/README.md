@@ -14,6 +14,8 @@ screens show different correction steps. Retrying with the repository’s
 
 Local simulations, not production captures:
 
+- [How we handle your document](document-handling.png) shows the expanded production disclosure. The dev form omits the Word conversion step.
+
 - [Processing](processing.png): paused submission to show the inline status.
 - [Results with warnings](download.png) and [without warnings](clean.png):
   test reference variants and controlled import warnings. The [mobile view](results-mobile.png)

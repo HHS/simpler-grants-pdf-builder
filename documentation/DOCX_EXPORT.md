@@ -73,7 +73,8 @@ content and the export stylesheet, directly to GrabzIt using
 no session cookies or callback URL. The provider may cache the DOCX.
 Optional download accounting uses `nofo_clearance` without a saved NOFO.
 
-Before expanding access, follow the [pilot verification steps](review-evidence/1544/README.md).
+Before expanding access, confirm the disclosure wording and retention
+practices with the appropriate stakeholders. Follow the [pilot verification steps](review-evidence/1544/README.md).
 
 ### Readability metrics reports
 
