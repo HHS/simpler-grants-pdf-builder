@@ -20,7 +20,7 @@ the import documentation pass. Later PR corrections leave that result intact.
 | 2026-12-06 | [CMS Word cover default](cms-cover-text-default.md) | Scored | Both passed | [#1468](https://github.com/HHS/simpler-grants-pdf-builder/pull/1468) |
 | 2026-12-07 | [Literal bullets](literal-bullets.md) | Excluded | Fix already present | [#1472](https://github.com/HHS/simpler-grants-pdf-builder/pull/1472) |
 | 2026-12-10 | [Parenthesized notes](parenthesized-notes.md) | Scored | Both passed | [#1515](https://github.com/HHS/simpler-grants-pdf-builder/pull/1515) |
-| 2026-12-16 | [Continued decimal lists](https://github.com/HHS/simpler-grants-pdf-builder/blob/363aedf345ae9e78c210a52bc5390513c03546a5/documentation/review-evidence/1375/continued-lists/README.md) | Scored | Neither passed | [#1550](https://github.com/HHS/simpler-grants-pdf-builder/pull/1550) |
+| 2026-12-16 | [Continued decimal lists](continued-lists/README.md) | Scored | Neither passed | [#1550](https://github.com/HHS/simpler-grants-pdf-builder/pull/1550) |
 
 ## Add a record
 

@@ -16,7 +16,7 @@ from users.models import BloomUser
 from nofos import design_pilot_host as host
 from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
-from nofos.design_proposal import TEXT_COVER, preflight
+from nofos.design_proposal import TARGETS, TEXT_COVER, preflight
 from nofos.design_replay import decode, export_candidate
 from nofos.design_table_border import retain_rule
 from nofos.models import DesignPilotAcceptance, Subsection
@@ -118,8 +118,21 @@ class DesignProposalTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content[:200])
         return response.json()
 
+    def test_unavailable_proposals_do_not_advertise_operations(self):
+        with patch.object(
+            host, "require_unsealed", side_effect=DesignRequestError("sealed")
+        ):
+            capabilities = self.call("capabilities").json()
+        self.assertFalse(capabilities["proposal"]["supported"])
+        self.assertEqual(capabilities["proposal_operations"], {})
+
     def test_full_fixture_agent_preview_apply_and_editor_parity(self):
-        catalog = self.call("capabilities").json()["proposal"]
+        capabilities = self.call("capabilities").json()
+        self.assertEqual(capabilities["proposal_operations"], TARGETS)
+        self.assertEqual(
+            capabilities["proposal_operations"]["set_page_break"], "subsection_id"
+        )
+        catalog = capabilities["proposal"]
         self.assertIn(
             str(self.heading.pk),
             [t["subsection_id"] for t in catalog["page_break_targets"]],
