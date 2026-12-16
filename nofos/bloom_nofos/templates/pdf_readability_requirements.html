@@ -3,10 +3,9 @@
 {% block title %}Document requirements | Readability Checker | NOFO Builder{% endblock %}
 
 {% block content %}
-  <div class="readability-page readability-form usa-prose">
-    <a class="usa-link" href="{% url 'pdf_readability' %}">Back to Readability Checker</a>
-    <p class="text-base margin-top-3 margin-bottom-1">Readability Checker</p>
-    <h1 class="font-heading-xl margin-y-0">Document requirements</h1>
+  <div class="readability-page usa-prose">
+    {% url 'pdf_readability' as checker_url %}
+    {% include "includes/page_heading.html" with title="Document requirements" eyebrow="Readability Checker" back_href=checker_url back_text="Back to Readability Checker" %}
     <p class="usa-intro margin-top-2">Use this page to prepare a review copy before uploading it to the Readability Checker.</p>
 
     <h2>Choose a supported file</h2>

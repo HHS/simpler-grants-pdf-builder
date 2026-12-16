@@ -331,6 +331,11 @@ class PdfReadabilityPageTests(TestCase):
         response = self.client.get("/readability-checker/document-requirements/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Document requirements")
+        self.assertContains(
+            response, 'class="back-link font-body-md margin-bottom-105"'
+        )
+        self.assertContains(response, "usa-button--arrow_back")
+        self.assertNotContains(response, "readability-form")
         self.assertContains(response, "Use this page to prepare a review copy")
         self.assertContains(response, "Use a text-based HHS NOFO PDF")
         self.assertContains(
