@@ -309,6 +309,27 @@ Do not refresh away the preserved work or assume that opening the review saved i
 - You can also delete from the section page: select **Configure section**,
   then select **Delete subsection** in the subsection's row.
 
+<a id="task-endnotes-delete"></a>
+
+### TASK-ENDNOTES-DELETE — Delete an empty Endnotes section
+
+**Before you start:** The NOFO must be in Draft and must not be archived.
+The section heading must be **Endnote** or **Endnotes**. Even a blank
+subsection counts as a subsection. Review any remaining subsections before
+[deleting one](#task-subsection-delete).
+
+**Steps**
+
+1. Select **Configure section** next to the Endnotes heading.
+2. Select **Delete Endnotes section** beside the heading above **Add subsection**.
+3. If you see **Possible endnote references found**, check whether the NOFO
+   needs citations. You can go back to add them. Deleting the section leaves
+   any references in the text.
+4. Select **Yes, delete it** to return to the NOFO edit page.
+
+**Endnotes section deleted** confirms the change. To add a new section later,
+select **NOFO actions** → **Add Endnotes**.
+
 <a id="task-subsection-add"></a>
 
 ### TASK-SUBSECTION-ADD — Add a new subsection
