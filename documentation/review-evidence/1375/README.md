@@ -229,3 +229,9 @@ not a production-editor or PDF capture.
 
 See the [typed-bullets evidence notes](../typed-bullets/README.md) for the
 input and capture method.
+
+## Continued decimal lists — December 16, 2026
+
+[Scored pair, both prompts, original patches and screenshots](continued-lists/README.md).
+Neither original patch passed after the blind review and follow-up checks.
+The proposed change builds on Patch 2 with additional safeguards.

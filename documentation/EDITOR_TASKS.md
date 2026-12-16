@@ -154,7 +154,11 @@ is needed, contact the SimplerNOFOs team.
   stays bold with the sentence.
 - Consecutive Word bullets at the same numbering level import as one list even
   when their internal list IDs differ, avoiding extra gaps between bullet groups.
-  Paragraphs still separate lists; numbered-list restarts remain separate.
+  Numbered-list restarts remain separate.
+- On import or reimport, Builder can join three or more single-item lists
+  numbered 1, 2, 3 and onward when the same labelled fields or bullet
+  introduction repeat. Check that each item includes its supporting paragraphs
+  and bullets and that general instructions follow the list.
 - Import also repairs clear groups of typed `•` bullets (at least two items).
   Following `o` lines become nested bullets when their parent bullet ends in a
   colon. Standalone `o` lines, isolated bullets, existing lists, and table content

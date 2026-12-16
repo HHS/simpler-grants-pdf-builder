@@ -7,6 +7,7 @@ This document catalogs every automatic content rule the NOFO Builder applies whe
 **Not to be confused with import error *codes*.** The `IMPORT-NNN` IDs here are numbered rule identifiers for content transformations. The `IMPORT-NAME` strings a user sees when an import is blocked (`IMPORT-NO-SECTIONS`, `IMPORT-OPDIV-BLANK`, and so on) are a separate namespace, catalogued in [`IMPORT_ERROR_CODES.md`](IMPORT_ERROR_CODES.md). A rule here can be the *reason* an error code fires; they are not the same registry.
 
 **Source files covered by this document:**
+- `nofos/nofos/resumed_lists.py` — decimal list repair for recurring supporting blocks
 - `nofos/nofos/typed_bullets.py` — literal bullet group repair during import
 - `nofos/nofos/content_processing.py` — framework-independent normalization, section parsing and shared source recognition; existing helpers are reexported by `nofo.py`.
 - `nofos/nofos/document_processing.py` — application error translation and DEBUG capture adapter; see [DOCUMENT_PROCESSING.md](DOCUMENT_PROCESSING.md).
@@ -76,6 +77,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-053 | repair | Footnotes/Endnotes | Duplicated Word custom note mark beside native link → duplicate removed | `nofo.py`, `endnotes.py` |
 | IMPORT-068 | repair | Footnotes/Endnotes | Isolated final native-note return-link paragraph → inline backlink after citation | `content_processing.py`, `endnotes.py` |
 | IMPORT-064 | conversion | Footnotes/Endnotes | Explicit URL/www/DOI citation text → links inside recognized note targets only | `content_processing.py`, `endnotes.py` |
+| IMPORT-084 | repair | Lists | Resumed decimal items with recurring support → one semantic list | `resumed_lists.py` |
 | IMPORT-074 | repair | Lists | Literal • / o bullet groups → semantic two-level lists | `typed_bullets.py`, `content_processing.py` |
 | IMPORT-018 | repair | Lists | Adjacent same-class lists merged; differing-class lists nested | `nofo.py` |
 | IMPORT-019 | repair | Lists | Redundant `<li>`/`<ul>` wrapper levels unwrapped | `nofo.py` |
@@ -152,7 +154,7 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 ### IMPORT-066 — Native Word list semantics
 - **Type:** conversion
 - **Trigger:** An uploaded Word body/table paragraph resolves to supported native numbering: decimal, lower/upper letter, lower/upper Roman or bullet. Resolve paragraph/style-based numbering, based-on inheritance, unique paragraph-style associations, abstract definitions, numbering instances, level overrides, start overrides and linked numbering styles. Explicit disabled numbering remains disabled. Headings and native checkbox paragraphs in table first columns retain their existing conversion/IMPORT-001 path.
-- **Action:** Consecutive bullet items at the same resolved level share one list even when Word changes numbering instance (`numId`); ordinary paragraphs and container boundaries still separate lists. Ordered lists retain their instance/restart boundaries. Capture native identity, level, effective marker and ordinal in a per-upload sidecar; mark only conversion-copy paragraphs with temporary styles so Mammoth still converts their rich content. Reconstruct semantic `ol`/`ul` → `li` trees with explicit ordered types and non-one starts. Normalize nonzero initial source levels without empty parent items. Keep numbering continuation after unrelated prose as separate lists with explicit starts; attach only bounded, explicitly indented continuation paragraphs between items of the same numbering instance. Table/container boundaries are not crossed. Source reconstruction precedes legacy repair and IMPORT-052's deliberate ACF normalization. IMPORT-020 preserves complete trees when Markdown would lose semantics; standalone simple lists retain IMPORT-021. Temporary source attributes/styles never become visible markers or stored metadata.
+- **Action:** Consecutive bullet items at the same resolved level share one list even when Word changes numbering instance (`numId`); ordinary paragraphs and container boundaries still separate lists. Ordered lists retain their instance/restart boundaries. Capture native identity, level, effective marker and ordinal in a per-upload sidecar; mark only conversion-copy paragraphs with temporary styles so Mammoth still converts their rich content. Reconstruct semantic `ol`/`ul` → `li` trees with explicit ordered types and non-one starts. Normalize nonzero initial source levels without empty parent items. At this stage, keep numbering continuation after unrelated prose as separate lists with explicit starts (see IMPORT-084 for the later recurring-block repair); attach only bounded, explicitly indented continuation paragraphs between items of the same numbering instance. Table/container boundaries are not crossed. Source reconstruction precedes legacy repair and IMPORT-052's deliberate ACF normalization. IMPORT-020 preserves complete trees when Markdown would lose semantics; standalone simple lists retain IMPORT-021. Temporary source attributes/styles never become visible markers or stored metadata.
 - **Source:** `word_lists.py::prepare_word_lists`, `WordListPlan.restore_html`; integrated by `nofo.py::parse_uploaded_file_as_html_string`
 - **Status:** active for explicit Word conversion through shared Builder, Composer and Compare consumers. Source uploads, note ZIP parts and existing saved records are not rewritten. Unsupported/custom compound marker formats and ambiguous numbering associations retain Mammoth's prior path with a nonblocking, content-free list-review advisory; no guessing from typed numbers or inline prose. Builder shows **Check list numbering** after successful new/re-import, with comparison, subsection-edit/save and PDF-review steps. No blocking import-error code is introduced. See [Word list import and editing](WORD_LIST_IMPORT.md).
 
@@ -401,6 +403,14 @@ The example that prompted this document: detecting a footnote/endnote list and f
 ---
 
 ## List Structure Repair
+
+### IMPORT-084 — Resumed decimal items with recurring support
+
+- **Type:** repair
+- **Trigger:** At least three body-level single-item decimal lists numbered 1, 2, 3 and onward. Support begins immediately after each list with the same ordered sequence of two or more distinct colon-labelled fields with values, optionally separated by varying prose, or the same colon-ended lead containing letters or digits followed by a bullet list. Match labels and leads ignoring case and repeated whitespace.
+- **Action:** Check the complete sequence before moving the original items and support into the first list. Earlier groups must end at the last field or bullet tree. Stop there on the final item, leaving later prose outside. Preserve inline markup and nested bullets through IMPORT-020. Skip gaps, restarts, mismatches, nested candidates, reversed lists, item value overrides and lists with IDs. A separate multi-item list ends the run. Never cross headings or tables.
+- **Source:** `resumed_lists.py::repair_resumed_lists`, called by `content_processing.py::process_nofo_html` after IMPORT-074.
+- **Status:** active in shared Word/HTML import and re-import. Existing saved records are unchanged.
 
 ### IMPORT-074 — Literal bullet groups
 

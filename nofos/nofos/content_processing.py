@@ -27,6 +27,7 @@ from .endnotes import (
 )
 from .nofo_markdown import MISSING_ALT_TEXT_ATTR, PRESERVE_BOOKMARK_TARGET_ATTR, md
 from .note_paragraphs import NOTE_CALLOUT_MARKER, normalize_note_labels
+from .resumed_lists import repair_resumed_lists
 from .typed_bullets import repair_typed_bullets
 
 
@@ -219,6 +220,7 @@ def process_nofo_html(soup, top_heading_level, *, debug_capture=None):
     add_missing_alt_text_to_imgs(soup)
     join_nested_lists(soup)
     repair_typed_bullets(soup)  # IMPORT-074
+    repair_resumed_lists(soup)  # IMPORT-084
     add_strongs_to_soup(soup)
     repair_acf_required_alignment_lists(soup)
     repair_eligibility_organization_lists(soup)  # IMPORT-070
