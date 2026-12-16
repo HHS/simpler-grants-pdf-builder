@@ -75,11 +75,10 @@ provided an existing scoped connection, use the equivalent routes in the
 
 ## Local print check
 
-This optional check is for configured technical pilot workstations. A technical
-operator installs Prince in advance and sets `NOFO_DESIGN_PRINCE` to its absolute
-executable path in the [launcher's environment](../../../documentation/design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof).
-Neither the agent nor the launcher installs it. Without Prince, review HTML,
-export the settings and leave pagination for the final PDF review in Builder.
+Use this optional check only when `start` reports `local_proof: true`.
+The [workstation setup](../../../documentation/design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+is the operator's responsibility. Otherwise review HTML, export the settings
+and leave pagination for the final PDF review in Builder.
 
 If you used `--python` for startup, repeat it for proof and export.
 Run `proof --run <run> --revision <revision> --out <run>/<unique-name>.pdf`
@@ -94,7 +93,8 @@ if it creates a worse interruption elsewhere.
 
 Before applying a proposal, repeat the command with `--proposal <run>/proposal.json`
 at the same revision. Its `preview_digest` must match preflight. Compare all
-pages, including downstream reflow. Revise or discard regressions before saving.
+pages, including downstream reflow. Compare only proofs from the same renderer.
+Revise or discard regressions before saving.
 Recheck the saved revision without `--proposal`. Stop when the issue is resolved
 or no supported edit improves it. Report unresolved issues rather than guessing.
 

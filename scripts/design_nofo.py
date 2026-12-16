@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import partial
 from pathlib import Path
 from uuid import UUID
 
@@ -354,7 +355,7 @@ def start(args):
         review_url=url,
         reviewer_login=str(root / "review-login.txt"),
         revision=baseline["revision"],
-        local_proof=bool(prince_path()),
+        local_proof=configured_renderer() is not None,
         help=f"python3 scripts/design_nofo.py read --run {shlex.quote(str(root))} --out {shlex.quote(str(root / 'before.json'))}",
     )
 
@@ -505,20 +506,64 @@ def save_design_file(args, root, data):
     )
 
 
-def prince_path():
+def configured_renderer():
+    """Return a callable taking prepared HTML bytes and returning PDF bytes and diagnostics."""
     path = Path(os.environ.get("NOFO_DESIGN_PRINCE", ""))
-    return (
-        path
-        if path.is_absolute() and path.is_file() and os.access(path, os.X_OK)
-        else None
+    if path.is_absolute() and path.is_file() and os.access(path, os.X_OK):
+        return partial(render_prince, path)
+    return None
+
+
+def render_prince(prince, html):
+    result = subprocess.run(
+        [
+            str(prince),
+            "--no-network",
+            "--no-local-files",
+            "--media=print",
+            "--pdf-profile=PDF/UA-1",
+            "--input=html",
+            "-",
+            "-o",
+            "-",
+        ],
+        input=html,
+        capture_output=True,
+        timeout=90,
+        check=True,
+        env={"PATH": os.defpath},
+    )
+    return result.stdout, dict(
+        renderer="prince",
+        renderer_errors=result.stderr.count(b"error:"),
+        skipped_heading_pages=sorted(
+            set(
+                int(page)
+                for page in re.findall(
+                    rb"skipped heading level \d+ on page (\d+)", result.stderr
+                )
+            )
+        ),
+        renderer_warnings=result.stderr.count(b"warning:"),
+        profile_rejected=b"not identifying as PDF/UA" in result.stderr,
+        resource_warning=any(
+            token in result.stderr.lower()
+            for token in (
+                b"failed to load",
+                b"cannot resolve",
+                b"not found",
+                b"disabled",
+                b"denied",
+            )
+        ),
     )
 
 
 def print_proof(args, data):
-    prince = prince_path()
+    render = configured_renderer()
     hint = "Continue with HTML review; PDF pagination is unverified."
-    if not prince:
-        raise Done("Local Prince is not configured.", hint)
+    if render is None:
+        raise Done("Local print renderer is not configured.", hint)
     if args.out.suffix.lower() != ".pdf":
         raise Done("Expected a .pdf output.", "Choose a new PDF in the run directory.")
     if args.proposal:
@@ -545,59 +590,20 @@ def print_proof(args, data):
             check=True,
             env={**clean_env(args.run.absolute()), "NOFO_DESIGN_FONTS": fonts},
         )
-        result = subprocess.run(
-            [
-                str(prince),
-                "--no-network",
-                "--no-local-files",
-                "--media=print",
-                "--pdf-profile=PDF/UA-1",
-                "--input=html",
-                "-",
-                "-o",
-                "-",
-            ],
-            input=prepared.stdout,
-            capture_output=True,
-            timeout=90,
-            check=True,
-            env={"PATH": os.defpath},
-        )
+        pdf, diagnostics = render(prepared.stdout)
     except (OSError, subprocess.SubprocessError):
         raise Done("Offline rendering failed.", hint) from None
-    if not result.stdout.startswith(b"%PDF-") or not result.stdout.rstrip().endswith(
-        b"%%EOF"
-    ):
+    if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
         raise Done("Incomplete offline proof.", hint)
     output(
         proof="proposed" if args.proposal else "saved",
         revision=args.revision,
         preview_digest=preview["preview_digest"] if args.proposal else None,
-        renderer_errors=result.stderr.count(b"error:"),
-        skipped_heading_pages=sorted(
-            set(
-                int(page)
-                for page in re.findall(
-                    rb"skipped heading level \d+ on page (\d+)", result.stderr
-                )
-            )
-        ),
-        renderer_warnings=result.stderr.count(b"warning:"),
         font_pack=bool(fonts),
-        profile_rejected=b"not identifying as PDF/UA" in result.stderr,
-        resource_warning=any(
-            token in result.stderr.lower()
-            for token in (
-                b"failed to load",
-                b"cannot resolve",
-                b"not found",
-                b"disabled",
-                b"denied",
-            )
-        ),
         limits="Filtered local layout only; link styling, logos, fonts and contents may differ. Not production or accessibility verification.",
+        **diagnostics,
     )
-    return result.stdout
+    return pdf
 
 
 def main():

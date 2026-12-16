@@ -63,8 +63,9 @@ same-user launcher doesn't isolate the operator's files or credentials.
 
 ### Optional offline print proof
 
-This is an opt-in tool for technical pilot workstations. Without Prince, use
-the usual HTML review and settings export, then check the final PDF in Builder.
+This is an opt-in tool for technical pilot workstations. Prince is the only
+supported renderer. Without it, use the usual HTML review and settings
+export, then check the final PDF in Builder.
 That final review is still necessary even with a local proof.
 
 On an approved workstation, the technical operator installs a trusted,
@@ -93,8 +94,8 @@ python3 scripts/design_nofo.py proof --run <run> --revision <revision> --proposa
 
 The first reads the current filtered HTML. The second repeats preflight without
 saving; compare its digest with the preflight used for apply. Check the saved
-revision again afterward. Each proof consumes one local tool request. Prince
-receives embedded local assets on stdin, with network and local file access
+revision again afterward. Each proof reports its renderer and consumes one
+local tool request. Prince receives embedded local assets on stdin, with network and local file access
 disabled and JavaScript off. Proofs stay in private scratch storage. Do not
 upload them as design files. No deployed endpoint, PDF button or new permission.
 

@@ -170,7 +170,7 @@ class LocalProfileConfigurationTests(SimpleTestCase):
             with (
                 patch.object(sys, "argv", args),
                 patch.object(launcher, "state_for", return_value={}),
-                patch.object(launcher, "prince_path", return_value=Path("/opt/prince")),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": sys.executable}),
                 patch.object(
                     launcher, "find_builder_python", return_value=sys.executable
                 ) as find_python,
@@ -185,9 +185,10 @@ class LocalProfileConfigurationTests(SimpleTestCase):
                         subprocess.CompletedProcess([], 0, pdf, b""),
                     ],
                 ) as run,
-                patch.object(launcher, "output"),
+                patch.object(launcher, "output") as output,
             ):
                 launcher.main()
+                self.assertEqual(output.call_args_list[0].kwargs["renderer"], "prince")
                 find_python.assert_called_once_with(Path(sys.executable))
                 request.assert_called_once_with({}, "html?revision=" + "a" * 64)
                 self.assertEqual(out.read_bytes(), pdf)
@@ -199,6 +200,46 @@ class LocalProfileConfigurationTests(SimpleTestCase):
                 with self.assertRaises(launcher.Done):
                     launcher.main()
                 self.assertEqual(out.read_bytes(), pdf)
+
+    def test_local_proof_checks_output_from_any_renderer(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "proof.pdf"
+            args = [
+                "design_nofo.py",
+                "proof",
+                "--run",
+                root,
+                "--out",
+                str(out),
+                "--revision",
+                "a" * 64,
+            ]
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.object(launcher, "request", return_value=b"<p>Draft</p>"),
+                patch.object(
+                    launcher, "find_builder_python", return_value=sys.executable
+                ),
+                patch.object(
+                    launcher.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess([], 0, b"prepared"),
+                ),
+                patch.object(launcher, "configured_renderer") as configured,
+                patch.object(launcher, "output") as output,
+            ):
+                render = configured.return_value
+                render.return_value = b"%PDF-1.7", {"renderer": "test"}
+                with self.assertRaisesMessage(launcher.Done, "Incomplete"):
+                    launcher.main()
+                render.assert_called_once_with(b"prepared")
+                self.assertFalse(out.exists())
+                render.return_value = b"%PDF-1.7\n%%EOF", {"renderer": "test"}
+                launcher.main()
+                self.assertEqual(output.call_args_list[0].kwargs["renderer"], "test")
+                self.assertEqual(out.read_bytes(), render.return_value[0])
 
     def test_local_proof_rejects_mismatched_proposals_before_render(self):
         launcher = self.launcher_module()
@@ -221,7 +262,7 @@ class LocalProfileConfigurationTests(SimpleTestCase):
             with (
                 patch.object(sys, "argv", args),
                 patch.object(launcher, "state_for", return_value={}),
-                patch.object(launcher, "prince_path", return_value=Path("/opt/prince")),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": sys.executable}),
                 patch.object(launcher, "request") as request,
                 self.assertRaisesMessage(launcher.Done, "revision mismatch"),
             ):

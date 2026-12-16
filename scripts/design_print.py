@@ -1,4 +1,4 @@
-"""Prepare a filtered candidate for offline Prince. No remote or arbitrary file reads."""
+"""Prepare a filtered candidate for offline rendering. Only embed local assets."""
 
 import base64
 import mimetypes
@@ -41,15 +41,15 @@ def embed(url, base):
         }
         or not path.is_file()
     ):
-        # Prince cannot fetch unresolved references; unused CSS can refer to
-        # optional assets. Its diagnostics flag resources actually needed.
+        # Offline renderers must block unresolved references. Unused CSS
+        # can refer to optional assets.
         return url
     mime = mimetypes.guess_type(path.name)[0]
     return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
 
 
 def stylesheet(path, parents=()):
-    # Resolve Builder theme imports before Prince runs without file access.
+    # Resolve Builder theme imports before rendering without file access.
     def replace(match):
         url = match[2]
         if match[1]:
