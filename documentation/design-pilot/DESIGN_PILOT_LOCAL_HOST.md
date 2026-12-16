@@ -68,6 +68,10 @@ supported renderer. Without it, use the usual HTML review and settings
 export, then check the final PDF in Builder.
 That final review is still necessary even with a local proof.
 
+Before enabling proofs, the operator must confirm permission to use Prince
+locally for the intended work. Do not assume Builder's hosted PDF service
+covers local use. The launcher checks the executable path, not licensing.
+
 On an approved workstation, the technical operator installs a trusted,
 appropriately licensed [Prince](https://www.princexml.com/) executable in
 advance (tested with Prince 16). Neither the agent nor the launcher provisions

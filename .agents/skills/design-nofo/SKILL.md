@@ -47,7 +47,7 @@ provided an existing scoped connection, use the equivalent routes in the
    Follow any brief. Otherwise review the whole document as an applicant:
    can you find deadlines, distinguish the hierarchy and follow requirements?
    Inspect the layout in an isolated, script-disabled local preview when available.
-   When start reports `local_proof: true`, also run the [print check](#local-print-check)
+   When the [print check](#local-print-check) is approved and configured, run it
    on the baseline and on each iteration. Never install or enable a renderer on
    someone's behalf. A scoped connection alone doesn't provide this command.
    Markup alone cannot establish visual fit. Flag import warnings or missing
@@ -75,9 +75,10 @@ provided an existing scoped connection, use the equivalent routes in the
 
 ## Local print check
 
-Use this optional check only when `start` reports `local_proof: true`.
-The [workstation setup](../../../documentation/design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
-is the operator's responsibility. Otherwise review HTML, export the settings
+Use this optional check only on an [operator-approved workstation](../../../documentation/design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+when `start` reports `local_proof: true`. This means the launcher found an
+executable at `NOFO_DESIGN_PRINCE`, not that it verified a Prince license.
+If approval or configuration is missing, review HTML, export the settings
 and leave pagination for the final PDF review in Builder.
 
 If you used `--python` for startup, repeat it for proof and export.
