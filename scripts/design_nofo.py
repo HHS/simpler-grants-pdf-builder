@@ -622,11 +622,12 @@ def main():
         raise
     fields = {"status": "ok", "output": str(args.out)}
     if args.command == "capabilities":
-        fields["proposal_operations"] = json.loads(result).get(
-            "proposal_operations", {}
-        )
+        catalog = json.loads(result)
+        fields["proposal_operations"] = catalog.get("proposal_operations", {})
         fields["help"] = (
             "Check proposal targets and choices in the catalog before preflight."
+            if catalog["proposal"]["supported"]
+            else "Design proposals are unavailable for this candidate."
         )
     if args.command in ("read", "apply"):
         fields["revision"] = json.loads(result)["revision"]

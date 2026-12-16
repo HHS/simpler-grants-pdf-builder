@@ -143,6 +143,8 @@ and use the operation's actual JSON value type):
 ```
 
 Use booleans for `set_page_break` and `set_table_width` (a section-wide change).
+For width, use a `section_id` from the keys of `presentation.section_table_width`
+in the `read` response.
 Use `set_theme` without a target ID, `set_cover` with only
 `nofo--cover-page--text`, and `set_callout_style` with an eligible existing
 headingless callout's subsection ID and `box` or `note`. The page-break control

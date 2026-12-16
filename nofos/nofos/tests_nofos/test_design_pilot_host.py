@@ -82,6 +82,39 @@ class LocalProfileConfigurationTests(SimpleTestCase):
             launcher.stop_run(data, root)
         kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
 
+    def test_launcher_only_suggests_preflight_for_supported_proposals(self):
+        launcher = self.launcher_module()
+        for supported in (False, True):
+            operations = {"set_theme": None} if supported else {}
+            catalog = {
+                "proposal": {"supported": supported},
+                "proposal_operations": operations,
+            }
+            with (
+                self.subTest(supported=supported),
+                tempfile.TemporaryDirectory() as root,
+            ):
+                argv = [
+                    "design_nofo.py",
+                    "capabilities",
+                    "--run",
+                    root,
+                    "--out",
+                    f"{root}/catalog.json",
+                ]
+                with (
+                    patch.object(sys, "argv", argv),
+                    patch.object(launcher, "state_for", return_value={}),
+                    patch.object(
+                        launcher, "request", return_value=json.dumps(catalog).encode()
+                    ),
+                    patch.object(launcher, "output") as output,
+                ):
+                    launcher.main()
+                fields = output.call_args.kwargs
+                self.assertEqual(fields["proposal_operations"], operations)
+                self.assertEqual("preflight" in fields["help"], supported)
+
     def test_launcher_discovery_shows_current_start_command(self):
         repo = Path(__file__).resolve().parents[3]
         result = subprocess.run(
