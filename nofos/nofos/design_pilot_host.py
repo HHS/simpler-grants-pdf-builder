@@ -37,10 +37,14 @@ from .import_preparation import (
 from .metadata_provenance import check_trace, package_trace
 from .models import DesignPilotCandidate, DesignPilotDiscard
 from .nofo_document_context import get_nofo_document_context
+from .readability_upload_limits import MIB, WORD_UPLOAD_BYTES
 from .word_readability import word_html
 
 WIDTH_CLASS = "section--tables-full-width"
 WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+WORD_HINT = (
+    f"Choose one NOFO Word file (.docx), no larger than {WORD_UPLOAD_BYTES // MIB} MiB."
+)
 
 
 def section_width_classes(classes, enabled):
@@ -401,12 +405,12 @@ def import_candidate(user, upload):
     if (
         not upload
         or not upload.name.lower().endswith(".docx")
-        or upload.size > 1024 * 1024
+        or upload.size > WORD_UPLOAD_BYTES
     ):
-        raise ValidationError("Choose one NOFO Word file (.docx), no larger than 1 MB.")
-    data = upload.read(1024 * 1024 + 1)
-    if len(data) > 1024 * 1024:
-        raise ValidationError("Choose a Word file no larger than 1 MB.")
+        raise ValidationError(WORD_HINT)
+    data = upload.read(WORD_UPLOAD_BYTES + 1)
+    if len(data) > WORD_UPLOAD_BYTES:
+        raise ValidationError(WORD_HINT)
     digest = hashlib.sha256(data).hexdigest()
     _reject_discarded_source(owner, digest)
     existing = DesignPilotCandidate.objects.filter(

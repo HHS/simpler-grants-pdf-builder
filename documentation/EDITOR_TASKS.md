@@ -1217,11 +1217,13 @@ See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
 ### TASK-DESIGN-PILOT-FROM-WORD: Ask an agent to design a Word document
 
 In an up-to-date Builder checkout with development dependencies installed,
-open Codex or Claude Code, attach a permitted Word document, and ask:
+open Codex or Claude Code, attach a permitted Word document (up to 15 MiB), and ask:
 **“Design my NOFO.”** You can add layout preferences, but don't need to start
 with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
 for a first try.
 
+Without a brief, the agent reviews the document before choosing changes.
+It can return unchanged settings if it finds no clear improvement.
 Keep the exported design settings with the unchanged Word document.
 If blocked, the agent reports why and can leave a local preview.
 That preview is not a file you can import.
@@ -1245,7 +1247,7 @@ for this workspace and any connected agent client.
 **Steps**
 
 1. Under **NOFO Word document**, choose one `.docx` file,
-   no larger than 1 MB.
+   no larger than 15 MiB.
 2. Select **Import candidate**.
 3. If an error appears, follow its guidance, choose the corrected file and
    submit again. A retry of the same source checks the existing candidate’s
