@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.74.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.73.0...nofos-v3.74.0) (2026-12-16)
+
+
+### Features
+
+* check NOFO design pagination with optional offline Prince proofs ([#1553](https://github.com/HHS/simpler-grants-pdf-builder/issues/1553)) ([0573ec2](https://github.com/HHS/simpler-grants-pdf-builder/commit/0573ec20c73044eda70f6e1957beaa7695de837f))
+* let editors delete an empty Endnotes section in Draft NOFOs ([#1555](https://github.com/HHS/simpler-grants-pdf-builder/issues/1555)) ([fd5791a](https://github.com/HHS/simpler-grants-pdf-builder/commit/fd5791a7b5c51a84fc55c1693ada6aaf6245e2e1))
+
+
+### Bug Fixes
+
+* accept Word files up to 15 MiB for local NOFO design ([#1548](https://github.com/HHS/simpler-grants-pdf-builder/issues/1548)) ([c0f7fad](https://github.com/HHS/simpler-grants-pdf-builder/commit/c0f7fadb8b41964e5e4a6bbb5692d6e06601b3ea))
+* keep recurring details with numbered items on NOFO import ([#1550](https://github.com/HHS/simpler-grants-pdf-builder/issues/1550)) ([1f74975](https://github.com/HHS/simpler-grants-pdf-builder/commit/1f749753428569daf60a8d36c2d792d66703097f))
+* recognize SAMHSA covers and surface structure issues during NOFO design ([#1556](https://github.com/HHS/simpler-grants-pdf-builder/issues/1556)) ([e661cbf](https://github.com/HHS/simpler-grants-pdf-builder/commit/e661cbf452321ba5fe596c4cc85c4762d69da74e))
+* restore HRSA before you begin language ([#1557](https://github.com/HHS/simpler-grants-pdf-builder/issues/1557)) ([0924573](https://github.com/HHS/simpler-grants-pdf-builder/commit/0924573eabcf3976125dc16428343f6689e7d15f))
+* surface all design proposal controls without steering agents toward table widths ([#1549](https://github.com/HHS/simpler-grants-pdf-builder/issues/1549)) ([139bc3f](https://github.com/HHS/simpler-grants-pdf-builder/commit/139bc3faed05e1e1725d41951dee45e8b5eb9bfc))
+
+
+### Documentation
+
+* organize [#1375](https://github.com/HHS/simpler-grants-pdf-builder/issues/1375) evidence and record the November 19 replay exclusion ([#1551](https://github.com/HHS/simpler-grants-pdf-builder/issues/1551)) ([fc2c831](https://github.com/HHS/simpler-grants-pdf-builder/commit/fc2c831b63d402bab71b97f50870e7f77bd19bbc))
+
 ## [3.73.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.72.0...nofos-v3.73.0) (2026-12-15)
 
 
