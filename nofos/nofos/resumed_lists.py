@@ -1,5 +1,6 @@
 """IMPORT-084: recover decimal items separated by repeated supporting blocks."""
 
+import re
 from dataclasses import dataclass, field
 
 from bs4 import NavigableString, Tag
@@ -48,8 +49,14 @@ def _text(block):
 
 def _field(block):
     label, colon, value = _text(block).partition(":")
-    if colon and label and value.strip() and not value.startswith("//"):
-        return label.strip()
+    if not colon or not label or not value.strip() or value.startswith("//"):
+        return None
+    # Only check the first colon. A later clock time can be a field value.
+    if re.search(r"(?<!\w)(?:[01]?\d|2[0-3])$", label) and re.match(
+        r"[0-5]\d(?!\d)", value
+    ):
+        return None
+    return label.strip()
 
 
 def _support_length(blocks, lead, fields):
