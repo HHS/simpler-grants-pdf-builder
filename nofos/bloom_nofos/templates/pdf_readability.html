@@ -44,7 +44,7 @@
                   <h3 class="usa-alert__heading">Word content controls detected</h3>
                   <div class="usa-alert__text">
                     <p>This document has {{ report.content_controls.detected }} content control{{ report.content_controls.detected|pluralize }}{% if report.content_controls.locked %}, including {{ report.content_controls.locked }} with an editing restriction{% endif %}. Content controls can wrap ordinary document text. This report cannot verify whether all text inside them was recovered or how each control affected the measures.</p>
-                    <p>A content control or editing restriction is not treated as a template instruction and is not automatically removed. To compare revisions, use a review copy after confirming the intended content is present.</p>
+                    <p>A content control or editing restriction is not treated as a template instruction and is not automatically removed. This count can include controls on recognized covers and tables of contents even though their text is excluded from the measures. To compare revisions, use a review copy after confirming the intended content is present.</p>
                   </div>
                 </div>
               </div>

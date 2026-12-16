@@ -320,6 +320,10 @@ class SignedInCheckerTests(TestCase):
         self.assertContains(
             response, "cannot verify whether all text inside them was recovered"
         )
+        self.assertContains(
+            response,
+            "controls on recognized covers and tables of contents even though their text is excluded",
+        )
         self.assertContains(response, "not treated as a template instruction")
         self.assertNotContains(response, "Locked label and value")
         self.assertEqual(

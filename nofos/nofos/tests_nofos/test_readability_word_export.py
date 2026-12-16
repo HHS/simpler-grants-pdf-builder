@@ -255,6 +255,10 @@ class ReadabilityWordExportTests(TestCase):
         self.assertIn(
             "3 content controls, including 1 with an editing restriction", html
         )
+        self.assertIn(
+            "controls on recognized covers and tables of contents even though their text is excluded",
+            html,
+        )
         self.assertNotIn("private text", html)
 
         report.update(
