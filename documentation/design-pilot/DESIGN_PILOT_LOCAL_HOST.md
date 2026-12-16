@@ -8,7 +8,7 @@ adds narrow local HTTP tools without granting a broad human session.
 
 ## What it provides
 
-- One manual Word upload, limited to 1 MB, for permitted documents and test fixtures.
+- One manual Word upload, limited to 15 MiB, for permitted documents and test fixtures.
 - Builder's standard automatic page breaks on new imports, applied before
   the candidate snapshot. They are not agent edits or applied retroactively
   to existing candidates.
@@ -32,7 +32,7 @@ not choose the owning user/group or grant additional operations.
 ## Start from Word in Codex or Claude Code
 
 Open a trusted Builder checkout with the project's existing development
-dependencies. Attach a permitted `.docx` (up to 1 MB) in a new chat and say
+dependencies. Attach a permitted `.docx` (up to 15 MiB) in a new chat and say
 **“Design my NOFO.”** The checkout ships the
 [design-nofo skill](../../.agents/skills/design-nofo/SKILL.md) for both clients.
 Opening the skill's GitHub URL only lets you read the instructions; it does

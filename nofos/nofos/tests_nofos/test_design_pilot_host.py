@@ -98,6 +98,16 @@ class LocalProfileConfigurationTests(SimpleTestCase):
         )
         self.assertNotIn("local_builder.py", result.stdout)
 
+    def test_launcher_checks_word_size_before_setup(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root) / "test.docx"
+            with source.open("wb") as stream:
+                stream.truncate(host.WORD_UPLOAD_BYTES + 1)
+            with self.assertRaises(launcher.Done) as error:
+                launcher.start(launcher.argparse.Namespace(source=source))
+            self.assertIn("15 MiB", error.exception.message)
+
     def run_profile(self, root, **environment):
         return subprocess.run(
             [sys.executable, "-c", "import django; django.setup()"],
@@ -956,6 +966,17 @@ class ConnectedDesignPilotTests(TestCase):
         run.refresh_from_db()
         self.assertEqual(run.sequence, 0)
 
+    def test_word_limit_checks_reported_and_actual_size(self):
+        with patch.object(host, "WORD_UPLOAD_BYTES", len(self.source)):
+            oversized = SimpleUploadedFile("large.docx", self.source + b"x")
+            with self.assertRaisesMessage(ValidationError, "15 MiB"):
+                host.import_candidate(self.user, oversized)
+            oversized.size -= 1
+            with self.assertRaisesMessage(ValidationError, "15 MiB"):
+                host.import_candidate(self.user, oversized)
+            self.assertFalse(Nofo.objects.exists())
+            self.candidate()
+
     def test_invalid_upload_and_csrf(self):
         with self.assertRaises(ValidationError):
             host.import_candidate(
@@ -988,13 +1009,18 @@ class ConnectedDesignPilotTests(TestCase):
         self.assertIn("source--hint", source.get("aria-describedby", "").split())
         self.assertEqual(
             form.select_one("#source--hint").get_text(strip=True),
-            "Choose a .docx file, no larger than 1 MB.",
+            "Choose one NOFO Word file (.docx), no larger than 15 MiB.",
         )
         self.assertNotContains(page, 'name="synthetic"')
         missing = self.client.post(upload_url)
         self.assertContains(missing, "Choose one NOFO Word file", status_code=400)
         self.assertContains(missing, 'aria-invalid="true"', status_code=400)
         self.assertFalse(Nofo.objects.exists())
+        # Include enough stored data to exercise Django's temporary-file upload.
+        document = BytesIO(self.source)
+        with ZipFile(document, "a") as archive:
+            archive.writestr("word/fonts/font1.odttf", bytes(3 * host.MIB))
+        self.source = document.getvalue()
         response = self.client.post(upload_url, {"source": self.upload()})
         self.assertEqual(response.status_code, 302)
         run = DesignPilotCandidate.objects.get()
