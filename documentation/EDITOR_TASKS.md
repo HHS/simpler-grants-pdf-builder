@@ -1218,6 +1218,8 @@ open Codex or Claude Code, attach a permitted Word document (up to 15 MiB), and 
 with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
 for a first try.
 
+Without a brief, the agent reviews the document before choosing changes.
+It can return unchanged settings if it finds no clear improvement.
 Keep the exported design settings with the unchanged Word document.
 If blocked, the agent reports why and can leave a local preview.
 That preview is not a file you can import.

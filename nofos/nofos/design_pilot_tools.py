@@ -152,9 +152,17 @@ def _dispatch(request, run, action):
         return _error("Query fields are not supported here", 400)
     if action == "capabilities":
         catalog = host.candidate_capabilities(run.owner, run)
+        proposal = design_proposal.describe(run)
+        # The direct endpoint is narrower than preflight/apply. Expose the
+        # validator's vocabulary, not a second list of permitted changes.
+        catalog["proposal_operations"] = (
+            dict(sorted(design_proposal.TARGETS.items()))
+            if proposal["supported"]
+            else {}
+        )
         catalog["operations"] = ["read", "set_theme", "set_table_width", "html_review"]
         catalog["choices"].pop("cover")
-        catalog["proposal"] = design_proposal.describe(run)
+        catalog["proposal"] = proposal
         catalog["html_review"] = {"supported": True, "requires_current_revision": True}
         catalog["limits"] = {
             "requests": MAX_REQUESTS,
