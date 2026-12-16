@@ -124,6 +124,7 @@ def index(request):
         "nofos/design_pilot_upload.html",
         {
             "upload_error": message,
+            "upload_hint": host.WORD_HINT,
             "discarded": request.session.pop("local_pilot_discarded", False),
         },
         status=400 if message else 200,

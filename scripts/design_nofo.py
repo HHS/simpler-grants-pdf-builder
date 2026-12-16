@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import re
+import runpy
 import secrets
 import shlex
 import shutil
@@ -21,7 +22,6 @@ from uuid import UUID
 
 VERSION = "0.2.0"
 ACCOUNT = "local-reviewer@example.test"
-MAX_SOURCE = 1024 * 1024
 MAX_REPLY = 16 * 1024 * 1024
 SCRIPT = Path(__file__).resolve()
 REPO = SCRIPT.parents[1]
@@ -142,7 +142,7 @@ BOOTSTRAP = """
 import json, os, secrets
 from pathlib import Path
 from django.conf import settings
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files import File
 from nofos import design_pilot_host as host, design_pilot_tools as tools
 from users.models import BloomUser
 
@@ -152,10 +152,7 @@ email = os.environ['BUILDER_LOCAL_ACCOUNT']
 password = secrets.token_urlsafe(24)
 owner = BloomUser.objects.create_user(email=email, password=password, group='bloom', force_password_reset=False)
 with doc.open('rb') as source:
-    content = source.read(1024 * 1024 + 1)
-if len(content) > 1024 * 1024:
-    raise ValueError('Document exceeds the local pilot limit')
-run = host.import_candidate(owner, SimpleUploadedFile(doc.name, content, content_type=host.WORD_TYPE))
+    run = host.import_candidate(owner, File(source, name=doc.name))
 key, _ = tools.issue_access(owner, run.pk)
 for filename, value in [
     ('review-login.txt', 'Email: ' + email + '\\nPassword: ' + password + '\\n'),
@@ -258,13 +255,17 @@ def find_builder_python(override):
 def start(args):
     source = args.source.resolve()
     manage = REPO / "nofos" / "manage.py"
+    # Share the host's limit without requiring Django in the launcher's Python.
+    limits = runpy.run_path(
+        str(manage.parent / "nofos" / "readability_upload_limits.py")
+    )
     if (
         source.suffix.lower() != ".docx"
         or not source.is_file()
-        or not 0 < source.stat().st_size <= MAX_SOURCE
+        or not 0 < source.stat().st_size <= limits["WORD_UPLOAD_BYTES"]
     ):
         raise Done(
-            "Expected a readable .docx up to 1 MB.",
+            f"Expected a readable .docx up to {limits['WORD_UPLOAD_BYTES'] // limits['MIB']} MiB.",
             "Pass the original Word file with --source.",
             2,
         )
