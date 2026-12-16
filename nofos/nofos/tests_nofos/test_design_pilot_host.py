@@ -133,6 +133,22 @@ class LocalProfileConfigurationTests(SimpleTestCase):
                 self.assertIn(b"data:image/png;base64,aWNvbg==", data)
                 self.assertNotIn(b"cHJpdmF0ZQ==", data)
                 self.assertIsNone(renderer.asset("../private.png", static))
+                for target in (
+                    "test.css",
+                    "../private.css",
+                    "https://example.org/x.css",
+                ):
+                    (static / "test.css").write_text(f'@import url("{target}");')
+                    with self.assertRaises(ValueError):
+                        renderer.stylesheet(static / "test.css")
+
+    def test_offline_themes_include_inherited_fonts(self):
+        renderer = self.launcher_module("design_print")
+        for theme in ("fda", "oash"):
+            css = renderer.stylesheet(renderer.STATIC / f"theme-opdiv-{theme}.css")
+            self.assertNotIn("@import", css)
+            self.assertIn("Source Sans Pro Web", css)
+            self.assertIn("base64,", css)
 
     def test_local_proof_uses_scoped_html_and_offline_renderer(self):
         launcher = self.launcher_module()
@@ -141,6 +157,8 @@ class LocalProfileConfigurationTests(SimpleTestCase):
             args = [
                 "design_nofo.py",
                 "proof",
+                "--python",
+                sys.executable,
                 "--run",
                 root,
                 "--out",
@@ -155,7 +173,7 @@ class LocalProfileConfigurationTests(SimpleTestCase):
                 patch.object(launcher, "prince_path", return_value=Path("/opt/prince")),
                 patch.object(
                     launcher, "find_builder_python", return_value=sys.executable
-                ),
+                ) as find_python,
                 patch.object(
                     launcher, "request", return_value=b"<p>Draft</p>"
                 ) as request,
@@ -170,6 +188,7 @@ class LocalProfileConfigurationTests(SimpleTestCase):
                 patch.object(launcher, "output"),
             ):
                 launcher.main()
+                find_python.assert_called_once_with(Path(sys.executable))
                 request.assert_called_once_with({}, "html?revision=" + "a" * 64)
                 self.assertEqual(out.read_bytes(), pdf)
                 cmd = run.call_args.args[0]

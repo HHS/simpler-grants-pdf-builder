@@ -71,6 +71,7 @@ or set `NOFO_DESIGN_FONTS` to an absolute directory containing static TTFs:
 `OpenSans-400.ttf` through `OpenSans-800.ttf` and `Lexend-400.ttf` through
 `Lexend-700.ttf` in steps of 100. No fonts or tools are downloaded.
 
+If you supplied `--python` at startup, pass the same path to `proof` and `export`.
 When `start` reports `local_proof: true`, use a new filename per check:
 
 ```sh

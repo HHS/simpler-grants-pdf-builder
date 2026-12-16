@@ -75,6 +75,7 @@ provided an existing scoped connection, use the equivalent routes in the
 
 ## Local print check
 
+If you used `--python` for startup, repeat it for proof and export.
 Run `proof --run <run> --revision <revision> --out <run>/<unique-name>.pdf`
 with the same launcher. Inspect the rendered pages visually, not just text.
 Look for stranded headings, splits, overflow, navigation and excessive gaps.

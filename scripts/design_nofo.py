@@ -534,7 +534,7 @@ def print_proof(args, data):
         html = preview["html"].encode()
     else:
         html = request(data, "html?revision=" + args.revision)
-    python = find_builder_python(None)
+    python = find_builder_python(args.python)
     fonts = os.environ.get("NOFO_DESIGN_FONTS", "")
     try:
         prepared = subprocess.run(
@@ -648,6 +648,7 @@ def main():
                 metavar=("SOURCE", "OLD", "NEW"),
                 help="Suggest one internal link for human review (subsection HTML ID and two #fragments).",
             )
+        if command in ("proof", "export"):
             child.add_argument(
                 "--python",
                 type=Path,

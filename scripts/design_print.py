@@ -48,6 +48,24 @@ def embed(url, base):
     return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode()
 
 
+def stylesheet(path, parents=()):
+    # Resolve Builder theme imports before Prince runs without file access.
+    def replace(match):
+        url = match[2]
+        if match[1]:
+            child = asset(url, path.parent)
+            if not child or child.suffix != ".css" or child in (*parents, path):
+                raise ValueError("Invalid Builder stylesheet import")
+            return stylesheet(child, (*parents, path))
+        return 'url("' + embed(url, path.parent) + '")'
+
+    return re.sub(
+        r"""(@import\s+)?url\(\s*['"]?([^'")]+?)['"]?\s*\)(?(1)\s*;)""",
+        replace,
+        path.read_text(encoding="utf-8"),
+    )
+
+
 def prepare(html):
     soup = BeautifulSoup(html, "html.parser")
     # The local host omits the Google Fonts request in base_barebones.html.
@@ -78,11 +96,7 @@ def prepare(html):
         if not path or path.suffix != ".css" or not link["href"].startswith("/static/"):
             raise ValueError("Expected a Builder stylesheet")
         style = soup.new_tag("style", media=link.get("media", "all"))
-        style.string = re.sub(
-            r"""url\(\s*['"]?([^'")]+?)['"]?\s*\)""",
-            lambda m: 'url("' + embed(m[1], path.parent) + '")',
-            path.read_text(encoding="utf-8"),
-        )
+        style.string = stylesheet(path)
         link.replace_with(style)
     for image in soup.select('img[src^="/static/"]'):
         image["src"] = embed(image["src"], STATIC)
