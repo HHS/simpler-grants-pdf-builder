@@ -336,7 +336,10 @@ class PdfReadabilityPageTests(TestCase):
         )
         self.assertContains(response, "usa-button--arrow_back")
         self.assertNotContains(response, "readability-form")
-        self.assertContains(response, "Use this page to prepare a review copy")
+        self.assertContains(
+            response,
+            "A review copy contains the content you want the Checker to measure",
+        )
         self.assertContains(response, "Use a text-based HHS NOFO PDF")
         self.assertContains(
             response,
