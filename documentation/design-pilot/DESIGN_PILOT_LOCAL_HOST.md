@@ -63,10 +63,22 @@ same-user launcher doesn't isolate the operator's files or credentials.
 
 ### Optional offline print proof
 
-No install is required for HTML review or export. To opt in on an approved
-workstation, set `NOFO_DESIGN_PRINCE` to the absolute path of a trusted,
-appropriately licensed [Prince](https://www.princexml.com/) executable
-(tested with Prince 16). Keep it set for the session. Use matching system fonts
+This is an opt-in tool for technical pilot workstations. Without Prince, use
+the usual HTML review and settings export, then check the final PDF in Builder.
+That final review is still necessary even with a local proof.
+
+On an approved workstation, the technical operator installs a trusted,
+appropriately licensed [Prince](https://www.princexml.com/) executable in
+advance (tested with Prince 16). Neither the agent nor the launcher provisions
+it. Set its absolute path before starting the agent, for example:
+
+```sh
+export NOFO_DESIGN_PRINCE="/absolute/path/to/prince"
+```
+
+Run the skill from the same Builder checkout throughout the session. The
+agent's launcher commands must inherit this environment variable; setting it
+in an unrelated terminal won't configure a running desktop app. Use matching system fonts
 or set `NOFO_DESIGN_FONTS` to an absolute directory containing static TTFs:
 `OpenSans-400.ttf` through `OpenSans-800.ttf` and `Lexend-400.ttf` through
 `Lexend-700.ttf` in steps of 100. No fonts or tools are downloaded.

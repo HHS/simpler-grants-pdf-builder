@@ -75,11 +75,22 @@ provided an existing scoped connection, use the equivalent routes in the
 
 ## Local print check
 
+This optional check is for configured technical pilot workstations. A technical
+operator installs Prince in advance and sets `NOFO_DESIGN_PRINCE` to its absolute
+executable path in the [launcher's environment](../../../documentation/design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof).
+Neither the agent nor the launcher installs it. Without Prince, review HTML,
+export the settings and leave pagination for the final PDF review in Builder.
+
 If you used `--python` for startup, repeat it for proof and export.
 Run `proof --run <run> --revision <revision> --out <run>/<unique-name>.pdf`
 with the same launcher. Inspect the rendered pages visually, not just text.
 Look for stranded headings, splits, overflow, navigation and excessive gaps.
 Distinguish intentional section openers from defects. Record page and symptom.
+
+At page turns, check whether a requirement is separated from a warning,
+exception or instruction applicants need to act on it. Preserve groups that
+already work. Try moving related content together, but reject a cleaner page
+if it creates a worse interruption elsewhere.
 
 Before applying a proposal, repeat the command with `--proposal <run>/proposal.json`
 at the same revision. Its `preview_digest` must match preflight. Compare all
