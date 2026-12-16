@@ -117,9 +117,15 @@ not comprehensive model/time/memory rate limiting.
 
 ### Preview and apply a batch
 
-Read the candidate first. Use the existing theme choices and section-width map,
-and the `proposal` catalog in capabilities for eligible subsection IDs and
-current values. The single-operation API stays unchanged.
+Read the candidate first. In capabilities, `proposal_operations` maps each batch
+operation to its required ID field (or `null` for no target ID). It is empty when
+proposals are disabled. This is syntax, not a list of recommended or guaranteed
+changes. Check the candidate's `proposal` targets and limits, `choices.theme`
+and current presentation before preflight. An empty target list offers no
+eligible target. The narrower `operations` list describes direct tools only.
+
+Request shape (replace placeholders, omit the ID field for untargeted changes,
+and use the operation's actual JSON value type):
 
 ```json
 {
@@ -127,21 +133,16 @@ current values. The single-operation API stays unchanged.
   "expected_revision": "<revision-from-read>",
   "changes": [
     {
-      "operation": "set_page_break",
-      "subsection_id": "<eligible-subsection-id>",
-      "value": true,
-      "reason": "Start funding details on a new page."
-    },
-    {
-      "operation": "set_table_width",
-      "section_id": "<section-id>",
-      "value": true,
-      "reason": "Give the checklist more room."
+      "operation": "<proposal operation>",
+      "<target ID field>": "<eligible ID>",
+      "value": "<operation-specific value>",
+      "reason": "<observed problem or requested outcome and intended improvement>"
     }
   ]
 }
 ```
 
+Use booleans for `set_page_break` and `set_table_width` (a section-wide change).
 Use `set_theme` without a target ID, `set_cover` with only
 `nofo--cover-page--text`, and `set_callout_style` with an eligible existing
 headingless callout's subsection ID and `box` or `note`. The page-break control

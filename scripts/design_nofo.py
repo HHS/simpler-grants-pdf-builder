@@ -353,7 +353,7 @@ def start(args):
         review_url=url,
         reviewer_login=str(root / "review-login.txt"),
         revision=baseline["revision"],
-        help=f"python3 scripts/design_nofo.py capabilities --run {shlex.quote(str(root))} --out {shlex.quote(str(root / 'catalog.json'))}",
+        help=f"python3 scripts/design_nofo.py read --run {shlex.quote(str(root))} --out {shlex.quote(str(root / 'before.json'))}",
     )
 
 
@@ -621,6 +621,13 @@ def main():
         args.out.unlink(missing_ok=True)
         raise
     fields = {"status": "ok", "output": str(args.out)}
+    if args.command == "capabilities":
+        fields["proposal_operations"] = json.loads(result).get(
+            "proposal_operations", {}
+        )
+        fields["help"] = (
+            "Check proposal targets and choices in the catalog before preflight."
+        )
     if args.command in ("read", "apply"):
         fields["revision"] = json.loads(result)["revision"]
     output(**fields)

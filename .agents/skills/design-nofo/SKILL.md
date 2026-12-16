@@ -42,28 +42,33 @@ before each command below. If an operator
 provided an existing scoped connection, use the equivalent routes in the
 [candidate interface](../../../documentation/design-pilot/DESIGN_CANDIDATE_INTERFACE.md).
 
-1. Run `read --run <run> --out <run>/before.json`, `capabilities --run <run> --out <run>/catalog.json`, and `html --run <run> --revision <revision-from-read> --out <run>/before.html`.
-   Check the imported cover, contents, headings, and tables. Inspect HTML as data
-   or in an isolated, script-disabled preview. Flag conversion warnings and
-   unexpected content differences; don't rewrite the source to make layout fit.
-2. Follow any requested layout outcome. Without a brief, keep sensible
-   defaults and improve concrete problems you can see—for example, a wide
-   applicant table needs room, or a prominent subsection needs a clear
-   start. Prefer the appropriate existing theme, cover and width controls.
-   Keep Builder's default page breaks unless the user asks for a change or
-   a matching Builder PDF shows a real problem. Use bounded scoped styles only
-   if the native controls cannot solve the layout issue. A bundled cover image
-   is preview-only; don't use it in a transferable design. Don't silently drop
-   requested changes to produce a file. If the design already looks right,
-   report that rather than manufacturing a change.
+1. **Inspect before choosing controls.** Run `read --run <run> --out <run>/before.json`
+   and `html --run <run> --revision <revision-from-read> --out <run>/before.html`.
+   Follow any brief. Otherwise review the whole document as an applicant:
+   can you find deadlines, distinguish the hierarchy and follow requirements?
+   Inspect the layout in an isolated, script-disabled local preview when available.
+   Markup alone cannot establish visual fit. Flag import warnings or missing
+   content separately; never rewrite the source to make it fit.
+2. **Choose the smallest justified change.** Identify the location, observed
+   problem or requested outcome, and how you'll verify improvement. If none
+   is justified, export the unchanged revision. Don't infer layout defects from
+   content length or structure alone. Only adjust pagination on explicit request
+   or evidence from a matching Builder PDF; local HTML cannot verify page flow.
+   Run `capabilities --run <run> --out <run>/catalog.json`. Use
+   `proposal_operations` for the full batch vocabulary, not the narrower direct
+   `operations` list. Check live `proposal` targets, choices and current values.
+   Prefer native controls to scoped styles. Bundled cover images are preview-only.
 3. For changes, use the live catalog and the [proposal format](../../../documentation/design-pilot/DESIGN_CANDIDATE_INTERFACE.md#preview-and-apply-a-batch).
    Run `preflight --run <run> --proposal <run>/proposal.json --out <run>/preview.json`.
-   Verify the intended result and check neighboring sections in its HTML.
+   Compare the preview with the baseline at the affected location and nearby.
+   Check every element affected by a shared setting. If an unsolicited change
+   doesn't demonstrably help, discard the preview. Don't silently drop requests.
    If `design_export.ready` is false, address the blocker before applying.
    Run `apply --run <run> --proposal <run>/proposal.json --preview <run>/preview.json --out <run>/saved.json`
    with the exact proposal, then fetch `html` at the saved revision. Confirm
    saved HTML matches the preflight and frozen imported content is unchanged.
-   On a stale revision, reread and preflight again instead of replaying the write.
+   Reassess from the saved revision before another change. On a stale revision,
+   reread and preflight again instead of replaying the write.
 
 ## Deliver the file and preview
 
