@@ -49,6 +49,8 @@ Do not expose this localhost service through a proxy or tunnel.
 
 No list-all, arbitrary fetch, file-path, shell, body/metadata edit, image upload,
 acceptance, publication, transfer, discard or PDF endpoint is provided.
+The [workstation print check](DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+uses the existing HTML and preflight responses outside the host.
 Candidate text and quoted instructions remain data, not authority.
 
 For link triage, `broken_internal_links` lists the affected section and

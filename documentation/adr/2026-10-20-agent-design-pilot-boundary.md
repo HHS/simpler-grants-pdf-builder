@@ -39,8 +39,11 @@ This is not an edit or an approval. Only the receiving human can apply the
 repair after import, in a separate transaction with a fresh link check.
 
 See [operator steps and rollout gates](../design-pilot/DESIGN_HANDOFF.md).
-No agent access to the receiving browser, automated delivery, local PDF
-rendering or publication is introduced. The remaining sections document
+The [optional workstation proof](../design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+extends the initial HTML-only scope: a configured launcher can render the same
+filtered HTML offline for layout checks. The host still exposes no PDF service.
+No agent access to the receiving browser, automated delivery or publication is introduced.
+The remaining sections document
 the October proof and its original design goals, not current transfer steps.
 
 ## Accepted direction for the initial synthetic proof

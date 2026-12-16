@@ -47,13 +47,16 @@ provided an existing scoped connection, use the equivalent routes in the
    Follow any brief. Otherwise review the whole document as an applicant:
    can you find deadlines, distinguish the hierarchy and follow requirements?
    Inspect the layout in an isolated, script-disabled local preview when available.
+   When start reports `local_proof: true`, also run the [print check](#local-print-check)
+   on the baseline and on each iteration. Never install or enable a renderer on
+   someone's behalf. A scoped connection alone doesn't provide this command.
    Markup alone cannot establish visual fit. Flag import warnings or missing
    content separately; never rewrite the source to make it fit.
 2. **Choose the smallest justified change.** Identify the location, observed
    problem or requested outcome, and how you'll verify improvement. If none
    is justified, export the unchanged revision. Don't infer layout defects from
    content length or structure alone. Only adjust pagination on explicit request
-   or evidence from a matching Builder PDF; local HTML cannot verify page flow.
+   or evidence from a matching print proof or Builder PDF; HTML cannot verify page flow.
    Run `capabilities --run <run> --out <run>/catalog.json`. Use
    `proposal_operations` for the full batch vocabulary, not the narrower direct
    `operations` list. Check live `proposal` targets, choices and current values.
@@ -69,6 +72,26 @@ provided an existing scoped connection, use the equivalent routes in the
    saved HTML matches the preflight and frozen imported content is unchanged.
    Reassess from the saved revision before another change. On a stale revision,
    reread and preflight again instead of replaying the write.
+
+## Local print check
+
+Run `proof --run <run> --revision <revision> --out <run>/<unique-name>.pdf`
+with the same launcher. Inspect the rendered pages visually, not just text.
+Look for stranded headings, splits, overflow, navigation and excessive gaps.
+Distinguish intentional section openers from defects. Record page and symptom.
+
+Before applying a proposal, repeat the command with `--proposal <run>/proposal.json`
+at the same revision. Its `preview_digest` must match preflight. Compare all
+pages, including downstream reflow. Revise or discard regressions before saving.
+Recheck the saved revision without `--proposal`. Stop when the issue is resolved
+or no supported edit improves it. Report unresolved issues rather than guessing.
+
+If unavailable or unsuccessful, continue with HTML and export. Never substitute
+an external service. Flag renderer errors, missing assets or suspect fonts;
+don't rely on affected pages. If `font_pack` is false, check the actual fonts
+before acting on wrapping. Filtered links, logos and contents may differ.
+These proofs are local QA only, not final PDF
+or accessibility verification.
 
 ## Deliver the file and preview
 
@@ -104,7 +127,8 @@ export is rejected or an operator supplied only a scoped connection, say
 there is no file and offer the preview without implying otherwise.
 
 Offer the temporary local review link separately. Mention significant changes
-and import warnings; HTML doesn't verify PDF pagination. Don't include the
+and import warnings. Say whether local pagination was checked and what remains
+for final PDF review. Don't include the
 login note in the initial response. If the user asks how to sign in, point
 to the note on their computer without showing credentials. Keep the
 candidate unaccepted and the preview available; stopping it does not remove

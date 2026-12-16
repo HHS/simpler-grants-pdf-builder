@@ -22,7 +22,7 @@ adds narrow local HTTP tools without granting a broad human session.
 - An owner-only [design file download](DESIGN_HANDOFF.md) that preflights the
   exact current revision. Downloading does not accept or transfer anything.
 - Disabled PDF controls. **DocRaptor stays disabled in all lower environments.**
-  There is no substitute PDF renderer, browser-print workflow or tunnel.
+  The optional offline proof below runs only in the workstation launcher.
 
 The host reuses the bounded Word-container guard with readability recognition
 disabled, then uses Builder's own structural and OpDiv validation. The standalone
@@ -56,10 +56,39 @@ To use the optional preview, sign in using the local login note if prompted.
 The server stops after an hour, or on `python3 scripts/design_nofo.py
 stop --run <run>`. Candidate access can expire earlier. Stopping does not
 erase source bytes or other scratch files; the operator owns their cleanup.
-No signing identity or destination is configured by this launcher. Review is
-HTML only. For documents whose approved handling requires a separate operator
+No signing identity or destination is configured by this launcher. For
+documents whose approved handling requires a separate operator
 workspace, use the scoped interface from outside that workspace; the
 same-user launcher doesn't isolate the operator's files or credentials.
+
+### Optional offline print proof
+
+No install is required for HTML review or export. To opt in on an approved
+workstation, set `NOFO_DESIGN_PRINCE` to the absolute path of a trusted,
+appropriately licensed [Prince](https://www.princexml.com/) executable
+(tested with Prince 16). Keep it set for the session. Use matching system fonts
+or set `NOFO_DESIGN_FONTS` to an absolute directory containing static TTFs:
+`OpenSans-400.ttf` through `OpenSans-800.ttf` and `Lexend-400.ttf` through
+`Lexend-700.ttf` in steps of 100. No fonts or tools are downloaded.
+
+When `start` reports `local_proof: true`, use a new filename per check:
+
+```sh
+python3 scripts/design_nofo.py proof --run <run> --revision <revision> --out <run>/before.pdf
+python3 scripts/design_nofo.py proof --run <run> --revision <revision> --proposal <run>/proposal.json --out <run>/proposed.pdf
+```
+
+The first reads the current filtered HTML. The second repeats preflight without
+saving; compare its digest with the preflight used for apply. Check the saved
+revision again afterward. Each proof consumes one local tool request. Prince
+receives embedded local assets on stdin, with network and local file access
+disabled and JavaScript off. Proofs stay in private scratch storage. Do not
+upload them as design files. No deployed endpoint, PDF button or new permission.
+
+Inspect page images for reflow. Links, logo styling, fonts and PDF-specific
+Contents options can differ from production. Check diagnostics: a renderer can
+emit a PDF despite rejecting PDF/UA tagging. Do not assume accessibility or
+production parity. If unavailable, continue with HTML and flag unchecked layout.
 
 <a id="run-locally-with-invented-documents-only"></a>
 
