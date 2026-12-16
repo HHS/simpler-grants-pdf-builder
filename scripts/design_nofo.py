@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from functools import partial
 from pathlib import Path
 from uuid import UUID
 
@@ -354,6 +355,7 @@ def start(args):
         review_url=url,
         reviewer_login=str(root / "review-login.txt"),
         revision=baseline["revision"],
+        local_proof=configured_renderer() is not None,
         help=f"python3 scripts/design_nofo.py read --run {shlex.quote(str(root))} --out {shlex.quote(str(root / 'before.json'))}",
     )
 
@@ -504,6 +506,106 @@ def save_design_file(args, root, data):
     )
 
 
+def configured_renderer():
+    """Return a callable taking prepared HTML bytes and returning PDF bytes and diagnostics."""
+    path = Path(os.environ.get("NOFO_DESIGN_PRINCE", ""))
+    if path.is_absolute() and path.is_file() and os.access(path, os.X_OK):
+        return partial(render_prince, path)
+    return None
+
+
+def render_prince(prince, html):
+    result = subprocess.run(
+        [
+            str(prince),
+            "--no-network",
+            "--no-local-files",
+            "--media=print",
+            "--pdf-profile=PDF/UA-1",
+            "--input=html",
+            "-",
+            "-o",
+            "-",
+        ],
+        input=html,
+        capture_output=True,
+        timeout=90,
+        check=True,
+        env={"PATH": os.defpath},
+    )
+    return result.stdout, dict(
+        renderer="prince",
+        renderer_errors=result.stderr.count(b"error:"),
+        skipped_heading_pages=sorted(
+            set(
+                int(page)
+                for page in re.findall(
+                    rb"skipped heading level \d+ on page (\d+)", result.stderr
+                )
+            )
+        ),
+        renderer_warnings=result.stderr.count(b"warning:"),
+        profile_rejected=b"not identifying as PDF/UA" in result.stderr,
+        resource_warning=any(
+            token in result.stderr.lower()
+            for token in (
+                b"failed to load",
+                b"cannot resolve",
+                b"not found",
+                b"disabled",
+                b"denied",
+            )
+        ),
+    )
+
+
+def print_proof(args, data):
+    render = configured_renderer()
+    hint = "Continue with HTML review; PDF pagination is unverified."
+    if render is None:
+        raise Done("Local print renderer is not configured.", hint)
+    if args.out.suffix.lower() != ".pdf":
+        raise Done("Expected a .pdf output.", "Choose a new PDF in the run directory.")
+    if args.proposal:
+        proposal = input_json(args.proposal)
+        if (
+            not isinstance(proposal, dict)
+            or proposal.get("expected_revision") != args.revision
+        ):
+            raise Done(
+                "Proposal revision mismatch.", "Read the current candidate again."
+            )
+        preview = json.loads(request(data, "preflight", proposal))
+        html = preview["html"].encode()
+    else:
+        html = request(data, "html?revision=" + args.revision)
+    python = find_builder_python(args.python)
+    fonts = os.environ.get("NOFO_DESIGN_FONTS", "")
+    try:
+        prepared = subprocess.run(
+            [str(python), "-I", str(SCRIPT.with_name("design_print.py"))],
+            input=html,
+            capture_output=True,
+            timeout=30,
+            check=True,
+            env={**clean_env(args.run.absolute()), "NOFO_DESIGN_FONTS": fonts},
+        )
+        pdf, diagnostics = render(prepared.stdout)
+    except (OSError, subprocess.SubprocessError):
+        raise Done("Offline rendering failed.", hint) from None
+    if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
+        raise Done("Incomplete offline proof.", hint)
+    output(
+        proof="proposed" if args.proposal else "saved",
+        revision=args.revision,
+        preview_digest=preview["preview_digest"] if args.proposal else None,
+        font_pack=bool(fonts),
+        limits="Filtered local layout only; link styling, logos, fonts and contents may differ. Not production or accessibility verification.",
+        **diagnostics,
+    )
+    return pdf
+
+
 def main():
     if sys.argv[1:] in (["--version"], ["-v"], ["-V"]):
         print(VERSION)
@@ -522,6 +624,7 @@ def main():
         "read",
         "capabilities",
         "html",
+        "proof",
         "preflight",
         "apply",
         "export",
@@ -540,7 +643,9 @@ def main():
             child.add_argument("--proposal", type=Path, required=True)
         if command == "apply":
             child.add_argument("--preview", type=Path, required=True)
-        if command in ("html", "export"):
+        if command == "proof":
+            child.add_argument("--proposal", type=Path)
+        if command in ("html", "proof", "export"):
             child.add_argument("--revision", required=True)
         if command == "export":
             child.add_argument(
@@ -549,6 +654,7 @@ def main():
                 metavar=("SOURCE", "OLD", "NEW"),
                 help="Suggest one internal link for human review (subsection HTML ID and two #fragments).",
             )
+        if command in ("proof", "export"):
             child.add_argument(
                 "--python",
                 type=Path,
@@ -571,7 +677,7 @@ def main():
     if args.command == "stop":
         stop_run(data, root)
         return
-    if args.command in ("html", "export") and not re.fullmatch(
+    if args.command in ("html", "proof", "export") and not re.fullmatch(
         r"[0-9a-f]{64}", args.revision
     ):
         raise Done(
@@ -616,7 +722,11 @@ def main():
         ) from None
     try:
         with os.fdopen(fd, "wb") as f:
-            result = request(data, route, payload)
+            result = (
+                print_proof(args, data)
+                if route == "proof"
+                else request(data, route, payload)
+            )
             f.write(result)
     except BaseException:
         args.out.unlink(missing_ok=True)

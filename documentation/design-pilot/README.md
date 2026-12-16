@@ -8,7 +8,7 @@ approval to use a particular document or environment.
 - [Boundary ADR](../adr/2026-10-20-agent-design-pilot-boundary.md) — Accepted direction, alternatives and maintained workflow diagram.
 - [Rules and baseline plan](AGENT_DESIGN_PILOT.md) — Proposed fidelity checks, bounded rules and baseline measurement contract; distinguish planned checks from delivered slices.
 - [Operation rules](DESIGN_CANDIDATE_OPERATIONS.md) — In-memory presentation operations and their integration boundary.
-- [Local host](DESIGN_PILOT_LOCAL_HOST.md) — Synthetic upload, candidate persistence and revision-bound HTML review.
+- [Local host](DESIGN_PILOT_LOCAL_HOST.md) — Word upload, candidate persistence, revision-bound HTML review and optional offline print proofs.
 - [Candidate-only interface](DESIGN_CANDIDATE_INTERFACE.md) — Expiring/revocable access to one candidate.
 - [Design a NOFO from Word](../../.agents/skills/design-nofo/SKILL.md) — Design from Word, save the Builder design file, and optionally preview the local candidate.
 - [Candidate review](DESIGN_CANDIDATE_REVIEW.md) — Findings and human warning acknowledgments.

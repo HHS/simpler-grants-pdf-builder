@@ -35,9 +35,9 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
-    def launcher_module(self):
-        path = Path(__file__).resolve().parents[3] / "scripts" / "design_nofo.py"
-        spec = importlib.util.spec_from_file_location("design_nofo", path)
+    def launcher_module(self, name="design_nofo"):
+        path = Path(__file__).resolve().parents[3] / "scripts" / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
@@ -114,6 +114,169 @@ class LocalProfileConfigurationTests(SimpleTestCase):
                 fields = output.call_args.kwargs
                 self.assertEqual(fields["proposal_operations"], operations)
                 self.assertEqual("preflight" in fields["help"], supported)
+
+    def test_proof_embeds_only_checkout_assets(self):
+        renderer = self.launcher_module("design_print")
+        with tempfile.TemporaryDirectory() as root:
+            static = Path(root) / "static"
+            static.mkdir()
+            (static / "test.css").write_text("p {background:url(icon.png)}")
+            (static / "icon.png").write_bytes(b"icon")
+            (Path(root) / "private.png").write_bytes(b"private")
+            with (
+                patch.object(renderer, "STATIC", static.resolve()),
+                patch.dict(renderer.os.environ, {"NOFO_DESIGN_FONTS": ""}),
+            ):
+                data = renderer.prepare(
+                    '<link rel="stylesheet" href="/static/test.css"><img src="/static/../private.png">'
+                )
+                self.assertIn(b"data:image/png;base64,aWNvbg==", data)
+                self.assertNotIn(b"cHJpdmF0ZQ==", data)
+                self.assertIsNone(renderer.asset("../private.png", static))
+                for target in (
+                    "test.css",
+                    "../private.css",
+                    "https://example.org/x.css",
+                ):
+                    (static / "test.css").write_text(f'@import url("{target}");')
+                    with self.assertRaises(ValueError):
+                        renderer.stylesheet(static / "test.css")
+
+    def test_offline_themes_include_inherited_fonts(self):
+        renderer = self.launcher_module("design_print")
+        for theme in ("fda", "oash"):
+            css = renderer.stylesheet(renderer.STATIC / f"theme-opdiv-{theme}.css")
+            self.assertNotIn("@import", css)
+            self.assertIn("Source Sans Pro Web", css)
+            self.assertIn("base64,", css)
+
+    def test_local_proof_uses_scoped_html_and_offline_renderer(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "proof.pdf"
+            args = [
+                "design_nofo.py",
+                "proof",
+                "--python",
+                sys.executable,
+                "--run",
+                root,
+                "--out",
+                str(out),
+                "--revision",
+                "a" * 64,
+            ]
+            pdf = b"%PDF-1.7\n%%EOF\n"
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": sys.executable}),
+                patch.object(
+                    launcher, "find_builder_python", return_value=sys.executable
+                ) as find_python,
+                patch.object(
+                    launcher, "request", return_value=b"<p>Draft</p>"
+                ) as request,
+                patch.object(
+                    launcher.subprocess,
+                    "run",
+                    side_effect=[
+                        subprocess.CompletedProcess([], 0, b"prepared"),
+                        subprocess.CompletedProcess([], 0, pdf, b""),
+                    ],
+                ) as run,
+                patch.object(launcher, "output") as output,
+            ):
+                launcher.main()
+                self.assertEqual(output.call_args_list[0].kwargs["renderer"], "prince")
+                find_python.assert_called_once_with(Path(sys.executable))
+                request.assert_called_once_with({}, "html?revision=" + "a" * 64)
+                self.assertEqual(out.read_bytes(), pdf)
+                cmd = run.call_args.args[0]
+                self.assertIn("--no-network", cmd)
+                self.assertIn("--no-local-files", cmd)
+                self.assertNotIn("--javascript", cmd)
+                self.assertEqual(run.call_args.kwargs["input"], b"prepared")
+                with self.assertRaises(launcher.Done):
+                    launcher.main()
+                self.assertEqual(out.read_bytes(), pdf)
+
+    def test_local_proof_checks_output_from_any_renderer(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "proof.pdf"
+            args = [
+                "design_nofo.py",
+                "proof",
+                "--run",
+                root,
+                "--out",
+                str(out),
+                "--revision",
+                "a" * 64,
+            ]
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.object(launcher, "request", return_value=b"<p>Draft</p>"),
+                patch.object(
+                    launcher, "find_builder_python", return_value=sys.executable
+                ),
+                patch.object(
+                    launcher.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess([], 0, b"prepared"),
+                ),
+                patch.object(launcher, "configured_renderer") as configured,
+                patch.object(launcher, "output") as output,
+            ):
+                render = configured.return_value
+                render.return_value = b"%PDF-1.7", {"renderer": "test"}
+                with self.assertRaisesMessage(launcher.Done, "Incomplete"):
+                    launcher.main()
+                render.assert_called_once_with(b"prepared")
+                self.assertFalse(out.exists())
+                render.return_value = b"%PDF-1.7\n%%EOF", {"renderer": "test"}
+                launcher.main()
+                self.assertEqual(output.call_args_list[0].kwargs["renderer"], "test")
+                self.assertEqual(out.read_bytes(), render.return_value[0])
+
+    def test_local_proof_rejects_mismatched_proposals_before_render(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "proof.pdf"
+            proposal = Path(root) / "changes.json"
+            proposal.write_text(json.dumps({"expected_revision": "b" * 64}))
+            args = [
+                "design_nofo.py",
+                "proof",
+                "--run",
+                root,
+                "--out",
+                str(out),
+                "--revision",
+                "a" * 64,
+                "--proposal",
+                str(proposal),
+            ]
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": sys.executable}),
+                patch.object(launcher, "request") as request,
+                self.assertRaisesMessage(launcher.Done, "revision mismatch"),
+            ):
+                launcher.main()
+            request.assert_not_called()
+            self.assertFalse(out.exists())
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": ""}),
+                self.assertRaisesMessage(launcher.Done, "not configured"),
+            ):
+                launcher.main()
+            self.assertFalse(out.exists())
 
     def test_launcher_discovery_shows_current_start_command(self):
         repo = Path(__file__).resolve().parents[3]

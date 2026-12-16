@@ -1249,6 +1249,9 @@ for a first try.
 
 Without a brief, the agent reviews the document before choosing changes.
 It can return unchanged settings if it finds no clear improvement.
+With [offline print review](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+configured, the agent can check local pagination before and after edits.
+Otherwise it continues with HTML. Always review the final PDF in Builder.
 Keep the exported design settings with the unchanged Word document.
 If blocked, the agent reports why and can leave a local preview.
 That preview is not a file you can import.
