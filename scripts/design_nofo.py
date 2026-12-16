@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import re
+import runpy
 import secrets
 import shlex
 import shutil
@@ -19,9 +20,8 @@ import time
 from pathlib import Path
 from uuid import UUID
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 ACCOUNT = "local-reviewer@example.test"
-MAX_SOURCE = 1024 * 1024
 MAX_REPLY = 16 * 1024 * 1024
 SCRIPT = Path(__file__).resolve()
 REPO = SCRIPT.parents[1]
@@ -141,9 +141,8 @@ def request(data, route, payload=None):
 BOOTSTRAP = """
 import json, os, secrets
 from pathlib import Path
-from constance import config
 from django.conf import settings
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files import File
 from nofos import design_pilot_host as host, design_pilot_tools as tools
 from users.models import BloomUser
 
@@ -152,12 +151,8 @@ doc = Path(os.environ['BUILDER_LOCAL_SOURCE'])
 email = os.environ['BUILDER_LOCAL_ACCOUNT']
 password = secrets.token_urlsafe(24)
 owner = BloomUser.objects.create_user(email=email, password=password, group='bloom', force_password_reset=False)
-config.HHS_NOFO_ASSISTANCE_LISTING_ENABLED = True
 with doc.open('rb') as source:
-    content = source.read(1024 * 1024 + 1)
-if len(content) > 1024 * 1024:
-    raise ValueError('Document exceeds the local pilot limit')
-run = host.import_candidate(owner, SimpleUploadedFile(doc.name, content, content_type=host.WORD_TYPE))
+    run = host.import_candidate(owner, File(source, name=doc.name))
 key, _ = tools.issue_access(owner, run.pk)
 for filename, value in [
     ('review-login.txt', 'Email: ' + email + '\\nPassword: ' + password + '\\n'),
@@ -175,18 +170,17 @@ result_stdout = sys.stdout
 with redirect_stdout(sys.stderr):
     import django
     django.setup()
-    from django.core.exceptions import ValidationError
     from nofos.design_candidate import DesignRequestError
-    from nofos.design_pilot_export import export_design, export_error_message
+    from nofos.design_replay import export_candidate
     from users.models import BloomUser
 
     owner = BloomUser.objects.get(email=os.environ["BUILDER_LOCAL_ACCOUNT"])
     try:
-        payload = export_design(owner, *sys.argv[1:])
-    except DesignRequestError:
-        sys.exit(3)
-    except ValidationError as error:
-        print(json.dumps(export_error_message(error)), file=result_stdout)
+        candidate, revision, build = sys.argv[1:]
+        payload = export_candidate(owner, candidate, revision, build=build,
+                                   link_suggestion=json.load(sys.stdin))
+    except DesignRequestError as error:
+        print(str(error), file=result_stdout)
         sys.exit(4)
 sys.stdout.buffer.write(payload)
 """
@@ -261,13 +255,17 @@ def find_builder_python(override):
 def start(args):
     source = args.source.resolve()
     manage = REPO / "nofos" / "manage.py"
+    # Share the host's limit without requiring Django in the launcher's Python.
+    limits = runpy.run_path(
+        str(manage.parent / "nofos" / "readability_upload_limits.py")
+    )
     if (
         source.suffix.lower() != ".docx"
         or not source.is_file()
-        or not 0 < source.stat().st_size <= MAX_SOURCE
+        or not 0 < source.stat().st_size <= limits["WORD_UPLOAD_BYTES"]
     ):
         raise Done(
-            "Expected a readable .docx up to 1 MB.",
+            f"Expected a readable .docx up to {limits['WORD_UPLOAD_BYTES'] // limits['MIB']} MiB.",
             "Pass the original Word file with --source.",
             2,
         )
@@ -356,7 +354,7 @@ def start(args):
         review_url=url,
         reviewer_login=str(root / "review-login.txt"),
         revision=baseline["revision"],
-        help=f"python3 scripts/design_nofo.py capabilities --run {shlex.quote(str(root))} --out {shlex.quote(str(root / 'catalog.json'))}",
+        help=f"python3 scripts/design_nofo.py read --run {shlex.quote(str(root))} --out {shlex.quote(str(root / 'before.json'))}",
     )
 
 
@@ -379,15 +377,40 @@ def worker(argv):
         child.wait(timeout=10)
 
 
+def worker_command(pid):
+    """Return a worker's command line without requiring ``ps`` in containers."""
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        command = None
+    if command:
+        return [part.decode(errors="replace") for part in command.split(b"\0") if part]
+    try:
+        owner = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            text=True,
+            capture_output=True,
+        )
+    except OSError:
+        return []
+    return owner.stdout if owner.returncode == 0 else []
+
+
 def stop_run(data, root):
     pid = data["pid"]
     if not isinstance(pid, int) or pid < 2:
         raise Done("Invalid server process identity.", "The run directory is intact.")
-    owner = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "command="], text=True, capture_output=True
+    marker = [str(SCRIPT), "_serve", str(root), data["nonce"]]
+    command = worker_command(pid)
+    is_worker = (
+        any(
+            command[index : index + len(marker)] == marker
+            for index in range(len(command))
+        )
+        if isinstance(command, list)
+        else f"{' '.join(marker)} " in command
     )
-    marker = f"{SCRIPT} _serve {root} {data['nonce']} "
-    if owner.returncode or marker not in owner.stdout:
+    if not is_worker:
         output(status="already stopped", run=str(root))
         return
     try:
@@ -431,15 +454,26 @@ def save_design_file(args, root, data):
     if os.path.lexists(out):
         raise Done("Output already exists.", "Choose a new --out path.", 2)
 
-    # Reuse the ordinary exporter in the clean scratch profile, not the HTTP
-    # tools, reviewer login, or signing path. No connection to a receiver.
+    # Read the saved candidate in the clean scratch profile. No network receiver.
     python = find_builder_python(args.python)
     try:
+        revision = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=REPO,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        build = revision.stdout.strip() if revision.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        build = ""
+    try:
         result = subprocess.run(
-            [str(python), "-c", EXPORT, data["candidate"], args.revision],
+            [str(python), "-c", EXPORT, data["candidate"], args.revision, build],
             cwd=REPO / "nofos",
             env={**clean_env(root), "BUILDER_LOCAL_ACCOUNT": ACCOUNT},
-            stdin=subprocess.DEVNULL,
+            input=json.dumps(args.suggest_link).encode(),
             capture_output=True,
             timeout=60,
         )
@@ -448,23 +482,11 @@ def save_design_file(args, root, data):
             "Could not run Builder's local export.",
             "Keep the preview and check the local development Python.",
         ) from None
-    if result.returncode == 3:
-        raise Done(
-            "Builder refused the requested revision.",
-            "Read the current candidate and verify its design before exporting again.",
-        )
     if result.returncode == 4:
-        try:
-            reason = json.loads(result.stdout)
-        except ValueError:
-            reason = None
         raise Done(
-            (
-                reason
-                if isinstance(reason, str) and reason
-                else "This design could not be exported as an ordinary Builder file."
-            ),
-            "Keep the preview. Don't change imported content to force an export.",
+            result.stdout.decode("utf-8", errors="replace").strip()
+            or "Builder could not export the design settings.",
+            "Review the current design, then retry export with its current revision.",
         )
     if result.returncode != 0:
         raise Done(
@@ -475,7 +497,11 @@ def save_design_file(args, root, data):
         private_write(out, result.stdout)
     except FileExistsError:
         raise Done("Output already exists.", "Choose a new --out path.", 2) from None
-    output(status="design file ready", design_file=str(out))
+    output(
+        status="design settings ready",
+        design_file=str(out),
+        next_step="In Builder’s Import NOFO screen, select the original Word file and these settings.",
+    )
 
 
 def main():
@@ -514,14 +540,15 @@ def main():
             child.add_argument("--proposal", type=Path, required=True)
         if command == "apply":
             child.add_argument("--preview", type=Path, required=True)
-            child.add_argument(
-                "--require-exportable",
-                action="store_true",
-                help="Only apply a proposal whose preview supports an ordinary design file",
-            )
         if command in ("html", "export"):
             child.add_argument("--revision", required=True)
         if command == "export":
+            child.add_argument(
+                "--suggest-link",
+                nargs=3,
+                metavar=("SOURCE", "OLD", "NEW"),
+                help="Suggest one internal link for human review (subsection HTML ID and two #fragments).",
+            )
             child.add_argument(
                 "--python",
                 type=Path,
@@ -568,13 +595,12 @@ def main():
         payload = input_json(args.proposal)
         if args.command == "apply":
             preview = input_json(args.preview)
-            export_check = preview.get("ordinary_export")
-            if args.require_exportable and not (
-                isinstance(export_check, dict) and export_check.get("ready") is True
-            ):
+            export_check = preview.get("design_export", {})
+            if export_check.get("ready") is not True:
                 raise Done(
-                    "The preview does not confirm this can become an ordinary design file.",
-                    "Check ordinary_export.reason in the preview, then adjust and preflight again.",
+                    export_check.get("error")
+                    or "Preflight did not check design export.",
+                    "Revise the proposal and run preflight again before applying it.",
                 )
             payload = {
                 "proposal": payload,
@@ -596,6 +622,14 @@ def main():
         args.out.unlink(missing_ok=True)
         raise
     fields = {"status": "ok", "output": str(args.out)}
+    if args.command == "capabilities":
+        catalog = json.loads(result)
+        fields["proposal_operations"] = catalog.get("proposal_operations", {})
+        fields["help"] = (
+            "Check proposal targets and choices in the catalog before preflight."
+            if catalog["proposal"]["supported"]
+            else "Design proposals are unavailable for this candidate."
+        )
     if args.command in ("read", "apply"):
         fields["revision"] = json.loads(result)["revision"]
     output(**fields)

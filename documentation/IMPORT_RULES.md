@@ -7,6 +7,7 @@ This document catalogs every automatic content rule the NOFO Builder applies whe
 **Not to be confused with import error *codes*.** The `IMPORT-NNN` IDs here are numbered rule identifiers for content transformations. The `IMPORT-NAME` strings a user sees when an import is blocked (`IMPORT-NO-SECTIONS`, `IMPORT-OPDIV-BLANK`, and so on) are a separate namespace, catalogued in [`IMPORT_ERROR_CODES.md`](IMPORT_ERROR_CODES.md). A rule here can be the *reason* an error code fires; they are not the same registry.
 
 **Source files covered by this document:**
+- `nofos/nofos/resumed_lists.py` — decimal list repair for recurring supporting blocks
 - `nofos/nofos/typed_bullets.py` — literal bullet group repair during import
 - `nofos/nofos/content_processing.py` — framework-independent normalization, section parsing and shared source recognition; existing helpers are reexported by `nofo.py`.
 - `nofos/nofos/document_processing.py` — application error translation and DEBUG capture adapter; see [DOCUMENT_PROCESSING.md](DOCUMENT_PROCESSING.md).
@@ -76,6 +77,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-053 | repair | Footnotes/Endnotes | Duplicated Word custom note mark beside native link → duplicate removed | `nofo.py`, `endnotes.py` |
 | IMPORT-068 | repair | Footnotes/Endnotes | Isolated final native-note return-link paragraph → inline backlink after citation | `content_processing.py`, `endnotes.py` |
 | IMPORT-064 | conversion | Footnotes/Endnotes | Explicit URL/www/DOI citation text → links inside recognized note targets only | `content_processing.py`, `endnotes.py` |
+| IMPORT-084 | repair | Lists | Resumed decimal items with recurring support → one semantic list | `resumed_lists.py` |
 | IMPORT-074 | repair | Lists | Literal • / o bullet groups → semantic two-level lists | `typed_bullets.py`, `content_processing.py` |
 | IMPORT-018 | repair | Lists | Adjacent same-class lists merged; differing-class lists nested | `nofo.py` |
 | IMPORT-019 | repair | Lists | Redundant `<li>`/`<ul>` wrapper levels unwrapped | `nofo.py` |
@@ -119,6 +121,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-043 | extraction | Metadata Suggestion | Theme prefix → suggested cover style (text-only vs. medium) | `nofo.py` |
 | IMPORT-044 | extraction | Metadata Suggestion | New import defaults and SAMHSA Word import/re-import → "Before you begin" page variant | `nofo.py` |
 | IMPORT-045 | extraction | Metadata Suggestion | Opportunity number / title substring → suggested cover image | `nofo.py` |
+| IMPORT-083 | extraction | Metadata Suggestion | Word cover-page paragraphs directly below `Opportunity Number:` → related opportunities field | `content_processing.py`, `nofo.py` |
 | IMPORT-046 | tagging | Non-Visual Tagging | Subsection body vs. canonical policy-language templates → compliance status tag | `policy_language.py` |
 | IMPORT-047 | extraction | Non-Visual Tagging | `{Prompt}` / `{List: label}` syntax → Composer content-guide variables | `composer/models.py` |
 | IMPORT-048 | repair | Non-Visual Tagging | PDF metadata field is a whole-field `{placeholder}` → normalized to empty | `pdf_metadata.py` |
@@ -151,7 +154,7 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 ### IMPORT-066 — Native Word list semantics
 - **Type:** conversion
 - **Trigger:** An uploaded Word body/table paragraph resolves to supported native numbering: decimal, lower/upper letter, lower/upper Roman or bullet. Resolve paragraph/style-based numbering, based-on inheritance, unique paragraph-style associations, abstract definitions, numbering instances, level overrides, start overrides and linked numbering styles. Explicit disabled numbering remains disabled. Headings and native checkbox paragraphs in table first columns retain their existing conversion/IMPORT-001 path.
-- **Action:** Consecutive bullet items at the same resolved level share one list even when Word changes numbering instance (`numId`); ordinary paragraphs and container boundaries still separate lists. Ordered lists retain their instance/restart boundaries. Capture native identity, level, effective marker and ordinal in a per-upload sidecar; mark only conversion-copy paragraphs with temporary styles so Mammoth still converts their rich content. Reconstruct semantic `ol`/`ul` → `li` trees with explicit ordered types and non-one starts. Normalize nonzero initial source levels without empty parent items. Keep numbering continuation after unrelated prose as separate lists with explicit starts; attach only bounded, explicitly indented continuation paragraphs between items of the same numbering instance. Table/container boundaries are not crossed. Source reconstruction precedes legacy repair and IMPORT-052's deliberate ACF normalization. IMPORT-020 preserves complete trees when Markdown would lose semantics; standalone simple lists retain IMPORT-021. Temporary source attributes/styles never become visible markers or stored metadata.
+- **Action:** Consecutive bullet items at the same resolved level share one list even when Word changes numbering instance (`numId`); ordinary paragraphs and container boundaries still separate lists. Ordered lists retain their instance/restart boundaries. Capture native identity, level, effective marker and ordinal in a per-upload sidecar; mark only conversion-copy paragraphs with temporary styles so Mammoth still converts their rich content. Reconstruct semantic `ol`/`ul` → `li` trees with explicit ordered types and non-one starts. Normalize nonzero initial source levels without empty parent items. At this stage, keep numbering continuation after unrelated prose as separate lists with explicit starts (see IMPORT-084 for the later recurring-block repair); attach only bounded, explicitly indented continuation paragraphs between items of the same numbering instance. Table/container boundaries are not crossed. Source reconstruction precedes legacy repair and IMPORT-052's deliberate ACF normalization. IMPORT-020 preserves complete trees when Markdown would lose semantics; standalone simple lists retain IMPORT-021. Temporary source attributes/styles never become visible markers or stored metadata.
 - **Source:** `word_lists.py::prepare_word_lists`, `WordListPlan.restore_html`; integrated by `nofo.py::parse_uploaded_file_as_html_string`
 - **Status:** active for explicit Word conversion through shared Builder, Composer and Compare consumers. Source uploads, note ZIP parts and existing saved records are not rewritten. Unsupported/custom compound marker formats and ambiguous numbering associations retain Mammoth's prior path with a nonblocking, content-free list-review advisory; no guessing from typed numbers or inline prose. Builder shows **Check list numbering** after successful new/re-import, with comparison, subsection-edit/save and PDF-review steps. No blocking import-error code is introduced. See [Word list import and editing](WORD_LIST_IMPORT.md).
 
@@ -201,7 +204,7 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 ### IMPORT-007 — Cosmetic/noise style suppression
 - **Type:** repair
 - **Trigger:** ~30 Word run/paragraph styles that are purely cosmetic Word artifacts (e.g. `normaltextrun`, `eop`, `findhit`, `cf01`/`cf11`/`cf21`, `Default`, `contentcontrolboundarysink`, `Body Text Char`, `Table`, `Table Paragraph`, `Normal (Web)`, `No Spacing`, and several `Bulletlevel2`/`customXmlDelRange`/`FootnoteReference`/`ListParagraph`/`v:`/`w:`/`office-word:` prefixes ignored from strict-mode warnings entirely).
-- **Action:** Flattened to plain `<span>`/`<p>` (no semantic change) or fully suppressed from the `WORD_IMPORT_STRICT_MODE` warning list — each has a code comment recording why it's safe to ignore.
+- **Action:** Flattened to plain `<span>`/`<p>` (no semantic change) or fully suppressed from the `WORD_IMPORT_STRICT_MODE` warning list — each has a code comment recording why it's safe to ignore. The local design workspace can read the remaining messages through its existing candidate warnings; suppression, ordinary import counts, and strict-mode rejection are unchanged.
 - **Source:** `utils.py::style_map_manager` (styles_to_ignore list + the bulk of `add_style` calls)
 - **Status:** active
 
@@ -228,6 +231,13 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 - **Trigger:** Any metadata field value extracted during import (opportunity number, deadline, title, etc.).
 - **Action:** Unicode NFKC-normalize, strip all Unicode "control/format/invisible" category characters (including zero-width spaces), collapse whitespace, and trim.
 - **Source:** `content_processing.py::sanitize_imported_text`
+- **Status:** active
+
+### IMPORT-083 — Related opportunities from an unlabeled Word cover-page block
+- **Type:** extraction
+- **Trigger:** On a Word import or re-import, one or more nonempty, unlabeled paragraph elements immediately follow the paragraph beginning `Opportunity Number:`.
+- **Action:** Store those paragraphs as newline-separated source text in the optional Related opportunity numbers field. Preserve an explicit Word soft line break inside a captured paragraph as a newline as well. The rule stops at a blank paragraph, non-paragraph element, or the next `Label:`-style metadata paragraph. It does not parse opportunity numbers or titles, infer relationships, or inspect a later document section. New records expose the optional field even when this pattern is absent; existing records remain hidden unless a matching Word re-import extracts a value.
+- **Source:** `content_processing.py::suggest_nofo_related_opportunities`, called by `nofo.py::suggest_all_nofo_fields`
 - **Status:** active
 
 ---
@@ -393,6 +403,14 @@ The example that prompted this document: detecting a footnote/endnote list and f
 ---
 
 ## List Structure Repair
+
+### IMPORT-084 — Resumed decimal items with recurring support
+
+- **Type:** repair
+- **Trigger:** At least three body-level single-item decimal lists numbered 1, 2, 3 and onward. Support begins immediately after each list with the same ordered sequence of two or more distinct colon-labelled fields with values, optionally separated by varying prose, or the same colon-ended lead containing letters or digits followed by a bullet list. Match labels and leads ignoring case and repeated whitespace. A first colon inside a clock time such as `9:00 am registration` or `Join at 1:30 p.m.` does not define a field. A time after a label, as in `Deadline: 9:00 am`, remains a field value.
+- **Action:** Check the complete sequence before moving the original items and support into the first list. Earlier groups must end at the last field or bullet tree. Stop there on the final item, leaving later prose outside. Preserve inline markup and nested bullets through IMPORT-020. Skip gaps, restarts, mismatches, nested candidates, reversed lists, item value overrides and lists with IDs. A separate multi-item list ends the run. Never cross headings or tables.
+- **Source:** `resumed_lists.py::repair_resumed_lists`, called by `content_processing.py::process_nofo_html` after IMPORT-074.
+- **Status:** active in shared Word/HTML import and re-import. Existing saved records are unchanged.
 
 ### IMPORT-074 — Literal bullet groups
 
@@ -640,8 +658,9 @@ The example that prompted this document: detecting a footnote/endnote list and f
 
 - **Type:** repair (label) and conversion (standalone notes become note callouts)
 - **Trigger:** A Builder import or reimport contains a paragraph beginning with a note label: `Note`, `Notes`, `Please note` or `N.B.`, optionally followed by an audience (`for` plus up to eight words, stopping at a standalone dash) and/or a bracketed audience, then a colon or dash. Examples: `Note:`, `Note -`, `N.B.`, `Note for applicants:`, `Note (competing supplement applicants):`. Matching ignores case and bold, and handles labels split across plain formatting runs. Ordinary sentences (`Note that…`, `Note the following requirements: …`) and embedded labels are not matches.
+- **Trigger:** The same label can instead be enclosed by one balanced outer pair of parentheses when it is the entire top-level paragraph and has text after the label, such as `(**NOTE:** Keep a signed copy.)`. Nested parentheses in the note body are allowed, but a paragraph with prose or another parenthesized phrase after the matching closing parenthesis is not a match. The parentheses are not a match when they occur inside surrounding prose, or when the paragraph is in a list item or table cell.
 - **Action:**
-  - Standardize the label and its separator to a bold `Note:`, or `Note <audience>:` with the audience kept as written apart from whitespace. Preserve remaining text and inline markup. Skip prefixes that cross links, bookmarks, breaks, or other structural content. This applies everywhere, including table cells and list items.
+  - Standardize the label and its separator to a bold `Note:`, or `Note <audience>:` with the audience kept as written apart from whitespace. For a recognized standalone parenthesized note, remove only the outer parentheses. Preserve remaining text and inline markup. Skip prefixes that cross links, bookmarks, breaks, or other structural content before changing delimiters. This applies everywhere, including table cells and list items.
   - If a top-level label has no text after it (a bare `Note:` line), join the next ordinary paragraph into it, skipping empty spacer paragraphs. Do not join a following list, table, heading, empty paragraph or another note label. If the joined paragraph has an `id`, keep it as an empty anchor so links to it still work.
   - A top-level note paragraph that is not between two lists of the same kind becomes its own subsection: `callout_box` on, `callout_style` `note`, no heading. Content after it starts a new unnamed subsection, as after a callout box. Notes in list items, table cells (including 1×1 callout tables) and between items of one list stay ordinary paragraphs.
 - **Source:** `note_paragraphs.py::normalize_note_labels` marks standalone notes, and `content_processing.py::get_subsections_from_sections` creates the note subsection. Called by the Builder import path in `content_processing.py`. Compare and Composer do not opt in. The import-only marker is removed before storage and ignored if it appears in uploaded content. When a reimport stops for opportunity-number confirmation, the confirmation step marks standalone notes again before parsing the stored HTML.
@@ -890,6 +909,7 @@ The two view-time link-checking functions are worth calling out here because the
 - **`nofo.py::find_broken_links`** reports links that were *supposed* to resolve inside the NOFO but don't — `#`-fragments with no matching id, root-relative `/…` paths, `bookmark://…`, and `file://…`. These power the "some internal links are broken" warning panel on the edit page.
 - **`nofo.py::find_external_links`** reports every link pointing *outside* the NOFO, and powers the "Check external links" page. **Google Docs URLs (`https://docs.google.com/…`) belong here, not in the broken-internal-link panel** — they are ordinary external destinations and are status-checked like any other. Listing them in both places double-counted them and implied a NOFO-internal problem that didn't exist.
   - Links that name **no destination at all** are reported here too, flagged `invalid_destination`, so they render as "no destination / not checked" and are **never requested over HTTP**. Three shapes count: `about:blank` (what Word and Google Docs write for a hyperlink whose target was never filled in), an empty or whitespace-only href (markdown `[text]()` or `[text](   )`, or raw `<a href="">`), and an `<a>` with no href attribute at all. Each is a defect in the source document, not a broken anchor into the NOFO. Two anchors are deliberately *not* reported: one with no visible link text (nothing a designer can see or fix) and an href-less anchor carrying an `id`/`name`, which is a bookmark **target** rather than a link.
+  - Editors can save one external destination at a time from the checker when the occurrence can be isolated in the saved subsection. The in-place save rechecks only that URL if status checking was enabled. See [Check external links](EDITOR_TASKS.md#task-link-check-external).
 
 All of that is a *classification* change only: nothing in the `.docx` import pipeline rewrites or removes these links, so none of it gets an `IMPORT-NNN` entry. If you are looking for why a Google Docs link stopped appearing in the broken-links count, this is it — it moved categories, it was not silently dropped.
 

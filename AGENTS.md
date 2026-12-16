@@ -26,8 +26,11 @@ Complete these steps before running `gh pr create` or `gh pr edit`:
    UI evidence, and Checklist. Link the tracking issue, review Editor Tasks,
    include applicable screenshots or explain their absence, and leave unverified
    checks unchecked.
-3. Compare the completed body file with the upstream template, then pass that file
-   to `gh pr create --body-file` or `gh pr edit --body-file`.
+3. Run `python3 scripts/check_pr_body.py <body-file>` and compare the completed
+   body file with the upstream template. Then pass that file to `gh pr create
+   --body-file` or `gh pr edit --body-file`. When using a GitHub API or
+   integration, validate the local file first and submit its exact contents as
+   the PR body.
 
 ## Upstream issue preflight
 

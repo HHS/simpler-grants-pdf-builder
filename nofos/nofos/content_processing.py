@@ -27,6 +27,7 @@ from .endnotes import (
 )
 from .nofo_markdown import MISSING_ALT_TEXT_ATTR, PRESERVE_BOOKMARK_TARGET_ATTR, md
 from .note_paragraphs import NOTE_CALLOUT_MARKER, normalize_note_labels
+from .resumed_lists import repair_resumed_lists
 from .typed_bullets import repair_typed_bullets
 
 
@@ -219,6 +220,7 @@ def process_nofo_html(soup, top_heading_level, *, debug_capture=None):
     add_missing_alt_text_to_imgs(soup)
     join_nested_lists(soup)
     repair_typed_bullets(soup)  # IMPORT-074
+    repair_resumed_lists(soup)  # IMPORT-084
     add_strongs_to_soup(soup)
     repair_acf_required_alignment_lists(soup)
     repair_eligibility_organization_lists(soup)  # IMPORT-070
@@ -1092,6 +1094,46 @@ def suggest_nofo_opportunity_number(soup):
     opportunity_number_default = DEFAULT_NOFO_OPPORTUNITY_NUMBER
     suggestion = _suggest_by_startswith_string(soup, "Opportunity Number:")
     return suggestion or opportunity_number_default
+
+
+def suggest_nofo_related_opportunities(soup):
+    """Return the unlabeled cover-page block immediately after Opportunity Number.
+
+    Some Word source documents list related opportunities in one or more plain
+    paragraphs directly below the labelled opportunity number.  This is kept as
+    source text rather than parsed as structured opportunity data.  A blank
+    paragraph, a non-paragraph element, or the next labelled metadata field
+    ends the block so a later document section cannot be mistaken for cover
+    metadata.
+    """
+    regex = re.compile(r"^\s*Opportunity Number:\s*", re.IGNORECASE)
+    element = soup.find(string=regex)
+    if element and element.name != "p":
+        for parent in element.parents:
+            if parent.name == "p":
+                element = parent
+                break
+
+    if getattr(element, "name", None) != "p":
+        return None
+
+    values = []
+    for sibling in element.find_next_siblings():
+        if sibling.name != "p":
+            break
+        # A Word soft line break is converted to <br>. Preserve it as a newline
+        # without treating ordinary inline formatting boundaries as line breaks.
+        value = "".join(
+            "\n" if getattr(child, "name", None) == "br" else str(child)
+            for child in sibling.descendants
+            if isinstance(child, NavigableString)
+            or getattr(child, "name", None) == "br"
+        ).strip()
+        if not value or _looks_like_metadata_label(value):
+            break
+        values.append(value)
+
+    return "\n".join(values) or None
 
 
 def suggest_nofo_opdiv(soup):

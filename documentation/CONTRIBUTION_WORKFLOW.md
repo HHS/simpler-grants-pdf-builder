@@ -82,6 +82,26 @@ flowchart TD
 | Changelog and releases | [`DEPLOYMENT.md` § Releases](../DEPLOYMENT.md#releases) and [`release-please-config.json`](../release-please-config.json) (which title prefixes go in which changelog section) |
 | Urgent production fix | [`DEPLOYMENT.md` § Hotfixes](../DEPLOYMENT.md#hotfixes) |
 
+## Prepare a PR body before submitting
+
+GitHub's web form prepopulates the template, but CLI and API submissions must
+provide it explicitly. Before opening or editing a PR, copy the current
+upstream template, complete every section, and run the preflight check:
+
+```bash
+git fetch upstream main
+git show upstream/main:.github/pull_request_template.md > /tmp/nofo-pr-body.md
+# Edit /tmp/nofo-pr-body.md.
+python3 scripts/check_pr_body.py /tmp/nofo-pr-body.md
+gh pr create --base main --title "chore: describe the change" --body-file /tmp/nofo-pr-body.md
+```
+
+For an API or GitHub-integration submission, prepare and validate the same
+local file, then submit its exact contents as the PR body. The checker confirms
+that `Summary`, `Test plan`, `UI evidence`, and `Checklist` occur once and in
+the required order. It does not confirm that the explanations or checklist
+answers are complete or accurate.
+
 The [PR description lint](../.github/workflows/pr_description_lint.yml) skips
 Dependabot and qualifying Release Please PRs because those bots generate their
 own descriptions.

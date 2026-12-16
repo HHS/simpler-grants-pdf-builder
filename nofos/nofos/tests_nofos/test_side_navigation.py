@@ -168,6 +168,22 @@ class SideNavigationTemplateTest(TestCase):
             self.assertIsNotNone(target, f"No element with id '{target_id}'")
             self.assertEqual(target.name, "h2", f"'{target_id}' is not an h2")
 
+    def test_section_levels_are_separate_from_navigation_targets(self):
+        response = self.client.get(self.url)
+        soup = BeautifulSoup(response.content, "html.parser")
+
+        for section in (self.section1, self.section2, self.section3):
+            heading = soup.find("h2", id=section.html_id)
+            self.assertEqual(heading.get_text(strip=True), section.name)
+            caption = heading.find_parent("caption")
+            label = caption.select_one('.section--copy-button > [aria-hidden="true"]')
+            self.assertEqual(label.get_text(strip=True), "H2")
+            button = caption.select_one("button[data-section-id]")
+            self.assertEqual(button["data-section-id"], section.html_id)
+
+        level = soup.select_one(".nofo-edit-table--subsection--heading-level")
+        self.assertEqual(level.get_text(strip=True), "H3")
+
     def test_side_navigation_with_no_sections(self):
         """Test side navigation behavior when NOFO has no sections."""
         # Create a NOFO with no sections

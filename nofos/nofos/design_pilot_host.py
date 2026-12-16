@@ -28,23 +28,23 @@ from .design_candidate import (
 )
 from .design_candidate_choices import design_capabilities
 from .design_table_border import CSS_RULE, retain_rule
-from .document_processing import process_document_content
 from .forms import NofoThemeOptionsForm
+from .import_preparation import (
+    apply_import_section_defaults,
+    create_imported_nofo,
+    prepare_new_word_nofo,
+)
 from .metadata_provenance import check_trace, package_trace
 from .models import DesignPilotCandidate, DesignPilotDiscard
-from .nofo import (
-    add_headings_to_document,
-    add_page_breaks_to_headings,
-    create_nofo,
-    parse_uploaded_file_as_html_string,
-    suggest_all_nofo_fields,
-    suggest_nofo_opdiv,
-)
 from .nofo_document_context import get_nofo_document_context
+from .readability_upload_limits import MIB, WORD_UPLOAD_BYTES
 from .word_readability import word_html
 
 WIDTH_CLASS = "section--tables-full-width"
 WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+WORD_HINT = (
+    f"Choose one NOFO Word file (.docx), no larger than {WORD_UPLOAD_BYTES // MIB} MiB."
+)
 
 
 def section_width_classes(classes, enabled):
@@ -405,12 +405,12 @@ def import_candidate(user, upload):
     if (
         not upload
         or not upload.name.lower().endswith(".docx")
-        or upload.size > 1024 * 1024
+        or upload.size > WORD_UPLOAD_BYTES
     ):
-        raise ValidationError("Choose one NOFO Word file (.docx), no larger than 1 MB.")
-    data = upload.read(1024 * 1024 + 1)
-    if len(data) > 1024 * 1024:
-        raise ValidationError("Choose a Word file no larger than 1 MB.")
+        raise ValidationError(WORD_HINT)
+    data = upload.read(WORD_UPLOAD_BYTES + 1)
+    if len(data) > WORD_UPLOAD_BYTES:
+        raise ValidationError(WORD_HINT)
     digest = hashlib.sha256(data).hexdigest()
     _reject_discarded_source(owner, digest)
     existing = DesignPilotCandidate.objects.filter(
@@ -435,39 +435,25 @@ def import_candidate(user, upload):
         raise ValidationError(
             "This file is not a supported NOFO Word document. Check the document format and headings."
         ) from None
-    warnings = []
-    html, count = parse_uploaded_file_as_html_string(
-        SimpleUploadedFile("candidate.docx", data, content_type=WORD_TYPE),
-        omit_leading_title=True,
-        review_warnings=warnings,
-        list_review_warnings=warnings,
-        preserve_empty_paragraphs=True,
-    )
     metadata_trace = []
-    content = process_document_content(
-        html,
-        builder_import=True,
-        extract_scoped_tagline=True,
-        editable_intro="detect",
+    mammoth_warnings = []
+    prepared = prepare_new_word_nofo(
+        SimpleUploadedFile("candidate.docx", data, content_type=WORD_TYPE),
         metadata_trace=metadata_trace,
+        mammoth_warnings=mammoth_warnings,
     )
+    content = prepared.content
+    apply_import_section_defaults(content.sections)
     try:
         with transaction.atomic():
             owner = current_owner(user)
             _reject_discarded_source(owner, digest)
-            nofo = create_nofo(
-                "Design candidate",
-                content.sections,
-                suggest_nofo_opdiv(content.soup),
+            nofo = create_imported_nofo(
+                soup=content.soup,
+                sections=content.sections,
                 group=owner.group,
-            )
-            add_headings_to_document(nofo)
-            add_page_breaks_to_headings(nofo)
-            suggest_all_nofo_fields(
-                nofo,
-                content.soup,
-                first_time_import=True,
                 imported_tagline=content.imported_tagline,
+                word_import=True,
             )
             nofo.short_name = "Local design candidate"
             nofo.cover_image = ""
@@ -480,16 +466,19 @@ def import_candidate(user, upload):
                 source_sha256=digest,
                 source_bytes=data,
                 source_name=Path(upload.name).name[:200],
-                conversion_html=html,
+                conversion_html=prepared.conversion_html,
                 metadata_trace_json=package_trace(
-                    digest, html, content.soup, metadata_trace, nofo
+                    digest,
+                    prepared.conversion_html,
+                    content.soup,
+                    metadata_trace,
+                    nofo,
                 ),
-                warnings=warnings
-                + (
-                    ["Review Word conversion warnings against the source."]
-                    if count
-                    else []
-                ),
+                warnings=[
+                    *prepared.review_warnings,
+                    *prepared.list_review_warnings,
+                    *mammoth_warnings,
+                ],
             )
             candidate = DesignCandidate.create(
                 str(run.pk),

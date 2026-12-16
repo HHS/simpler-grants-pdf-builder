@@ -5,6 +5,111 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.73.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.72.0...nofos-v3.73.0) (2026-12-15)
+
+
+### Features
+
+* import Word and design settings in one Builder step ([#1520](https://github.com/HHS/simpler-grants-pdf-builder/issues/1520)) ([e960751](https://github.com/HHS/simpler-grants-pdf-builder/commit/e960751fd943526875ecc2b661ef5d72ea338336))
+* replay design settings on a fresh Word import ([#1517](https://github.com/HHS/simpler-grants-pdf-builder/issues/1517)) ([85f52d9](https://github.com/HHS/simpler-grants-pdf-builder/commit/85f52d980dbb3e0a51ef77208e7ffa8429aad372))
+* review one suggested internal link repair in the imported draft ([#1521](https://github.com/HHS/simpler-grants-pdf-builder/issues/1521)) ([0d1b34d](https://github.com/HHS/simpler-grants-pdf-builder/commit/0d1b34db771a0247c546fd85e55b75fa0c7ddaf9))
+* show H2 beside section headings on the NOFO edit page ([#1543](https://github.com/HHS/simpler-grants-pdf-builder/issues/1543)) ([bbabac5](https://github.com/HHS/simpler-grants-pdf-builder/commit/bbabac5b231347cadd498be134b89878f1708290))
+* show targets on readability trend charts ([#1541](https://github.com/HHS/simpler-grants-pdf-builder/issues/1541)) ([b90c7c3](https://github.com/HHS/simpler-grants-pdf-builder/commit/b90c7c3bbf77caf636e54e0d5fb03a49620904ac))
+
+
+### Bug Fixes
+
+* align appendix action menu styling ([#1534](https://github.com/HHS/simpler-grants-pdf-builder/issues/1534)) ([4cdc1aa](https://github.com/HHS/simpler-grants-pdf-builder/commit/4cdc1aae989e37c744bbd7635a97e59121f43a64))
+* align values and descriptions in readability portfolio cards ([#1542](https://github.com/HHS/simpler-grants-pdf-builder/issues/1542)) ([184a71a](https://github.com/HHS/simpler-grants-pdf-builder/commit/184a71a8016c5585fb0b0168b36198567f861362))
+* restore spacing above the first H3 after PDF body content ([#1537](https://github.com/HHS/simpler-grants-pdf-builder/issues/1537)) ([056a641](https://github.com/HHS/simpler-grants-pdf-builder/commit/056a641ffcd73a23934f3b4b998e9deab475a78f))
+* use ordinary Word import rules for design candidates ([#1516](https://github.com/HHS/simpler-grants-pdf-builder/issues/1516)) ([93f9c2f](https://github.com/HHS/simpler-grants-pdf-builder/commit/93f9c2fbbad96df0c649d824c03ec680f632d98d))
+
+
+### Documentation
+
+* illustrate a NOFO Builder rich-text editor ([#1535](https://github.com/HHS/simpler-grants-pdf-builder/issues/1535)) ([45b3fb1](https://github.com/HHS/simpler-grants-pdf-builder/commit/45b3fb14345d71f873fbe82f6dfed3ecab55c5b1))
+
+
+### Miscellaneous Chores
+
+* bump the python-minor-and-patch group with 2 updates ([#1539](https://github.com/HHS/simpler-grants-pdf-builder/issues/1539)) ([04a92c1](https://github.com/HHS/simpler-grants-pdf-builder/commit/04a92c11b25951dfe79d0c4c6f69cf793a037a9b))
+
+
+### Code Refactoring
+
+* separate NOFO upload preparation from saving ([#1500](https://github.com/HHS/simpler-grants-pdf-builder/issues/1500)) ([801bd94](https://github.com/HHS/simpler-grants-pdf-builder/commit/801bd94f987971e602a5c114b29498fd5d1c1bbe))
+
+## [3.72.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.71.0...nofos-v3.72.0) (2026-12-13)
+
+
+### Features
+
+* add compact Step 1 callout option ([#1528](https://github.com/HHS/simpler-grants-pdf-builder/issues/1528)) ([723edf3](https://github.com/HHS/simpler-grants-pdf-builder/commit/723edf373ea2f043f3c7cd24005261477f14b0f3))
+
+
+### Bug Fixes
+
+* widen the Domain column on mobile in Check links ([#1530](https://github.com/HHS/simpler-grants-pdf-builder/issues/1530)) ([71e4041](https://github.com/HHS/simpler-grants-pdf-builder/commit/71e4041fda49d19cc041438d78447e5d783380e3))
+
+
+### Documentation
+
+* align public FAQ guidance ([9e1b1c2](https://github.com/HHS/simpler-grants-pdf-builder/commit/9e1b1c23b7d4f22894f67b88190f12692c802a54))
+* explain NOFO Builder Markdown content model ([#1533](https://github.com/HHS/simpler-grants-pdf-builder/issues/1533)) ([0dce78d](https://github.com/HHS/simpler-grants-pdf-builder/commit/0dce78ddd516f04839db276202087e4377e02aee))
+
+
+### Miscellaneous Chores
+
+* bump django from 6.1.3 to 6.1.4 ([3df6dc6](https://github.com/HHS/simpler-grants-pdf-builder/commit/3df6dc616de03827c29495bd59ab45dea4f4096f))
+
+## [3.71.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.70.0...nofos-v3.71.0) (2026-12-11)
+
+
+### Features
+
+* accept Word files without a synthetic-only prompt in local design ([#1489](https://github.com/HHS/simpler-grants-pdf-builder/issues/1489)) ([ac892e8](https://github.com/HHS/simpler-grants-pdf-builder/commit/ac892e8cb47c45a63dfcdf2f77b906f836a8dd4b))
+* add related opportunity numbers to cover pages ([#1526](https://github.com/HHS/simpler-grants-pdf-builder/issues/1526)) ([2550305](https://github.com/HHS/simpler-grants-pdf-builder/commit/2550305a544d7363310d769acb4a7d14ba3764ed))
+* add saved readability reporting ([#1492](https://github.com/HHS/simpler-grants-pdf-builder/issues/1492)) ([52c421f](https://github.com/HHS/simpler-grants-pdf-builder/commit/52c421fc20815bf913d178daad895df1635c5ee4))
+* edit individual URLs from the external link checker ([#1523](https://github.com/HHS/simpler-grants-pdf-builder/issues/1523)) ([33c9fd0](https://github.com/HHS/simpler-grants-pdf-builder/commit/33c9fd08c85d3f5fe796285c79f7449d7618e933))
+* preserve scoped layout styles through design handoff ([#1491](https://github.com/HHS/simpler-grants-pdf-builder/issues/1491)) ([b927c56](https://github.com/HHS/simpler-grants-pdf-builder/commit/b927c5642a191ce70f838dd8d6ed030a40ca7b3a))
+* receive signed NOFO design handoffs in configured Builder ([#1480](https://github.com/HHS/simpler-grants-pdf-builder/issues/1480)) ([cc92e10](https://github.com/HHS/simpler-grants-pdf-builder/commit/cc92e10c9c03bc3c36add33b3eb4e4a0eac5ef45))
+* return a Builder design file alongside the local preview ([#1499](https://github.com/HHS/simpler-grants-pdf-builder/issues/1499)) ([c8e5da5](https://github.com/HHS/simpler-grants-pdf-builder/commit/c8e5da52fb2e2cbc754b8abb3236bf170e958842))
+* scope reports to assigned OpDiv ([#1490](https://github.com/HHS/simpler-grants-pdf-builder/issues/1490)) ([efe13da](https://github.com/HHS/simpler-grants-pdf-builder/commit/efe13da26773cadb3c8c7dd9a99b6d7f99a4c325))
+* start a local NOFO design directly from Word ([#1495](https://github.com/HHS/simpler-grants-pdf-builder/issues/1495)) ([8ef98c5](https://github.com/HHS/simpler-grants-pdf-builder/commit/8ef98c5b595a395b2ddf2492d6bb3f28a2072f9f))
+
+
+### Bug Fixes
+
+* align readability summary cards ([#1496](https://github.com/HHS/simpler-grants-pdf-builder/issues/1496)) ([fa9f8fe](https://github.com/HHS/simpler-grants-pdf-builder/commit/fa9f8fec599c1d58bb7716334d94e5d48b55e963))
+* allow page breaks between consecutive notes ([#1519](https://github.com/HHS/simpler-grants-pdf-builder/issues/1519)) ([4567abe](https://github.com/HHS/simpler-grants-pdf-builder/commit/4567abeeb7f117124498285335009c20b691b106))
+* catch ordinary design export blockers before applying changes ([#1506](https://github.com/HHS/simpler-grants-pdf-builder/issues/1506)) ([712d536](https://github.com/HHS/simpler-grants-pdf-builder/commit/712d53686cf7e87d3d75acaa1b09540e1ccff9b4))
+* correct punctuation in HRSA before you begin page ([#1524](https://github.com/HHS/simpler-grants-pdf-builder/issues/1524)) ([6af851f](https://github.com/HHS/simpler-grants-pdf-builder/commit/6af851f7a3fd5b9452c53fbeb7a03dabdeab8b60))
+* import parenthesized standalone note callouts ([#1515](https://github.com/HHS/simpler-grants-pdf-builder/issues/1515)) ([f3ee38d](https://github.com/HHS/simpler-grants-pdf-builder/commit/f3ee38d265a425e49e072134ba3f8e6e8daa5197))
+* keep eRA BYB callout on one portrait page ([#1513](https://github.com/HHS/simpler-grants-pdf-builder/issues/1513)) ([64865b0](https://github.com/HHS/simpler-grants-pdf-builder/commit/64865b04a0fa8e134cfb7966fe8f54aaefc637c0))
+* pin Builder image to Python 3.14.11 ([#1494](https://github.com/HHS/simpler-grants-pdf-builder/issues/1494)) ([a3cd6ca](https://github.com/HHS/simpler-grants-pdf-builder/commit/a3cd6ca08ae5480bd3857868d2a392d1dfe99c59))
+* remove error rate overview card ([#1498](https://github.com/HHS/simpler-grants-pdf-builder/issues/1498)) ([0b6d254](https://github.com/HHS/simpler-grants-pdf-builder/commit/0b6d2544b1a8eb2484308740075232405ccabcd1))
+* remove outdated HRSA BYB clause ([#1508](https://github.com/HHS/simpler-grants-pdf-builder/issues/1508)) ([a0fb22a](https://github.com/HHS/simpler-grants-pdf-builder/commit/a0fb22afdfc98504f5191e2ca5e0f25f89126b6f))
+* restrict Word download reports to Bloom ([#1497](https://github.com/HHS/simpler-grants-pdf-builder/issues/1497)) ([169480e](https://github.com/HHS/simpler-grants-pdf-builder/commit/169480eeca0b74481b8c466c8817190821b46eb7))
+* stop design handoff launcher in Docker ([#1512](https://github.com/HHS/simpler-grants-pdf-builder/issues/1512)) ([06b24f4](https://github.com/HHS/simpler-grants-pdf-builder/commit/06b24f45bdc359d8ab9f164596905b3e11303c45))
+* tighten callout body heading spacing ([#1502](https://github.com/HHS/simpler-grants-pdf-builder/issues/1502)) ([e0c62d7](https://github.com/HHS/simpler-grants-pdf-builder/commit/e0c62d768eef2654989e90cb00c1119c45453a6c))
+
+
+### Documentation
+
+* add pull request body preflight ([#1511](https://github.com/HHS/simpler-grants-pdf-builder/issues/1511)) ([3014271](https://github.com/HHS/simpler-grants-pdf-builder/commit/3014271c7cf8df2a95be41b806049347c0054310))
+* correct error rate card evidence ([#1503](https://github.com/HHS/simpler-grants-pdf-builder/issues/1503)) ([bcbacd1](https://github.com/HHS/simpler-grants-pdf-builder/commit/bcbacd1c37d077f468faf94f7e936ee43f0ed355))
+
+
+### Miscellaneous Chores
+
+* bump the python-minor-and-patch group with 2 updates ([#1475](https://github.com/HHS/simpler-grants-pdf-builder/issues/1475)) ([e66ab07](https://github.com/HHS/simpler-grants-pdf-builder/commit/e66ab074a848bdd508d76a0e0d97f86b73d89aea))
+* remove obsolete TODO file ([#1510](https://github.com/HHS/simpler-grants-pdf-builder/issues/1510)) ([c77a02f](https://github.com/HHS/simpler-grants-pdf-builder/commit/c77a02fa403b142e0bcc79ac82f02e294c2ffb3c))
+
+
+### Tests
+
+* verify the FY27 agent design handoff end to end ([#1487](https://github.com/HHS/simpler-grants-pdf-builder/issues/1487)) ([37e19e0](https://github.com/HHS/simpler-grants-pdf-builder/commit/37e19e018bce3cb694466a76fe2184bded6804ba))
+
 ## [3.70.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.69.0...nofos-v3.70.0) (2026-12-08)
 
 

@@ -239,6 +239,26 @@ Edit “{{ nofo|nofo_name }}”
   {% include "nofos/includes/readability_metrics_panel.html" %}
 {% endif %}
 
+{% if design_link %}
+  {% with repair=design_link.repair %}
+    <div class="usa-alert usa-alert--info margin-top-3 text-wrap" role="note" style="overflow-wrap: anywhere">
+      <div class="usa-alert__body">
+        <h2 class="usa-alert__heading text-bold">Review a suggested link repair</h2>
+        <p class="usa-alert__text">In <strong>{{ repair.location }}</strong>, the link “{{ repair.label }}” points to a missing destination.</p>
+        <p class="usa-alert__text">The link text names one heading in this draft: <strong>{{ repair.heading }}</strong>. Check that it’s the intended destination. Only the destination will change.</p>
+        <p class="usa-alert__text"><strong>Current:</strong> {{ repair.old }}</p>
+        <p class="usa-alert__text"><strong>Proposed:</strong> {{ repair.new }}</p>
+        <form method="post" action="{% url 'nofos:nofo_edit' nofo.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="review" value="{{ design_link.nonce }}">
+          <button class="usa-button margin-top-2" type="submit" name="decision" value="repair">Repair this link</button>
+          <button class="usa-button usa-button--outline margin-top-2" type="submit" name="decision" value="skip">Leave unchanged</button>
+        </form>
+      </div>
+    </div>
+  {% endwith %}
+{% endif %}
+
 <!-- tabs for broken links etc. -->
 {% if has_warnings %}
   <div class="tabs">
@@ -518,6 +538,13 @@ Edit “{{ nofo|nofo_name }}”
       <td>{{ nofo.number|get_value_or_none:"number" }}</td>
       <td><a href="{% url 'nofos:nofo_edit_number' nofo.id %}">Edit<span class="usa-sr-only"> number</span></a></td>
     </tr>
+    {% if nofo.related_opportunities_enabled %}
+      <tr>
+        <th scope="row">Related opportunities</th>
+        <td>{{ nofo.related_opportunities|get_value_or_none:"related opportunities" }}</td>
+        <td><a href="{% url 'nofos:nofo_edit_related_opportunities' nofo.id %}">Edit<span class="usa-sr-only"> related opportunities</span></a></td>
+      </tr>
+    {% endif %}
     {% if assistance_listing_enabled %}
       <tr>
         <th scope="row">Assistance&nbsp;listing&nbsp;number</th>
@@ -727,8 +754,8 @@ Edit “{{ nofo|nofo_name }}”
 {% for section in nofo.sections.all|dictsort:"order" %}
 <table class="usa-table usa-table--borderless width-full table--hide-edit-if-published table--hide-edit-if-archived table--section">
   <caption aria-label="{{ section.name|strip_br }}">
-    <div>
-      <h2 class="margin-bottom-0" id="{{ section.html_id }}">{{ section.name|safe_br }}</h2>
+    <div class="flex-wrap">
+      <h2 class="margin-bottom-0 maxw-full" id="{{ section.html_id }}">{{ section.name|safe_br }}</h2>
       <span class="section--copy-button">
         <button
           type="button"
@@ -739,6 +766,7 @@ Edit “{{ nofo|nofo_name }}”
         >
           <span class="usa-sr-only">Copy link to this section</span>
         </button>
+        <span class="small-caps font-sans-sm text-base margin-left-1" aria-hidden="true">H2</span>
       </span>
 
       {% if "section--tables-full-width" in section.html_class %}

@@ -8,14 +8,6 @@ from .utils import is_grabzit_word_export_enabled
 from .version import get_version
 
 
-def design_handoff_enabled(request):
-    from nofos.design_handoff_receiver import group_allows
-
-    return config.HHS_NOFO_DESIGN_HANDOFF_ENABLED and group_allows(
-        getattr(request, "user", None)
-    )
-
-
 def template_context(request):
     """
     Provides specific settings variables to all templates.
@@ -33,9 +25,6 @@ def template_context(request):
     return {
         "GITHUB_SHA": settings.GITHUB_SHA,
         "GRABZIT_WORD_EXPORT_ENABLED": grabzit_word_export_enabled,
-        "DESIGN_HANDOFF_ENABLED": SimpleLazyObject(
-            lambda: design_handoff_enabled(request)
-        ),
         "DESIGN_PILOT_LOCAL_ASSETS_ONLY": getattr(
             settings, "DESIGN_PILOT_LOCAL_ASSETS_ONLY", False
         ),
