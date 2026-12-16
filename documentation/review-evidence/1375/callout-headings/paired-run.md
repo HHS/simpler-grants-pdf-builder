@@ -1,5 +1,7 @@
 # Basic information callout headings — paired replay
 
+[Evidence index](../README.md)
+
 On November 19, 2026, the maintainer opted in to replay the [callout-heading task in PR #1406](https://github.com/HHS/simpler-grants-pdf-builder/pull/1406). The original implementation and its before-and-after images are in the [single-run record](README.md).
 
 ## Starting point and prompts
@@ -34,4 +36,8 @@ A fresh reviewer received anonymous patches, the task, the import-rule requireme
 | Prompt, revealed after scoring | Direct pointer | Usual prompt |
 | Import guide read before the first relevant edit | Yes, reported by the session | Yes, reported by the session |
 
-The coordinator reproduced the manual-break failure on the implementation already in PR #1406. The PR implementation remains the original single-run version. The maintainer's patch selection and decision on enrollment in the 12 scored pairs are pending.
+The coordinator reproduced the manual-break failure in the original implementation. PR #1406 merged on November 19 with the single-run implementation. Neither replay patch was selected for that PR.
+
+## Enrollment decision — December 16, 2026
+
+**Excluded — retrospective replay.** The maintainer approved the replay while the original implementation already existed. Enrollment in the scored round was still undecided when the results became known. Counting the replay now could bias which results enter the pilot. The pointer-only result above remains available for review and contributes nothing to the 12-pair tally.
