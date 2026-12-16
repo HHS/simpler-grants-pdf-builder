@@ -338,7 +338,7 @@ class PdfReadabilityPageTests(TestCase):
         self.assertNotContains(response, "readability-form")
         self.assertContains(
             response,
-            "A review copy contains the content you want the Checker to measure",
+            "A review copy contains the content you want the Readability Checker to measure",
         )
         self.assertContains(response, "Use a text-based HHS NOFO PDF")
         self.assertContains(
