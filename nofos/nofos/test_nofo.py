@@ -3579,7 +3579,7 @@ class TestBuildNofoActionLinks(TestCase):
 
         self.assertNotIn("add_end_notes", [link["key"] for link in links])
 
-    def test_add_end_notes_present_when_only_section_name_matches(self):
+    def test_add_end_notes_absent_when_only_section_name_matches(self):
         Section.objects.create(
             nofo=self.nofo,
             name="Endnotes",
@@ -3589,7 +3589,7 @@ class TestBuildNofoActionLinks(TestCase):
 
         links = get_nofo_action_links(self.nofo)
 
-        self.assertIn("add_end_notes", [link["key"] for link in links])
+        self.assertNotIn("add_end_notes", [link["key"] for link in links])
 
 
 class TestFindExternalLinks(TestCase):

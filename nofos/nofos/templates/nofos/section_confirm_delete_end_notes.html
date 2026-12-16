@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load nofo_name %}
+
+{% block title %}Delete Endnotes section for “{{ nofo|nofo_name }}”{% endblock %}
+
+{% block content %}
+  {% include "includes/page_heading.html" with title="Delete Endnotes section" back_text="Back to Configure section" back_href=cancel_url only %}
+
+  {% if possible_references %}
+    <div class="usa-alert usa-alert--warning" role="note">
+      <div class="usa-alert__body">
+        <h2 class="usa-alert__heading">Possible endnote references found</h2>
+        <p class="usa-alert__text">This NOFO may still contain references to endnotes. Deleting the empty section will leave those references in the text.</p>
+      </div>
+    </div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <p>Are you sure you want to delete the empty “{{ section.name }}” section from “{{ nofo|nofo_name }}”?</p>
+    <p>You can add a new Endnotes section later from NOFO actions.</p>
+    <ul class="usa-button-group margin-top-3">
+      <li class="usa-button-group__item">
+        <button class="usa-button usa-button--secondary" type="submit">Yes, delete it</button>
+      </li>
+      <li class="usa-button-group__item">
+        <a href="{{ cancel_url }}" class="usa-button usa-button--outline">Never mind, I don’t want to delete this section</a>
+      </li>
+    </ul>
+  </form>
+{% endblock %}
