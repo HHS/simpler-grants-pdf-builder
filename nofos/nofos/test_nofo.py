@@ -5043,6 +5043,35 @@ class SuggestNofoAssistanceListingNumberTests(TestCase):
 
 
 class SuggestNofoOpDivTests(TestCase):
+    def test_unlabelled_samhsa_cover_requires_the_complete_cover_before_step_one(self):
+        agency = "Substance Abuse and Mental Health Services Administration (SAMHSA)"
+        cover = (
+            f"<p><strong>{agency}</strong></p><p>NOFO Name: Example</p>"
+            "<p>Short Title: Example</p><p>NOFO Number: SM-00-001</p>"
+            "<h1>Step 1: Review the Opportunity</h1>"
+        )
+
+        def suggest(html):
+            return suggest_nofo_opdiv(BeautifulSoup(html, "html.parser"))
+
+        self.assertEqual(suggest(cover), agency)
+        self.assertEqual(
+            suggest(cover.replace("NOFO Number", "Opportunity Number")), agency
+        )
+        self.assertEqual(suggest("<p>Opdiv: CDC</p>" + cover), "CDC")
+        for html in (
+            "<p>Opdiv:</p><hr>" + cover,
+            "<p><strong>OpDiv</strong>: CDC</p>" + cover,
+            cover + "<p>OpDiv :</p>",
+            cover + "<h1>Metadata</h1><p>Opportunity Name: Test</p>",
+            cover.replace(agency, "Apply to " + agency),
+            cover.replace("Short Title:", "Contact:"),
+            "<h1>Another section</h1>" + cover,
+            cover.replace("Step 1:", "Step 10:"),
+        ):
+            with self.subTest(html=html):
+                self.assertEqual(suggest(html), "")
+
     def test_opdiv_present_in_paragraph(self):
         html = "<div><p>Opdiv: Center for Awesome NOFOs</p></div>"
         soup = BeautifulSoup(html, "html.parser")

@@ -65,6 +65,9 @@ receives a `NOFO: <timestamp>` suggestion on a new import. Agency, subagencies a
 metadata default to empty. OpDiv is required; an absent or blank OpDiv still blocks import
 or re-import through the existing validation/recovery flow.
 
+Without a recognized block or an explicit OpDiv label, a SAMHSA cover can
+supply the full division name. See IMPORT-041 in [Import rules](IMPORT_RULES.md).
+
 Only whole-field `{...}` placeholders in author, subject and keywords become empty.
 `Metadata author: {Same as OpDiv.}` does not copy OpDiv into author. The template's
 OpDiv, Agency, Opportunity name, Opportunity number and Application deadline `{Insert ...}`

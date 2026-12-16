@@ -1051,6 +1051,8 @@ def _suggest_by_startswith_string(soup, startswith_string, use_next_paragraph=Fa
         suffix = r"\s*2" if key == "subagency2" else ""
         regex = re.compile(r"^\s*Sub\s*Agency" + suffix + r"\s*:", re.IGNORECASE)
     element = soup.find(string=regex)
+    if key == "opdiv" and element is None:
+        return _samhsa_cover_opdiv(soup)
 
     # look for the paragraph
     if element and element.name != "p":
@@ -1139,6 +1141,35 @@ def suggest_nofo_related_opportunities(soup):
 def suggest_nofo_opdiv(soup):
     suggestion = _suggest_by_startswith_string(soup, "Opdiv:", use_next_paragraph=True)
     return suggestion or ""
+
+
+def _samhsa_cover_opdiv(soup):
+    # Some SAMHSA covers identify the division without a label. Never fill
+    # an explicitly empty field or infer an agency from narrative mentions.
+    first = soup.find("h1")
+    if not first or not re.match(r"Step 1\b", first.get_text().strip(), re.I):
+        return ""
+    cover = first.find_previous_siblings(limit=4)
+    if len(cover) != 4 or any(tag.name != "p" for tag in cover):
+        return ""
+    number, short_title, title, division = (
+        sanitize_imported_text(tag.get_text()) for tag in cover
+    )
+    if (
+        division == "Substance Abuse and Mental Health Services Administration (SAMHSA)"
+        and title.startswith("NOFO Name:")
+        and short_title.startswith("Short Title:")
+        and number.startswith(("NOFO Number:", "Opportunity Number:"))
+    ):
+        # Formatting can split an explicit label across runs. Even a blank
+        # label should go through normal recovery instead of this fallback.
+        if any(
+            re.match(r"op\s*div\s*:", sanitize_imported_text(p.get_text()), re.I)
+            for p in soup.find_all("p")
+        ):
+            return ""
+        return division
+    return ""
 
 
 def extract_basic_information_tagline(soup, top_heading_level):

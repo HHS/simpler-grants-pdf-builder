@@ -46,6 +46,15 @@ provided an existing scoped connection, use the equivalent routes in the
    and `html --run <run> --revision <revision-from-read> --out <run>/before.html`.
    Follow any brief. Otherwise review the whole document as an applicant:
    can you find deadlines, distinguish the hierarchy and follow requirements?
+   Compare the Word outline, contents and section openers with the ordered
+   `navigation` labels from `read` (or inspect HTML on older versions).
+   If the Word source isn't available, use the candidate and its HTML,
+   and mark comparison with the original as unverified.
+   Flag missing steps, placeholder labels and headings rendered as ordinary
+   paragraphs. Check that a reader can find each major task from its section
+   opener. Inspect `structure_findings` for heading and endnote problems;
+   a pass only covers recognized structure, not missing headings. Treat an
+   unavailable check as unverified. Don't simulate missing structure with CSS.
    Inspect the layout in an isolated, script-disabled local preview when available.
    Markup alone cannot establish visual fit. Flag import warnings or missing
    content separately; never rewrite the source to make it fit.
@@ -95,8 +104,11 @@ Use a new filename in the user's approved local output folder. For a practice
 file, default to a private `~/NOFO Builder Designs` folder outside the checkout
 and the temporary run. Don't upload the file for the user.
 
-Lead with **“Your design settings are ready”** and link the local file only after
-export succeeds. Say **“In Builder, open Import NOFO. Select your original
+Only after export succeeds, link the local file. If structure, navigation,
+links or missing information need review, lead with **“Design settings exported;
+the NOFO needs review.”** Give the location, applicant impact and next action
+for each significant issue. Otherwise say **“Your design settings are ready.”**
+Say **“In Builder, open Import NOFO. Select your original
 Word file and these design settings, then choose Import.”** Don't change
 the receiver's settings. If Builder reports import drift, rerun against its
 release with the original Word file. If

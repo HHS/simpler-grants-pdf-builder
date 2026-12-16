@@ -127,6 +127,10 @@ is needed, contact the SimplerNOFOs team.
 - When the imported OpDiv identifies CMS, Builder suggests **CMS (Light)** under
   **NOFO theme options** on a new import, even if the opportunity number is blank
   or a placeholder.
+- If a SAMHSA cover has no OpDiv label or Metadata block, Builder can read
+  the full division name immediately above NOFO Name, Short Title and
+  NOFO Number (or Opportunity Number) before Step 1. Check the suggested
+  division after import. This does not set the access group.
 - When the NOFO belongs to the SAMHSA OpDiv group or the Word document's
   **OpDiv** identifies SAMHSA, Builder selects **BYB page with eRA** under
   **Before you begin**. Reimport sets this option even if you previously
