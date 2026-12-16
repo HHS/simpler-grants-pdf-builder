@@ -94,10 +94,13 @@
   </details>
 </div>
 
-<table class="usa-table usa-table--borderless width-full table--hide-edit-if-published table--section">
+<table class="usa-table usa-table--borderless width-full table--hide-edit-if-published table--section"{% if can_delete_end_notes %} aria-label="{{ section.name }}"{% endif %}>
   <caption>
-    <div>
+    <div{% if can_delete_end_notes %} class="flex-wrap"{% endif %}>
       <h2 class="margin-bottom-0" id="{{ section.html_id }}">{{ section.name }}</h2>
+      {% if can_delete_end_notes %}
+        <a class="text-secondary-dark margin-left-auto" href="{% url 'nofos:section_delete_end_notes' nofo.id section.id %}">Delete Endnotes section</a>
+      {% endif %}
     </div>
   </caption>
   <thead class="usa-sr-only">
@@ -164,9 +167,4 @@
     {% endfor %}
   </tbody>
 </table>
-{% if can_delete_end_notes %}
-  <p class="margin-top-3">
-    <a class="text-secondary-dark" href="{% url 'nofos:section_delete_end_notes' nofo.id section.id %}">Delete Endnotes section</a>
-  </p>
-{% endif %}
 {% endblock %}

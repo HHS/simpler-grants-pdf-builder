@@ -11,7 +11,18 @@ on `fc2c831b` and `codex/delete-empty-endnotes`. No production records were chan
 
 | Configure section before | Configure section after |
 | --- | --- |
-| ![Only Add subsection is available](before.png) | ![Delete Endnotes section appears below the table](after.png) |
+| ![Only Add subsection is available](before.png) | ![Delete Endnotes section appears beside the heading](after.png) |
+
+The link shares the heading row and wraps when space is tight. Chromium exposed
+the table as “Endnotes” and the action as a separate link. Tab moved from the link
+to Add subsection. Shift+Tab and Enter opened confirmation, and cancel returned
+to Configure section.
+
+Compared with the earlier placement in `82b8d60`, screenshots at 1280, 390 and
+320 pixels wide were identical for Steps 1–6, Contacts and Support, Appendix,
+Modifications, Footnotes and populated Endnotes. Both empty Endnote and Endnotes
+showed the link. Enlarging the heading and link text at 320 pixels moved the link
+to a second line without horizontal overflow.
 
 ## New confirmation page
 
@@ -40,4 +51,4 @@ for the warning heading (23.36 px, 700), matching the editor alert heading.
 
 | Configure section | Confirmation |
 | --- | --- |
-| ![Delete link below the empty table](mobile-configure.png) | ![Wrapped warning and stacked actions](mobile.png) |
+| ![Delete link beside Endnotes](mobile-configure.png) | ![Wrapped warning and stacked actions](mobile.png) |

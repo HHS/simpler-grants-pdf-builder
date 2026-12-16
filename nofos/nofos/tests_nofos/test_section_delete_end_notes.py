@@ -1,5 +1,6 @@
 from datetime import date
 
+from bs4 import BeautifulSoup
 from django.test import TestCase
 from django.urls import reverse
 from users.models import BloomUser
@@ -41,7 +42,14 @@ class DeleteEndNotesTests(TestCase):
         appendix = Section.objects.create(
             nofo=self.nofo, name="Appendix", html_id="appendix", order=3
         )
-        self.assertContains(self.client.get(self.detail), self.url)
+        page = BeautifulSoup(self.client.get(self.detail).content, "html.parser")
+        table = page.select_one("table.table--section")
+        self.assertEqual(table["aria-label"], "Endnotes")
+        self.assertEqual(table.caption.h2.get_text(strip=True), "Endnotes")
+        self.assertEqual(table.caption.a["href"], self.url)
+        self.assertEqual(
+            table.caption.a.get_text(strip=True), "Delete Endnotes section"
+        )
         confirmation = self.client.get(self.url)
         self.assertContains(confirmation, self.detail)
         self.assertNotContains(confirmation, "Possible endnote references found")

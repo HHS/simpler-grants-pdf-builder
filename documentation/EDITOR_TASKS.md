@@ -321,7 +321,7 @@ subsection counts as a subsection. Review any remaining subsections before
 **Steps**
 
 1. Select **Configure section** next to the Endnotes heading.
-2. If the section has no subsections, select **Delete Endnotes section**.
+2. Select **Delete Endnotes section** beside the heading above **Add subsection**.
 3. If you see **Possible endnote references found**, check whether the NOFO
    needs citations. You can go back to add them. Deleting the section leaves
    any references in the text.
