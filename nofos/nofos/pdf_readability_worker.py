@@ -272,8 +272,12 @@ def analyze_word(path: Path) -> dict:
 
     boundaries = {}
     recognition = {}
+    content_controls = {}
     html, conversion_warning = word_html(
-        path, scope_boundaries=boundaries, recognition=recognition
+        path,
+        scope_boundaries=boundaries,
+        recognition=recognition,
+        content_controls=content_controls,
     )
     try:
         result = metrics.analyze(
@@ -286,6 +290,7 @@ def analyze_word(path: Path) -> dict:
         raise ValueError("invalid_word") from None
     report = _safe_result(result, "word", 0)
     report.update(recognition)
+    report["content_controls"] = content_controls
     if conversion_warning:
         report["warnings"].append(
             "The Word converter reported unsupported content or formatting. Some text may be missing."

@@ -141,6 +141,19 @@ def pdf_readability(request):
 
 
 @never_cache
+@require_http_methods(["GET"])
+def pdf_readability_requirements(request):
+    """Show preparation requirements without overwhelming the upload form."""
+    enabled, _ = checker_access(request)
+    if not enabled:
+        response = render(request, "pdf_readability_unavailable.html")
+    else:
+        response = render(request, "pdf_readability_requirements.html")
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@never_cache
 @require_POST
 def pdf_readability_word_export(request):
     started = time.monotonic()

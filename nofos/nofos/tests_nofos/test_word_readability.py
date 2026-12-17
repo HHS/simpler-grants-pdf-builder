@@ -83,6 +83,27 @@ def structured_docx():
     )
 
 
+def content_control_docx(*, lock_value="sdtLocked"):
+    """Synthetic controls for Checker-only source detection tests."""
+    namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    return synthetic_docx(
+        extra={
+            "word/document.xml": f"""<w:document xmlns:w="{namespace}"><w:body>
+        <w:p><w:r><w:t>Opportunity number: HRSA-26-106. Assistance listing: 93.123. Grants.gov.</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Introductory ordinary prose.</w:t></w:r>
+          <w:sdt><w:sdtPr><w:richText/></w:sdtPr><w:sdtContent><w:r><w:t>Inline controlled text.</w:t></w:r></w:sdtContent></w:sdt>
+        </w:p>
+        <w:sdt><w:sdtPr>{f'<w:lock w:val="{lock_value}"/>' if lock_value is not None else ''}</w:sdtPr><w:sdtContent>
+          <w:p><w:r><w:t>Locked label and value.</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Locked second paragraph.</w:t></w:r></w:p>
+          <w:sdt><w:sdtPr><w:plainText/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>Nested control text.</w:t></w:r></w:p></w:sdtContent></w:sdt>
+        </w:sdtContent></w:sdt>
+        <w:tbl><w:tr><w:tc><w:sdt><w:sdtPr><w:dropDownList/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>Controlled table cell.</w:t></w:r></w:p></w:sdtContent></w:sdt></w:tc></w:tr></w:tbl>
+        </w:body></w:document>""",
+        }
+    )
+
+
 class WordReadabilityTests(SimpleTestCase):
     def setUp(self):
         directory = TemporaryDirectory()
@@ -115,6 +136,52 @@ class WordReadabilityTests(SimpleTestCase):
         self.assertNotIn("HRSA-26-106", str(report))
         self.assertNotIn("Applicants should", str(report))
         self.assertIn("Recognized template instructions", str(report["warnings"]))
+
+    def test_content_controls_are_counted_but_not_excluded_or_claimed_recovered(self):
+        from bs4 import BeautifulSoup
+
+        self.path.write_bytes(content_control_docx())
+        boundaries = {}
+        controls = {}
+        html, _ = word_html(
+            self.path, scope_boundaries=boundaries, content_controls=controls
+        )
+        self.assertEqual(controls, {"detected": 4, "locked": 1})
+        self.assertNotIn("content_controls", boundaries)
+        # Normal controls are never used as an exclusion boundary. The adapter
+        # preserves the available ordinary text for metric conversion.
+        self.assertIn(
+            "Locked label and value", BeautifulSoup(html, "html.parser").get_text()
+        )
+        report = analyze_word(self.path)
+        self.assertEqual(report["content_controls"], {"detected": 4, "locked": 1})
+        self.assertNotIn("Locked label and value", str(report))
+
+    def test_content_controls_without_locks_are_reported_separately_from_locks(self):
+        self.path.write_bytes(content_control_docx(lock_value=None))
+        report = analyze_word(self.path)
+        self.assertEqual(report["content_controls"], {"detected": 4, "locked": 0})
+
+    def test_unlocked_content_controls_are_not_reported_as_restricted(self):
+        self.path.write_bytes(content_control_docx(lock_value="unlocked"))
+        report = analyze_word(self.path)
+        self.assertEqual(report["content_controls"], {"detected": 4, "locked": 0})
+
+    def test_content_control_summary_uses_original_not_conversion_copy(self):
+        self.path.write_bytes(content_control_docx(lock_value=None))
+        controls = {}
+        # Conversion preparation may repair structures independently of the
+        # source-level summary. The report must retain the original's facts.
+        with patch(
+            "nofos.word_readability.clean_instruction_boxes",
+            return_value=(BytesIO(content_control_docx()), {}),
+        ):
+            word_html(
+                self.path,
+                scope_boundaries={},
+                content_controls=controls,
+            )
+        self.assertEqual(controls, {"detected": 4, "locked": 0})
 
     def test_templates_need_compound_hhs_nofo_context_and_distinct_signal(self):
         from nofos.pdf_format_recognition import recognize_nofo, recognize_word_nofo
