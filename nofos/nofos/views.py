@@ -365,8 +365,7 @@ class NofosListView(ListView):
         # group filter
         user_group = self.request.user.group
         if user_group == "bloom":
-            # default group param for bloom users is "bloom"
-            self.group = self.request.GET.get("group", "bloom")
+            self.group = self.request.GET.get("group", "all")
             if self.group not in dict(self.group_choices):
                 self.group = "bloom"
             if self.group != "all":
