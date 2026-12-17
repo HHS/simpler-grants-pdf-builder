@@ -30,6 +30,17 @@ class NofoIndexViewTests(TestCase):
         )
         self.assertContains(response, "Import NOFO", count=2)
 
+    def test_bloom_defaults_to_all_groups_with_most_recent_edit_first(self):
+        samhsa = Nofo.objects.create(title="Example", opdiv="samhsa", group="samhsa")
+        bloom = Nofo.objects.create(title="Example", opdiv="samhsa", group="bloom")
+        samhsa.title = "Updated example"
+        samhsa.save()
+
+        response = self.client.get(reverse("nofos:nofo_index"))
+
+        self.assertContains(response, 'group=all" selected>All</option>')
+        self.assertEqual(list(response.context["nofo_list"]), [samhsa, bloom])
+
     def test_bloom_group_filter_preserves_status_and_excludes_archived(self):
         bloom = Nofo.objects.create(
             title="Example NOFO", opdiv="hrsa", group="bloom", status="published"
@@ -52,7 +63,8 @@ class NofoIndexViewTests(TestCase):
             ("hrsa", {hrsa}),
             ("all", {bloom, hrsa}),
             ("unknown", {bloom}),
-            (None, {bloom}),
+            ("bloom", {bloom}),
+            (None, {bloom, hrsa}),
         ]:
             with self.subTest(group=group):
                 params = {"status": "published"}
