@@ -10,3 +10,5 @@ To reproduce, open View HTML with these settings and scroll to “Apply by the
 application due date.” The time changes from 5:00 p.m. local time to 11:59 p.m.
 Eastern Time. The date stays the same. Local PDF template checks covered the
 same wording. These images show HTML only and do not verify live DocRaptor output.
+
+[Pull request #1558](https://github.com/HHS/simpler-grants-pdf-builder/pull/1558)
