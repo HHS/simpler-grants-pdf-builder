@@ -71,7 +71,7 @@
       {% endfor %}
       </ul>
     {% else %}
-      <p>Applications are due by {% if nofo.before_you_begin == 'era' %}5:00 p.m. local time{% else %}11:59 p.m. Eastern Time{% endif %} on {{ nofo.application_deadline|split_char_and_remove:"-" }}.</p>
+      <p>Applications are due by 11:59 p.m. Eastern Time on {{ nofo.application_deadline|split_char_and_remove:"-" }}.</p>
     {% endif %}
 
     {% if nofo.before_you_begin == 'hrsa' and nofo.introductory_page_family != 'get_started' %}
