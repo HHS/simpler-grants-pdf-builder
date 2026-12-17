@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.75.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.74.0...nofos-v3.75.0) (2026-12-17)
+
+
+### Features
+
+* default the NOFO list to All groups for Bloom users ([#1560](https://github.com/HHS/simpler-grants-pdf-builder/issues/1560)) ([d30c9a3](https://github.com/HHS/simpler-grants-pdf-builder/commit/d30c9a3113dd558acd550c5aad8e0a929e77808d))
+
+
+### Bug Fixes
+
+* show 11:59 p.m. Eastern Time on the eRA Before you begin page ([#1558](https://github.com/HHS/simpler-grants-pdf-builder/issues/1558)) ([dc0e07f](https://github.com/HHS/simpler-grants-pdf-builder/commit/dc0e07f2525bab69dbaf75a9ddb0da3b3f883323))
+
 ## [3.74.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.73.0...nofos-v3.74.0) (2026-12-16)
 
 
