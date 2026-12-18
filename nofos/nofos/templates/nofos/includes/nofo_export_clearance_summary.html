@@ -1,8 +1,18 @@
 {% load tz %}
+{% if not results_page %}
+<p>&nbsp;</p> <!-- remove this if grabzit fixes their issue -->
+<table class="policy-export-watermark">
+  <tr>
+    <td>
+      <strong>PRE-DECISIONAL — FOR OMB/DEPARTMENTAL REVIEW ONLY. NOT THE OFFICIAL SUBMISSION COPY. NOT FOR PUBLICATION.</strong>
+      Abbreviated version generated to support review under HHS's NOFO clearance process. Formatting may not fully reflect the original NOFO due to this abbreviated export process; consult the {% if clearance_upload %}original Word document{% else %}full PDF version{% endif %} for the authoritative content and layout.
+    </td>
+  </tr>
+</table>
 <div class="clearance-summary">
   <h2>Clearance Review Summary</h2>
   <p class="text-italic">
-    Generated from NOFO Builder's current revision, last updated
+    {% if clearance_upload %}Generated from the uploaded Word document on{% else %}Generated from NOFO Builder's current revision, last updated{% endif %}
     {{ nofo.updated|timezone:"America/New_York"|date:"N j, Y, g:i a" }} ET. This is a NOFO Builder-generated aid
     for this review pass, not a substitute for the official NOFO Summary
     Template still required as part of the Departmental/OMB clearance
@@ -14,9 +24,12 @@
   {% if nofo.agency %}<p>Agency: {{ nofo.agency }}</p>{% endif %}
   {% if nofo.number %}<p>Opportunity number: {{ nofo.number }}</p>{% endif %}
 
+{% else %}
+<div class="maxw-tablet">
+{% endif %}
   {% if clearance_metrics %}
-    <h3>Readability metrics</h3>
-    <table class="clearance-summary-table">
+    {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Readability metrics</h2>{% else %}<h3>Readability metrics</h3>{% endif %}
+    <table class="clearance-summary-table{% if results_page %} usa-table usa-table--borderless width-full margin-y-1{% endif %}">
       <tr>
         <th>Metric</th>
         <th>Result</th>
@@ -40,22 +53,48 @@
     </table>
   {% endif %}
 
-  <h3>Department Governance language handling</h3>
+  {% if clearance_warnings %}
+    {% if results_page %}
+      <div class="usa-alert usa-alert--warning margin-top-4" role="alert">
+        <div class="usa-alert__body">
+          <h2 class="usa-alert__heading text-bold">Items to review</h2>
+          <ul class="usa-list margin-y-0">
+            {% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+    {% else %}
+      <h3>Check against the original Word document</h3>
+      <ul>{% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    {% endif %}
+  {% endif %}
+  {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Standard HHS language</h2>{% else %}<h3>Department Governance language handling</h3>{% endif %}
   <ul>
     <li>
+      {% if results_page %}
+        We removed {{ clearance_summary.stripped_count }} section{{ clearance_summary.stripped_count|pluralize }} of pre-approved HHS language from your review copy.
+      {% else %}
       {{ clearance_summary.stripped_count }} section{{ clearance_summary.stripped_count|pluralize }}
       matched current HHS Department Governance language and
       {{ clearance_summary.stripped_count|pluralize:"was,were" }} stripped from this copy.
+      {% endif %}
     </li>
     {% if clearance_summary.flagged %}
       <li>
         {{ clearance_summary.flagged|length }} section{{ clearance_summary.flagged|length|pluralize }}
-        flagged for review (see the flag noted inline at each section below):
+        flagged for review{% if not results_page %} (see the flag noted inline at each section below){% endif %}:
         <ul>
           {% for subsection in clearance_summary.flagged %}
             <li>
               {{ subsection.name }}
-              — {{ subsection.get_policy_language_status_display }}
+              —
+              {% if results_page and subsection.policy_language_status == "may_be_altered" %}
+                May have changed
+              {% elif results_page and subsection.policy_language_status == "matches_prior_version" %}
+                Matches an earlier approved version
+              {% else %}
+                {{ subsection.get_policy_language_status_display }}
+              {% endif %}
               {% if subsection.policy_language_slot.flag_prominently %}(priority review){% endif %}
             </li>
           {% endfor %}
@@ -66,9 +105,12 @@
     {% endif %}
     {% if clearance_summary.missing_slots %}
       <li class="policy-language-flag-note">
-        Missing expected Department Governance language:
+        {% if results_page %}Expected HHS language was not found:{% else %}Missing expected Department Governance language:{% endif %}
         {% for slot in clearance_summary.missing_slots %}{{ slot.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
       </li>
     {% endif %}
   </ul>
 </div>
+{% if not results_page %}
+<span class="page-break"></span>
+{% endif %}

@@ -115,6 +115,7 @@ templates, the `truncate_anchor_links_for_docx` template tags, the `GRABZIT_*` s
 gunicorn timeout. The full file list is in
 [DOCX_EXPORT.md § Keeping this page current](documentation/DOCX_EXPORT.md#keeping-this-page-current).
 
+This includes the Prepare for clearance upload, document and summary templates.
 The `Word Export Docs Check` workflow fails a PR that changes these files without changing
 `DOCX_EXPORT.md`. If nothing the page describes has changed, add the `docs-not-needed` label and
 say why in the PR description instead of making a placeholder edit.

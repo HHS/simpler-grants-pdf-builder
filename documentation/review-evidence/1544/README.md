@@ -1,0 +1,50 @@
+# Prepare for clearance — #1544
+
+December 15, 2026 · `codex/clearance-1544` based on `2e5a4d7f` · local
+Django, SQLite, Chromium and hhs-nofo-metrics 0.8.1. See the
+[pilot guide](../../DOCX_EXPORT.md#prepare-for-clearance-pilot).
+
+## Local evidence
+
+The same superuser opened the NOFO list menu with the pilot [off](before.png)
+and [on](after.png). On the [dev form](form.png), submitting without a file
+showed an [inline error at 390 px](error.png). The [damaged file](damaged.png) and [long heading](heading.png)
+screens show different correction steps. Retrying with the repository’s
+`full_fy27.docx` showed the [abbreviated HTML review](result.png).
+
+Local simulations, not production captures:
+
+- [How we handle your document](document-handling.png) shows the expanded production disclosure. The dev form omits the Word conversion step.
+
+- [Processing](processing.png): paused submission to show the inline status.
+- [Results with warnings](download.png) and [without warnings](clean.png):
+  test reference variants and controlled import warnings. The [mobile view](results-mobile.png)
+  shows the same reading order. At 320, 390 and 1,240 px, both states fit
+  without horizontal scrolling. **Prepare another NOFO** sits beside the Word
+  download at 1,240 px and wraps below it at 320 and 390 px. Tab moves from
+  the primary action to the link at each width. Section headings have 32 px above and 16 px below. Compare the
+  four metrics to the HTML review.
+- [Generating Word](word.png) and [failed conversion](retry.png): the first
+  mocked conversion failed; the next returned an attachment from the same
+  results page without another upload. Neither created a draft.
+
+The signed-in test client also processed two local Announcement Module
+exports. All three inputs rendered four metric rows without a remaining
+NOFO or converter call. This is a smoke test, not verification that every
+division's wording is configured. No source documents are included here.
+
+Reproduce the automated checks from `nofos/` with
+`poetry run python manage.py test nofos.tests_nofos.test_policy_language_export.WordClearanceWorkflowTests`.
+The conversion client is mocked: these tests check the HTML sent to it,
+the returned attachment handling and access controls, not Word layout.
+
+## Still to verify
+
+1. In dev, verify both source types against reviewed policy variants. Confirm
+   the summary, metrics, notices, flags, retained content and HTML-only mode.
+2. In an authorized production pilot, verify tester and non-tester access,
+   including direct requests. Use only synthetic examples of both input types.
+   Open both downloads in Word; compare first-page metrics, pagination,
+   notices, flags, missing language and retained text to the expected results.
+3. Disable the pilot, retry a previously open form and check the normal
+   export is unchanged. Broader rollout requires a separate decision.

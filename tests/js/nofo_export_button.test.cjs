@@ -9,7 +9,7 @@ const source = readFileSync(
   "utf8"
 );
 
-function setup({ readability = true, expiredMessage = "" } = {}) {
+function setup({ clearance = false, readability = !clearance, expiredMessage = "" } = {}) {
   let submit;
   const requests = [];
   const button = { disabled: false, getAttribute: () => "docx-modal" };
@@ -28,13 +28,14 @@ function setup({ readability = true, expiredMessage = "" } = {}) {
   };
   const form = {
     dataset: { readabilityExpiredMessage: expiredMessage },
-    hasAttribute: (name) => readability && name === "data-readability-word-report",
+    hasAttribute: (name) => clearance ? name === "data-clearance-report" : readability && name === "data-readability-word-report",
     querySelector: () => button,
     addEventListener: (_name, listener) => { submit = listener; },
   };
   const modal = { querySelector: (selector) => nodes[selector] ?? null };
   runInNewContext(source, {
     window: {
+      addEventListener() {},
       NofoExport: {
         downloadFormAsBlob: () => new Promise((resolve, reject) => {
           requests.push({ resolve, reject });
@@ -116,4 +117,21 @@ test("expired readability results show the recovery instruction for each surface
     ui.requests[1].resolve();
     await retry;
   }
+});
+
+test("clearance retry keeps results, prevents duplicates and explains expiration", async () => {
+  const ui = setup({ clearance: true });
+  const first = ui.submit();
+  await ui.submit();
+  assert.equal(ui.requests.length, 1);
+  ui.requests[0].reject({ status: 502 });
+  await first;
+  assert.match(ui.errorText.textContent, /try Download for Clearance again/);
+  assert.equal(ui.button.disabled, false);
+  const retry = ui.submit();
+  ui.requests[1].reject({ status: 410 });
+  await retry;
+  assert.equal(ui.heading.textContent, "Clearance results expired");
+  assert.match(ui.errorText.textContent, /Prepare another NOFO/);
+  assert.equal(ui.button.disabled, false);
 });
