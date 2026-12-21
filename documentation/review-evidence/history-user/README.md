@@ -1,6 +1,7 @@
 # NOFO history user column
 
-Captured December 21, 2026 in local Chrome with Django and SQLite.
+Captured December 21, 2026 in local Chrome with Django and SQLite for
+[PR #1562](https://github.com/HHS/simpler-grants-pdf-builder/pull/1562).
 Compare [before](before.png) at `d30c9a31` with [after](after.png) on
 `codex/history-user-attribution`. Both show the same **Latest Changes**
 table on **See all updates** at a 1340 × 1000 viewport.
