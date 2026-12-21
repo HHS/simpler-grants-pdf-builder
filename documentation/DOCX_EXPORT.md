@@ -78,7 +78,10 @@ sequenceDiagram
 #### Standalone Checker report content
 
 The report includes four Tier 2 clearance metrics, the Tier 1 drafting
-measure, a **Document check** section and a **Text measured** section. An
+measure, a **Document check** section and a **Text measured** section. When the
+direct Word upload detected content controls in the main document body, it also
+includes a **Word content controls** section with aggregate control and
+editing-restriction counts and the same recovery limitation shown on screen. An
 unavailable metric is labeled **Not available**. A thin grey horizontal rule
 separates the metrics from the **Document check** and **Text measured** notes
 in every report, including the Builder report.

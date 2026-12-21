@@ -248,6 +248,19 @@ class ReadabilityWordExportTests(TestCase):
         self.assertNotIn("Cover pages: 5 words", html)
         self.assertNotIn("private text", html)
 
+        report.update(content_controls={"detected": 3, "locked": 1})
+        self.client.post(url, {"report": checker_report_token(request, report)})
+        html = self.grabzit.HTMLToDOCX.call_args.args[0]
+        self.assertIn("Word content controls", html)
+        self.assertIn(
+            "3 content controls, including 1 with an editing restriction", html
+        )
+        self.assertIn(
+            "controls on recognized covers and tables of contents even though their text is excluded",
+            html,
+        )
+        self.assertNotIn("private text", html)
+
         report.update(
             profile="generic", pages_with_text=2, pages_analyzed=5, pages_total=5
         )

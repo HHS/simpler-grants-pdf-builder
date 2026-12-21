@@ -48,15 +48,25 @@
     uploadError.focus();
   }
 
-  const calculationNotes = document.getElementById("readability-calculation-notes");
-  if (calculationNotes) {
-    let wasOpen = false;
+  const printDetails = [
+    document.getElementById("readability-method-details"),
+    document.getElementById("readability-calculation-notes"),
+  ].filter(Boolean);
+  if (printDetails.length) {
+    let detailsState = null;
     window.addEventListener("beforeprint", () => {
-      wasOpen = calculationNotes.open;
-      calculationNotes.open = true;
+      if (detailsState !== null) return;
+      detailsState = printDetails.map((details) => details.open);
+      printDetails.forEach((details) => {
+        details.open = true;
+      });
     });
     window.addEventListener("afterprint", () => {
-      calculationNotes.open = wasOpen;
+      if (detailsState === null) return;
+      printDetails.forEach((details, index) => {
+        details.open = detailsState[index];
+      });
+      detailsState = null;
     });
   }
 
@@ -73,6 +83,7 @@
       text("readability-scope-pages"),
       text("readability-scope-method"),
       text("readability-word-exclusions"),
+      text("readability-content-controls"),
       text("readability-draft-scope"),
       text("readability-draft-readiness"),
       text("readability-coverage"),
