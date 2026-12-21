@@ -27,6 +27,16 @@ RUN apt-get update && \
   libpq-dev \
   && rm -rf /var/lib/apt/lists/*
 
+# CVE-2026-147483: CPython's 3.14 backport changes only http.client at runtime.
+# https://github.com/python/cpython/pull/163469
+# Remove this block and both NOFO scan checks when the fixed base is available.
+RUN cd /usr/local/lib/python3.14/http && \
+  echo "922e97c46c5aa11c8e740b04fa6067a70387e990515f2eede82f9ba4463b8efd  client.py" | sha256sum -c - && \
+  curl -fsSL --retry 3 https://raw.githubusercontent.com/python/cpython/03cc8bb1ea4d62d069124cebba437e2c7145021c/Lib/http/client.py -o client.py.new && \
+  echo "3b84db73b3554288c19dde9d73df2fb92803e68af6b4357e99c70ed4097aa44a  client.py.new" | sha256sum -c - && \
+  mv client.py.new client.py && rm -f __pycache__/client.*.pyc && \
+  python -I -c "import http.client"
+
 # Install Poetry and create user
 RUN curl -sSL https://install.python-poetry.org | POETRY_HOME=/usr/local python3 - && \
   useradd --create-home --shell /bin/bash appuser && \
