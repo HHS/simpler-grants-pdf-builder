@@ -60,6 +60,7 @@ from nofos.nofo_compare import extract_new_diff, extract_old_diff
 
 from . import design_link, design_replay
 from .audits import (
+    annotate_removed_users,
     audit_event_formatting_options,
     deduplicate_audit_events_by_day_and_object,
     format_audit_event,
@@ -2325,6 +2326,7 @@ class NofoHistoryView(
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         self.nofo = self.document
+        annotate_removed_users(context["audit_events"])
 
         # find previous versions, if any
         context["ancestor_nofos"] = Nofo.objects.filter(successor=self.object).order_by(

@@ -1071,6 +1071,11 @@ structured field instead.
 2. Review the latest events. Select **Load More Events** for the next batch.
 3. Follow an available comparison link to inspect a subsection's changes.
 
+In the **User** column, an email followed by *(User removed)* is the address
+on file when the account was deleted. *User removed* alone means the address
+couldn’t be recovered. *User unavailable* means the entry lacks enough
+information to identify the user or confirm removal.
+
 An administrator enables the indexed history reader separately after deployment,
 backfill and a successful completeness check: in **Django admin → Constance →
 Config**, check `DOCUMENT_HISTORY_INDEX_ENABLED` and save. No further deployment

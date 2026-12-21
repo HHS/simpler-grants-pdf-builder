@@ -21,6 +21,35 @@ Changes affect subsequent requests without restarting workers. The original
 `easyaudit.CRUDEvent` records and payloads remain unchanged. The shared NOFO,
 Composer and Writer history view all use this path, without new UI components.
 
+## User attribution in NOFO history
+
+The **User** column in **See all updates** follows the same rules on the first
+page and on **Load More Events**, with either history reader.
+
+| Evidence on the event | Display |
+| --- | --- |
+| Linked account with an email, including an inactive account | editor@example.org |
+| Account link cleared, user ID retained, matching deletion snapshot with a valid email | former@example.org *(User removed)* |
+| Account link cleared, user ID retained, no reliable email | *User removed* |
+| No recorded user ID or other usable attribution | *User unavailable* |
+
+The address comes from the current account or the account at deletion. An
+address can change between an edit and deletion. Treat the label as an aid
+to identifying the account, not proof of the address used on the edit date.
+
+For removed users, batch the visible events’ retained `user_pk_as_string`
+values into one lookup against user deletion records. Match the **object**
+of the deletion by account type and ID. Its actor may be the administrator
+who deleted the account. Accept only a single matching deletion at or after
+the event with a matching serialized model and primary key. Display only the
+validated email field. Never render the account snapshot or display string.
+
+This also works for earlier deletions while both records survive. Missing,
+ambiguous or malformed snapshots leave the removal label in place. There is
+no backfill, additional email store or change to document access. This
+pattern applies to the NOFO updates table. Other reports have their own
+disclosure rules. See the [local examples](review-evidence/history-user/README.md).
+
 ## Ownership and queries
 
 - `AuditObjectDocument` records object content type/UUID and owning document
