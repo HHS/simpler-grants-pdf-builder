@@ -1016,6 +1016,14 @@ failures. That styling predates this pattern. Whether to use a slim error alert
 inside the panel is an open design question; decide it for the panel as a
 whole rather than for the retry button alone.
 
+## NOFO history user cells
+
+In [Latest Changes](../nofos/nofos/templates/nofos/nofo_history.html), keep
+the email in plain text and use inline emphasis for the removal or availability
+label. The words convey the status without relying on styling. Follow the
+[attribution rules](DOCUMENT_HISTORY.md#user-attribution-in-nofo-history)
+when updating this table.
+
 ## Saved readability tables
 
 Use the saved NOFO readability history as the reference for saved-result tables.

@@ -8,6 +8,17 @@ the shared [ADR template](template.md), and link the record here when relevant.
 
 ---
 
+## 2026-12-21 — Explain missing users in NOFO history
+
+Deleting an account used to leave a blank cell in **See all updates**.
+Reviewers need to distinguish a removed account from a change with no
+recorded user. Reuse the retained account ID and deletion record when
+available. This also covers older deletions without copying email addresses
+into each document event. If the evidence is incomplete, show the applicable
+[User label](DOCUMENT_HISTORY.md#user-attribution-in-nofo-history).
+
+---
+
 ## 2026-12-09 — Focus the dashboard overview on the six metrics OpDivs review
 
 **Context:** **This month at a glance** showed seven cards, including an
