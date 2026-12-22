@@ -867,7 +867,7 @@ class Section(BaseSection):
 
     @property
     def document_id(self):
-        return self.nofo.id
+        return self.nofo_id
 
     @property
     def subsections(self):
