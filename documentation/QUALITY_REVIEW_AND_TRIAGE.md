@@ -68,15 +68,41 @@ for current channels, access and reporting limits.
 
 ## 2. Review NOFO output: design and accessibility
 
-Compare the source, intermediate representation and final output where relevant.
-For a PDF-producing workflow, this includes inspecting the generated PDF.
-Identify the version and portions examined. Look for:
+### Follow the applicant's path
 
-- Content lost or changed during conversion.
-- Heading structure and navigation.
-- Lists, tables, links and images.
-- Page layout, spacing and visual consistency.
-- Accessibility concerns covered by the applicable standards.
+Identify the version, output format and portions examined. For a full review,
+scan the entire NOFO before focusing on individual pages. Start at the cover
+and use the contents and section openers to find the opportunity, eligibility
+criteria and deadlines. Then follow the instructions for preparing and
+submitting an application. Where do you have to backtrack to understand what
+to do, when to do it or whether an exception applies?
+
+### Inspect the layout and structure
+
+Compare the source, intermediate output and final document for lost or changed
+content. For a PDF workflow, inspect the generated PDF, including page turns.
+Use these questions to guide the review.
+
+| Review area | What to check |
+| --- | --- |
+| Headings and navigation | Do heading levels, contents entries and navigation labels agree? Do links take applicants to the promised destination? |
+| Visual hierarchy and spacing | Can you tell where each topic starts and which instructions belong together? Compare similar sections for inconsistent spacing or emphasis. |
+| Tables | Can you follow a row across columns and identify the right header after a page break? Check for clipping and wrapping that makes entries hard to match. |
+| Lists | Can you distinguish a new requirement from a substep or the continuation of the previous item? |
+| Callouts and notes | Can you tell which requirement a warning or exception qualifies? Check whether the relationship holds in reading order. |
+| Images | Are labels legible at the displayed size? Check that text alternatives convey the information applicants need. |
+| Page breaks | Inspect both sides of each break. Does it separate a heading from its content or a requirement from its exception? Allow space for intentional section openers. |
+
+### Identify opportunities to improve the design
+
+Even when a layout meets the applicable standards, look for places where
+applicants could lose their place or miss an instruction. For example, a
+checklist may fit within the margins, yet long form names wrap across so many
+lines that it is hard to match each form to its due date. Identify the location,
+the task affected and what would make it easier before
+[choosing a response](#review-triage).
+
+### Describe the limits of the review
 
 Identify the applicable design/accessibility standards and the checks needed
 for the output format. A selected checklist does not replace official guidance
@@ -127,6 +153,19 @@ uncertainty rather than treating the report as disproved.
 | Supported content or behavior fails | Record a suspected defect with reproduction evidence. |
 | A legitimate need is not supported | Assess a feature request. |
 | The intended content or requirement is uncertain | Refer the question to the responsible content or policy owner. |
+
+For a design finding, choose a response based on what the evidence shows.
+
+- If the source is missing a heading or the import lost it, flag where the
+  structure needs repair. Changing the text size alone leaves the heading
+  missing from navigation.
+- If the layout makes a task harder, identify a supported adjustment. For
+  the checklist example, preview a wider form name column if authorized,
+  or recommend that the editor try it. Preserve the current layout unless
+  the change benefits applicants or addresses an explicit request.
+- If the same problem recurs across documents, investigate the shared
+  template or styling. If a fix would change a requirement, refer it to the
+  content owner.
 
 A finding may need more than one response: help the person now and record a
 broader improvement. Do not assume that a problem inside an edited subsection
@@ -227,6 +266,20 @@ tool does not provide suitable fields or labels.
 After a change, check the original example and relevant shared behavior. Record
 the version/environment, output and checks actually performed. A merged change
 does not establish that the deployed environment has the fix.
+
+For a layout change, compare the original and revised versions in the same
+output format under the same viewing conditions.
+
+1. Repeat the applicant's task. In the checklist example, are form names
+   easier to match to dates? Check that the dates still fit in their column.
+2. Check nearby content, similar elements affected by the change and later
+   pages where content moved. Confirm that wording, order and relationships
+   are intact. Repeat affected accessibility checks, such as checking table
+   header associations and reading order.
+3. Keep an improvement only if it solves the problem without creating a
+   worse one elsewhere. Otherwise revise or discard the trial and record
+   any unresolved issue. If only HTML was available, leave pagination and
+   PDF accessibility checks open for review in the generated PDF.
 
 Update affected instructions and notify users who need to act or are waiting
 for an answer. Routine observations need not interrupt users, but significant
