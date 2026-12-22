@@ -56,6 +56,18 @@ scoped styles from settings, not supplied CSS.
 [Workflow decision](../adr/2026-10-20-agent-design-pilot-boundary.md) ·
 [Local rehearsal](../review-evidence/902/README.md)
 
+## Finish the design in Builder
+
+Use the handoff notes to distinguish verified repairs from questions for
+the writer and checks that still need a PDF. For example, the agent may
+have restored the headings but left two activities sharing an outcomes
+row. Confirm which results belong to each activity before splitting it.
+
+Make confirmed edits in the draft. A change to a list can move the table
+below it onto another page. Follow the [post-import review](../EDITOR_TASKS.md#design-post-import-review)
+to check links and adjust page flow once the text is stable. If the text
+changes again, recheck the affected pages and any shifts later in the PDF.
+
 ## Rollout and rollback
 
 Before merging, the release owner must check for active users of the old

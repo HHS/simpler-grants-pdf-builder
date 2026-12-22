@@ -5,9 +5,11 @@ from pathlib import Path
 
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docx.shared import Inches
 from generate_design_pilot_fixtures import document, introduction, metadata, save, table
 
 out = Path(sys.argv[1])
+structure_review = "--structure-review" in sys.argv[2:]
 title = "Synthetic FY27 Community Learning Pilot"
 doc = document(title)
 introduction(doc)
@@ -105,10 +107,49 @@ sub(
     "Project narrative",
     "Describe how you will identify the workshop topics, reach participants, and measure attendance. Tell us who will lead each activity and how your partner site will contribute.",
 )
+if structure_review:
+    doc.add_heading("Partner responsibilities", 2)
+    doc.add_paragraph("Identify both workshop partners:", "List Bullet")
+    # Different visual levels, even when the underlying level is the same.
+    doc.add_paragraph("The library.", "List Bullet 2")
+    partner = doc.add_paragraph("The community center.", "List Bullet")
+    partner.paragraph_format.left_indent = Inches(0.5)
+    partner.paragraph_format.first_line_indent = Inches(-0.25)
+    doc.add_paragraph("Name a project lead.", "List Bullet")
+    doc.add_paragraph("Give the lead’s contact details:")
+    for detail in ("Their name.", "Their email address."):
+        # Indentation alone does not establish a native list.
+        doc.add_paragraph(detail).paragraph_format.left_indent = Inches(0.5)
+    doc.add_paragraph("Include one signed statement from each partner")
+    doc.add_paragraph("(for example, a letter of support).")
+    doc.add_paragraph("Table: Workshop outcomes")
+    outcomes = table(
+        doc,
+        ["Activity", "Expected result"],
+        [
+            ["Orient volunteers", "More volunteers"],
+            ["Activity", "Expected result"],
+            ["", "complete training."],
+            ["Run workshops", "More residents attend."],
+        ],
+        [3.0, 3.9],
+    )
+    outcomes.cell(4, 0).add_paragraph("Offer mentoring")
+    outcomes.cell(4, 1).add_paragraph("More residents return.")
+    outcomes.cell(4, 1).add_paragraph("More residents join")
+    outcomes.cell(4, 1).add_paragraph("the waiting list.")
+    outcomes.cell(4, 1).add_paragraph("More residents finish the series.")
+    doc.add_paragraph("We will review the results")
+    doc.add_paragraph("after the final workshop.")
+    doc.add_heading("Follow-up", 3).paragraph_format.page_break_before = True
+    doc.add_paragraph("Tell us how you will follow up.")
+
 sub(
     "Budget narrative",
     "Connect each cost to the project work plan. For recurring expenses, explain the quantity and time period. Label proposed contributions separately from the requested amount.",
 )
+if structure_review:
+    doc.add_heading("Budget checklist", 3)
 doc.add_paragraph("Describe the work plan.", "List Number")
 doc.add_paragraph("Explain how you estimated each cost.", "List Number")
 doc.add_paragraph("Check that the two narratives agree.", "List Number")

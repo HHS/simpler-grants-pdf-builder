@@ -1240,6 +1240,26 @@ rerun the design using the receiving release shown in the error details.
 If the builds match, check the Word import options and group defaults.
 To import without the design, choose only the Word file.
 
+<a id="design-post-import-review"></a>
+
+### Review the imported design before publication
+
+1. **Compare with Word.** Use the matching source and handoff notes. Check
+   heading order, nested requirements, table headers, notes and reporting
+   marks. Resolve unclear relationships with the writer before reassigning
+   an outcome or changing a requirement.
+2. **Finish subsection edits.** Correct confirmed formatting issues in the
+   editable draft. Check similar subsections for the same problem. After
+   heading changes, use [Check links](#task-link-fix-broken) and follow
+   links from the checklist to the intended instructions.
+3. **Preview the current PDF** where configured. Check Contents, step openers,
+   table continuations, scoring rows and notes. If only HTML is available,
+   record which [PDF checks](#task-preview) remain.
+4. **Adjust page flow last.** [Add](#task-pagebreak-add) or
+   [remove](#task-pagebreak-remove) a subsection break only where it helps.
+   Save, preview again and check later pages for new gaps or splits. Repeat
+   after further edits. See [when to adjust page breaks](DESIGN_STANDARDS.md#when-to-adjust-page-breaks).
+
 <a id="synthetic-local-design-pilot"></a>
 
 ## Local design pilot
