@@ -1,7 +1,7 @@
 # Local design pilot
 
 Start with [the operator workflow](DESIGN_HANDOFF.md). A technical user designs
-locally. An authorized operator imports the original Word and settings in
+locally. An authorized operator imports the matching Word file and settings in
 Builder to create an editable draft. This is not acceptance, publication or
 approval to use a particular document or environment.
 

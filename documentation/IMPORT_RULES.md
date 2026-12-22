@@ -26,6 +26,31 @@ This document catalogs every automatic content rule the NOFO Builder applies whe
 
 ---
 
+## Investigating Word formatting differences
+
+During [Word structure review](QUALITY_REVIEW_AND_TRIAGE.md#word-structure-checks),
+compare the original Word structure, imported content and rendered result.
+These are checks on existing behavior. They do not authorize additional
+automatic transformations.
+
+- **Flat lists (IMPORT-066, IMPORT-020, IMPORT-021).** Distinct numbering
+  instances can both resolve to level zero even when their markers and
+  indents differ. Check the actual parent and child relationships after
+  import. Capture a synthetic example with both an intended sublist and
+  unrelated peer bullets before changing the grouping rule.
+- **Writer instructions (IMPORT-039, IMPORT-058).** Distinguish a single-cell
+  instruction table from a shaded shape or a multi-row table. Record which
+  survived in the applicant output. Include adjacent applicant text in any
+  reproduction so a cleanup cannot silently remove it.
+- **Table cells (IMPORT-022, IMPORT-027, IMPORT-054).** Check the header row,
+  spans and points column separately from paragraph retention. Follow two
+  or more Word paragraphs in one cell through conversion, stored Markdown
+  and HTML. Report the first stage where the boundary disappears, or mark
+  it unknown. Check for joined sentences even when all words survived.
+- **Indented rows (IMPORT-001).** The checkbox rule covers application
+  checklist children. A scoring subtotal does not trigger that rule.
+  Record lost indentation separately from a request for new grouping behavior.
+
 ## Rule Types
 
 Every rule is tagged with a **Type**, classifying *why* it exists rather than *what it touches* (the section headings below group by subject matter instead — tables, links, footnotes, etc.). This is a judgment call in a few spots — flagged inline where it applies — so treat it as a useful filter, not a strict taxonomy:

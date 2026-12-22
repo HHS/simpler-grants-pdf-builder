@@ -93,6 +93,32 @@ Use these questions to guide the review.
 | Images | Are labels legible at the displayed size? Check that text alternatives convey the information applicants need. |
 | Page breaks | Inspect both sides of each break. Does it separate a heading from its content or a requirement from its exception? Allow space for intentional section openers. |
 
+### Word structure checks
+
+Compare Word with the imported outline, HTML and available print evidence.
+For each difference, identify what an applicant could miss. Use these checks
+when preparing a [separate Word copy](../.agents/skills/design-nofo/SKILL.md#correct-a-word-copy)
+or reviewing an import. A source repair affects only the copy. If the source
+is already correct and Builder loses information, record an import finding.
+
+| Look for | How to decide and verify |
+| --- | --- |
+| Missing or misleading headings | Compare standalone labels with sibling sections, the Word outline and contents. Restore a heading for a clear section opener or checklist category. Return a full instruction styled as a heading to body text when its parent is clear. Verify navigation, heading order and internal links. Length or boldface alone is insufficient. |
+| Flat bullets or typed labels | Compare marker, indentation, list level and following paragraphs. A lead-in ending in a colon is a clue. Confirm the children belong to that item and the next peer resumes at the right level. For an unambiguous sequence such as a. and b., use native numbering only if it reproduces each label exactly once and keeps all continuation paragraphs with their item. Protect references to those labels. |
+| Multiple groups in one table | When each group has its own title, repeated headers and independent rows, split at the group boundary and reuse each title as its caption. Preserve header associations, cell order, notes, asterisks and anchors. Verify every row under its own headers. Leave shared or spanning data and references to a single table for review if splitting would require rewriting them. |
+| Parent scores and child criteria | Compare the scoring summary with the detailed outline. Where both establish a group, indent only the child labels, keep values aligned and verify wrapping. A matching sum alone cannot establish membership. If indentation disappears on import, report it. |
+| Joined text and spacing | Check multi-paragraph cells for joined sentences, callouts for a distinct existing label and contacts for a readable name, phone and email. Keep separate contacts distinct. Use line breaks within one contact block and preserve email links. |
+| Writer material and placeholders | Search applicant-facing output for instruction boxes, template prompts and visible formatting tokens. Identify the affected section and ask the writer to resolve any remaining material. Keep surrounding applicant requirements intact. |
+
+Flag apparent inconsistencies for the writer when the same information is
+presented twice. Match the same part, units and period before comparing.
+For example, the summary and detail can both total 40 if one assigns 10
+points to outcomes and 5 to alignment while the detail gives outcomes 15
+and omits alignment. Compare stated funding totals with the sum of the
+listed parts, distinguishing annual from full-period amounts. Quote the
+two locations and values and explain what needs confirmation. Leave all
+figures and requirements intact. This check cannot establish policy compliance.
+
 ### Identify opportunities to improve the design
 
 Even when a layout meets the applicable standards, look for places where
