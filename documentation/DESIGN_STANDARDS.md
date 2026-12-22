@@ -1,15 +1,16 @@
 # NOFO Design Standards
 
 Design and accessibility guidance for published NOFOs: headings, images,
-visual consistency, line breaks, lists, links, and tables, with a checklist to use before
-publishing.
+visual consistency, white space, line breaks, lists, links, and tables. Use the
+checklist to review the final PDF before publishing.
 
 > **About this page**
 >
 > - **Source:** this page reproduces selected guidance from the NOFO design and
 >   accessibility standards set by the HHS Office of Grants, in the Office of the
 >   Assistant Secretary for Financial Resources (ASFR). It is not the official
->   version and doesn't reproduce every standard.
+>   version and doesn't reproduce every standard. The practical review tips
+>   and examples on this page illustrate how to apply the guidance.
 > - **Applying these standards:** check with your agency's grants policy office
 >   for how to follow and comply with them. If needed, refer to the official HHS
 >   Office of Grants *NOFO Design and Accessibility Standards for Fiscal Year
@@ -25,6 +26,7 @@ publishing.
 - [Headings](#headings)
 - [Images](#images)
 - [Visual consistency](#visual-consistency)
+- [White space and readability](#white-space-and-readability)
 - [PDF Contents layout](#pdf-contents-layout)
 - [Line breaks](#line-breaks)
 - [Lists](#lists)
@@ -78,14 +80,44 @@ decorative images and requires alt text. In addition:
 - To add or change the cover image's alt text in NOFO Builder, see
   [TASK-COVER-ALT-TEXT](EDITOR_TASKS.md#task-cover-alt-text).
 
+Check images at the size applicants will see in the PDF. Make sure labels
+are legible and that resizing or cropping hasn't hidden information.
+
 ## Visual consistency
 
-- Keep spacing, type, and color consistent throughout the document.
-- Make links visibly distinct from body text.
-- Make sure branding and logos don't compete with the content.
+Consistent layouts help applicants recognize the same kind of information
+across sections. NOFO Builder applies shared styles automatically. In the
+final PDF, compare similar elements for consistent spacing, type, and color.
 
-NOFO Builder's design system applies consistent styling, so this matters most
-for NOFOs produced outside NOFO Builder.
+- Compare headings at the same level across sections. Check that their size,
+  weight, alignment, and spacing are consistent and that subheadings are easy
+  to distinguish from the headings above them.
+- Check that applicants can tell where a callout ends and the main text resumes.
+  Within a Key dates callout, check that each deadline lines up with the
+  action due on that date.
+- Make links and navigation easy to distinguish from surrounding text. Check
+  that the text and background have enough contrast to read comfortably.
+- Check that meaning is clear without color. For example, if required forms
+  are highlighted, applicants should still be able to tell which forms are
+  required when they print the checklist in black and white.
+- Make sure logos and other branding leave the title and key information
+  easy to find.
+
+## White space and readability
+
+Spacing helps applicants see which instructions belong together. For example,
+a heading should sit closer to the content it introduces than to the end of
+the previous topic.
+
+- Check whether you can scan a list and tell which details belong to each
+  item. Keep a [note](#notes) close to the requirement it qualifies.
+- Read a few lines of body text. If it's hard to find the start of the next
+  line, the text may be too wide. In narrow table columns, check whether
+  frequent wrapping makes it hard to match a form to its instructions.
+- Look at both sides of a page break. A gap at the end of a step can be useful
+  if the next step starts on a fresh page. A similar gap within a step may
+  separate a requirement from its exception. See [when to use a manual page
+  break](NOFO_BUILDER_FAQ.md#when-should-i-add-a-manual-page-break).
 
 ## PDF Contents layout
 
@@ -277,6 +309,10 @@ Check the final PDF against this list.
   ([FAQ: endnotes](NOFO_BUILDER_FAQ.md#endnotes)).
 - Notes are short, start with a bold lead-in and sit outside lists and tables
   ([notes](#notes)).
+- Headings and callouts are easy to distinguish, and links and instructions
+  remain clear without color ([visual consistency](#visual-consistency)).
+- Spacing and line wrapping make it easy to follow list items and table rows
+  ([white space and readability](#white-space-and-readability)).
 - No stranded lines, isolated headings, or excess white space
   ([FAQ: page breaks](NOFO_BUILDER_FAQ.md#when-should-i-add-a-manual-page-break)).
 
