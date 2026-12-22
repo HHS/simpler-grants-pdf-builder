@@ -6,7 +6,7 @@ and [review slice](DESIGN_CANDIDATE_REVIEW.md) now provide integration described
 separately. The limitations below describe this in-memory component alone.
 
 First implementation slice for #1147. This is a pure in-memory rules component,
-not a running agent pilot, authentication layer, persistence adapter or security
+not a running agent, authentication layer, persistence adapter or security
 sandbox. It creates no NOFO record and changes no existing import/editor route.
 
 `nofos/design_candidate.py` holds immutable candidate snapshots and validates
@@ -95,23 +95,20 @@ not supported. Document instructions remain opaque content, not permission.
   that an agent runtime cannot escape a future host.
 - This in-memory component does not render HTML. The separate local host now
   provides revision-bound HTML review. DocRaptor remains disabled in all lower environments.
-  Do not add a local renderer, broker or tunnel. Missing local PDF capability
-  is not a pilot blocker or an acceptance/transfer prerequisite.
+  The [optional offline proof](DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+  runs separately from the in-memory component.
 
 ## Integration status and remaining work
 
-The [local host](DESIGN_PILOT_LOCAL_HOST.md) connects synthetic Word import,
+The [local host](DESIGN_PILOT_LOCAL_HOST.md) connects Word import,
 candidate persistence and revision-bound HTML review. The [candidate-only
 interface](DESIGN_CANDIDATE_INTERFACE.md) adds scoped transport access, and the
 [review slice](DESIGN_CANDIDATE_REVIEW.md) adds findings and warning acknowledgments.
 These contracts own their current capabilities and limits; the pure operation
 component alone does not establish them.
 
-#1147 is closed. Closure does not establish a model runtime, proven runtime
-isolation or production authorization. Complete source fidelity, runtime isolation,
-trusted acceptance/transfer and confirmed discard remain separate capabilities;
-follow the [boundary ADR](../adr/2026-10-20-agent-design-pilot-boundary.md) and the
-current slice guides rather than the original component's future-work list.
+The [operator guide](DESIGN_HANDOFF.md) explains how to import the original
+Word and settings. The agent cannot approve or publish the resulting draft.
 
 ## Checks
 

@@ -1,8 +1,9 @@
 # Design a NOFO locally and import it into Builder
 
-This pilot is for a technical user working in a local Builder checkout.
-It is not a hosted HHS skill. The agent gives you a settings file. **You
-create the editable draft** by importing it with the original Word document.
+Run the design agent in a local Builder checkout. It gives you a settings
+file. **You create the editable draft** by importing that file with the
+original Word document. This workflow requires local development tools.
+It does not retrieve Word files from GrantSolutions or send PDFs back.
 
 ## On your computer
 
@@ -24,7 +25,7 @@ A preview link alone cannot create a draft.
 ## In the receiving Builder, in your browser
 
 1. Sign in and check your group. Open **Import NOFO**. If **Design settings
-   (optional)** is missing, ask the pilot administrator to check access below.
+   (optional)** is missing, ask the Builder administrator to check access below.
    Word alone starts a normal import without your local design.
 2. Select the original Word file and the settings JSON, then choose **Import**.
    Builder reads the Word file again. It checks the source, imported content
@@ -49,11 +50,9 @@ scoped styles from settings, not supplied CSS.
 
 ## Rollout and rollback
 
-Before merging, the release owner must check for active users of the old
-design-file route, outstanding files and signed integrations. Arrange migration
-or defer the cutover if any remain. Old files cannot be imported after this
-change. Keep the original Word sources and regenerate settings. Existing drafts
-and historical records are retained.
+Earlier signed and full-draft files no longer work. If you have one, keep the
+original Word source and regenerate settings. Existing drafts and historical
+records are retained.
 
 Before enabling, record the owner, approved environment and release. Confirm
 the intended users and groups: the old signing configuration and its optional
@@ -72,5 +71,5 @@ Word-only imports and existing drafts intact; it does not restore old routes.
 <a id="receive-signed-image-free-files-in-ordinary-builder"></a>
 
 The [historical handoff guide at 721a1721](https://github.com/HHS/simpler-grants-pdf-builder/blob/721a17212968010efd64d0fc7a6079d9836d60b9/documentation/design-pilot/DESIGN_HANDOFF.md)
-documents the former pilot protocols for interpreting earlier review evidence.
+documents the former transfer protocols for interpreting earlier review evidence.
 It is not an enablement or migration instruction for current Builder.
