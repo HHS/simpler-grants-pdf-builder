@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .content_processing import DEFAULT_NOFO_OPPORTUNITY_NUMBER
 from .document_processing import ProcessedDocumentContent, process_document_content
 from .nofo import (
     add_final_subsection_to_step_3,
@@ -104,7 +105,9 @@ def apply_import_section_defaults(sections):
     add_line_breaks_to_key_dates_values(sections)
 
 
-def create_imported_nofo(*, soup, sections, group, imported_tagline, word_import):
+def create_imported_nofo(
+    *, soup, sections, group, imported_tagline, word_import, design_import=False
+):
     """Create a new NOFO with common import defaults; the caller owns its save."""
     if word_import:
         normalize_fy27_key_facts_spacing(soup, sections)
@@ -125,4 +128,6 @@ def create_imported_nofo(*, soup, sections, group, imported_tagline, word_import
         imported_tagline=imported_tagline,
         word_import=word_import,
     )
+    if design_import and nofo.number and nofo.number != DEFAULT_NOFO_OPPORTUNITY_NUMBER:
+        nofo.short_name = nofo.number
     return nofo
