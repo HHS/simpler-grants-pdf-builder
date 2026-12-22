@@ -41,10 +41,12 @@ A preview link alone cannot create a draft.
    no draft. Check the file pair, then rerun with the receiving release and
    matching import options and group defaults. Do not edit the JSON to bypass a mismatch.
 3. The new draft opens in the editor. Check the title and opportunity number
-   here because the usual confirmation screens are skipped. Compare warnings
-   with the source, resolve **Before publishing** items including broken links,
-   and check the actual PDF in a configured environment. Import is not approval
-   or publication. If interrupted, check **All NOFOs** before trying again:
+   here because the usual confirmation screens are skipped. Builder uses the
+   imported opportunity number as the initial **Short name** when available.
+   You can edit it independently. If it is blank, lists show the title.
+   Compare warnings with the source, resolve **Before publishing** items
+   including broken links, and check the actual PDF in a configured environment.
+   Import is not approval or publication. If interrupted, check **All NOFOs** before trying again:
    a second successful import creates another draft.
 
 The JSON carries presentation settings, not document text or image files.

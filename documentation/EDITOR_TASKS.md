@@ -1231,7 +1231,9 @@ Otherwise use the original. Review without resaving the file.
 3. Select **Import**. The editable draft opens in your current Builder group.
    Check the title and opportunity number in the editor. This import goes
    straight to the draft instead of asking you to confirm them on separate
-   screens. Review import warnings against Word, resolve **Before publishing**
+   screens. When available, the opportunity number fills **Short name** once.
+   You can change the short name without changing the public title or number.
+   Review import warnings against Word, resolve **Before publishing**
    items and check the final PDF where configured. Nothing is published.
 
 If Builder can't match the files, no draft is created. Check that the Word file

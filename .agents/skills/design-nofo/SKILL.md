@@ -38,6 +38,10 @@ Start with that file. From the Builder checkout, run:
 python3 scripts/design_nofo.py start --source "/absolute/path/to/source.docx"
 ```
 
+New local candidates and new drafts imported with design settings use the
+Word opportunity number as the initial short name when available. Builder
+derives it during import. Do not add a short name to the settings JSON.
+
 The launcher uses the checkout's existing development dependencies, imports
 into a fresh private local workspace, and returns a run path and review link.
 Use the receiving Builder release in the local checkout when it is known.
