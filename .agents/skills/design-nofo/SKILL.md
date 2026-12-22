@@ -17,6 +17,16 @@ requires a separately controlled workspace, use an operator-provided scoped
 candidate connection instead; never request their browser credentials. Don't
 run against a deployed Builder.
 
+## Design objective
+
+Help applicants scan the NOFO, understand requirements and navigate the
+application process. Use the [NOFO Design Standards](../../../documentation/DESIGN_STANDARDS.md)
+to evaluate clarity, accessibility and visual consistency. Look for ways to
+make tasks easier even when the layout meets the standards.
+
+Preserve the author's intent, content and document structure. Keep the
+existing agency branding unless the user requests a supported change.
+
 ## Start from Word
 
 From the Builder checkout, run:
@@ -44,8 +54,23 @@ provided an existing scoped connection, use the equivalent routes in the
 
 1. **Inspect before choosing controls.** Run `read --run <run> --out <run>/before.json`
    and `html --run <run> --revision <revision-from-read> --out <run>/before.html`.
-   Follow any brief. Otherwise review the whole document as an applicant:
-   can you find deadlines, distinguish the hierarchy and follow requirements?
+   Follow the user's brief and respect its scope. For “Design my NOFO,”
+   review the entire document before choosing changes. Follow the
+   [design and accessibility review process](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#review-design-accessibility).
+
+   - **Navigation.** Follow the applicant's path from eligibility and deadlines
+     through preparing and submitting the application.
+   - **Hierarchy.** Can applicants distinguish headings, subheadings and body text?
+   - **Spacing.** Does white space group related instructions and separate topics?
+   - **Tables and lists.** Can applicants follow rows, columns, nested requirements
+     and continuation text without losing their place?
+   - **Callouts and notes.** Can applicants tell which requirement a warning
+     or exception qualifies?
+   - **Consistency.** Compare similar elements across sections for differences
+     that could confuse applicants.
+   - **Pagination.** When print evidence is available, check whether page
+     breaks keep related instructions and exceptions together.
+
    Compare the Word outline, contents and section openers with the ordered
    `navigation` labels from `read` (or inspect HTML on older versions).
    If the Word source isn't available, use the candidate and its HTML,
@@ -61,20 +86,40 @@ provided an existing scoped connection, use the equivalent routes in the
    someone's behalf. A scoped connection alone doesn't provide this command.
    Markup alone cannot establish visual fit. Flag import warnings or missing
    content separately; never rewrite the source to make it fit.
-2. **Choose the smallest justified change.** Identify the location, observed
-   problem or requested outcome, and how you'll verify improvement. If none
-   is justified, export the unchanged revision. Don't infer layout defects from
+
+2. **Identify and address meaningful improvements.** Use the
+   [guidance on choosing a response](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#review-triage)
+   for each finding. Identify the location, the effect on applicants or
+   requested outcome, a supported adjustment and how you'll verify it.
+
+   Address opportunities throughout the agreed scope. Try alternative layouts
+   where they could help, using the simplest supported adjustment for each
+   improvement. Preserve what works well. Avoid changes based only on personal
+   preference. If no change is justified, export the unchanged revision.
+
+   Don't infer layout defects from
    content length or structure alone. Only adjust pagination on explicit request
    or evidence from a matching print proof or Builder PDF; HTML cannot verify page flow.
    Run `capabilities --run <run> --out <run>/catalog.json`. Use
    `proposal_operations` for the full batch vocabulary, not the narrower direct
    `operations` list. Check live `proposal` targets, choices and current values.
    Prefer native controls to scoped styles. Bundled cover images are preview-only.
+
 3. For changes, use the live catalog and the [proposal format](../../../documentation/design-pilot/DESIGN_CANDIDATE_INTERFACE.md#preview-and-apply-a-batch).
    Run `preflight --run <run> --proposal <run>/proposal.json --out <run>/preview.json`.
-   Compare the preview with the baseline at the affected location and nearby.
-   Check every element affected by a shared setting. If an unsolicited change
-   doesn't demonstrably help, discard the preview. Don't silently drop requests.
+   Follow the [verification guidance](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#review-follow-through).
+   Compare the preview with the baseline under the same viewing conditions.
+   Repeat the applicant's task. For example, if a wider column makes form
+   names easier to scan, check that the due dates still fit beside them.
+   Check nearby content and every element affected by a shared setting.
+   Confirm that content, hierarchy and relationships are intact. Repeat
+   affected accessibility checks where supported.
+
+   Revise or discard unsolicited changes that don't demonstrably help or
+   cause a worse problem elsewhere. If a requested change raises a concern,
+   explain the tradeoff and offer a supported alternative when available.
+   Don't silently drop requests.
+
    If `design_export.ready` is false, address the blocker before applying.
    Run `apply --run <run> --proposal <run>/proposal.json --preview <run>/preview.json --out <run>/saved.json`
    with the exact proposal, then fetch `html` at the saved revision. Confirm
@@ -152,8 +197,10 @@ export is rejected or an operator supplied only a scoped connection, say
 there is no file and offer the preview without implying otherwise.
 
 Offer the temporary local review link separately. Mention significant changes
-and import warnings. Say whether local pagination was checked and what remains
-for final PDF review. Don't include the
+and import warnings. Explain how significant design changes improve the
+applicant's experience. If no changes were warranted, briefly explain what
+you reviewed and why the existing design works well. Say whether local
+pagination was checked and what remains for final PDF review. Don't include the
 login note in the initial response. If the user asks how to sign in, point
 to the note on their computer without showing credentials. Keep the
 candidate unaccepted and the preview available; stopping it does not remove
