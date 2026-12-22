@@ -1220,7 +1220,7 @@ did not generate or verify PDFs.
 
 ### TASK-DESIGN-HANDOFF — Import a reviewed design file
 
-An administrator must enable the pilot and grant the design handoff permission.
+An administrator must enable design settings import and grant you the design handoff permission.
 Keep the original Word file with its [design settings download](design-pilot/DESIGN_HANDOFF.md).
 
 1. Open **Import NOFO**.
@@ -1239,10 +1239,13 @@ group defaults. To import without the design, choose only the Word file.
 
 <a id="synthetic-local-design-pilot"></a>
 
-## Local design pilot
+<a id="local-design-pilot"></a>
 
-These tasks apply only to the isolated local profile, not a deployed Builder
-or an ordinary NOFO.
+## AI-assisted NOFO design
+
+Start with a Word document on your computer. The agent creates a settings
+file. You choose when to [import both files into NOFO Builder](#task-design-handoff--import-a-reviewed-design-file).
+You can skip local acceptance. Review the editable draft and final PDF in Builder.
 See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
 
 ### TASK-DESIGN-PILOT-FROM-WORD: Ask an agent to design a Word document
@@ -1355,7 +1358,7 @@ the candidate, reopen its current review page first. Keep this download with
 the original Word file. Downloading does not approve, transfer, or publish
 the design.
 
-If the error says the candidate's content changed outside the pilot, ask the
+If the error says the candidate's content changed outside the local design workflow, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
 Returning to the candidate or uploading the same file will not repair it. The
 developer must remove the affected candidate and its associated NOFO before you
@@ -1379,7 +1382,7 @@ database or the source documents it contains.
 
 ### TASK-DESIGN-PILOT-ACCESS: Manage access to one design candidate
 
-**Starting point:** **Review design candidate** on the isolated local pilot,
+**Starting point:** **Review design candidate** on the isolated local workspace,
 signed in as that candidate's owner. This action
 does not configure or start an agent runtime.
 
@@ -1410,7 +1413,7 @@ publish or discard a design. See the [interface protocol and limits](design-pilo
 
 ### TASK-DESIGN-PILOT-FINDINGS: Review findings on a design candidate
 
-**Starting point:** **Review design candidate** in the isolated local pilot,
+**Starting point:** **Review design candidate** in the isolated local workspace,
 signed in as the candidate owner. Reviewing a finding is not acceptance,
 rejection or deletion.
 

@@ -1,8 +1,12 @@
-# Agent design pilot: initial rule and baseline contract
+<a id="agent-design-pilot-initial-rule-and-baseline-contract"></a>
 
-Proposed analysis for #902/#1146, based on main at `5fe16ad6`. This is not an
-implemented skill, completed manual baseline or release approval. Environment
-choices and the accepted synthetic-proof direction are in the [ADR](../adr/2026-10-20-agent-design-pilot-boundary.md).
+# Original design rules and baseline proposal
+
+> **Historical proposal for #902 and #1146.** This plan used Builder at
+> `5fe16ad6`. Its acceptance and transfer requirements do not apply to the
+> [current Word and settings workflow](DESIGN_HANDOFF.md). See the
+> [workflow decision](../adr/2026-10-20-agent-design-pilot-boundary.md)
+> for what changed. The proposed measurements below are not completed results.
 
 ## Keep the first slice small
 
@@ -15,7 +19,7 @@ in a prompt, invent missing content or silently repair unsupported structures.
 Do not create another comprehensive standards registry: the sources below retain
 their current authority and limitations.
 
-| Stable pilot rule | Classification | Allowed action / exit evidence | Existing source |
+| Design rule | Classification | Allowed action / exit evidence | Existing source |
 | --- | --- | --- | --- |
 | DESIGN-001: establish imported baseline | Escalate unexplained differences | Account for source-to-import differences with applicable import rules; unexpected loss blocks acceptance | [IMPORT_RULES](../IMPORT_RULES.md), [DOCUMENT_PROCESSING](../DOCUMENT_PROCESSING.md) |
 | DESIGN-002: theme and cover | Presentation when supplied preference is unambiguous; otherwise confirm suggestion | Use declared theme/cover choices; never invent branding or a cover image. Record rendered-cover evidence for validation; user preview choice follows DESIGN-008 | [TASK-THEME](../EDITOR_TASKS.md#task-theme) |
@@ -140,16 +144,3 @@ review and separate configured-environment PDF engineering evidence are still
 work to do. Local output must not be described as PDF-pagination-verified or
 PDF-layout-optimized. No timing, cost savings or
 design quality measurement has been claimed from this documentation investigation.
-
-## Next implementation contracts
-
-#1145 owns the maintained Mermaid workflow in the ADR; implementation issues
-reference that diagram rather than create competing copies. #1147 implements
-candidate staging and declared tools; #1148 implements the Builder review page,
-findings, targeted corrections, optional HTML viewing and disabled local PDF
-controls; #1149 owns
-the trusted acceptance/production-transfer contract and its detailed implementation;
-#1150 owns confirmed discard; #1151 measures the complete loop. Reuse prior immutable-snapshot,
-expected-before and human-decision patterns after checking them against current
-Builder. Do not bring editorial-coaching prompts or an entire stale fork into
-the design pilot.

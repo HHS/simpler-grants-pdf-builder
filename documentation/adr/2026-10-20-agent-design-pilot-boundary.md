@@ -1,15 +1,18 @@
-# Human-initiated design pilot boundary
+<a id="human-initiated-design-pilot-boundary"></a>
 
-## December 2026: Word plus settings for the editable-draft pilot
+# AI-assisted NOFO design
 
-Proposed in #1520 for #902 and #1145. This changes the delivery decision,
-not operating approval. The October proof below described accepting a local
-candidate and transferring that exact record. For this pilot **the result
-is an editable draft, not an accepted design**. The authorized human chooses
-whether to create it in the receiving Builder. Local acceptance remains a
-separate local record, neither a prerequisite nor proof of receiving approval.
+<a id="december-2026-word-plus-settings-for-the-editable-draft-pilot"></a>
 
-Why: copying a whole draft required the receiver to interpret exported HTML
+## December 2026: Import Word and design settings as an editable draft
+
+Implemented in [#1520](https://github.com/HHS/simpler-grants-pdf-builder/pull/1520) for #902 and #1145.
+The October workflow transferred an accepted local candidate. Today an
+authorized user imports the original Word file and design settings to create
+**an editable draft**. Local acceptance is optional and does not approve the
+draft in the receiving Builder.
+
+Copying a whole draft required the receiver to interpret exported HTML
 even when its own Word importer had produced it. Reusing the normal importer
 keeps Word authoritative for content. The tradeoff is that the operator needs
 both files and may need to rerun the design after import behavior changes.
@@ -86,7 +89,7 @@ No option removes the need for human review, version binding or operating rules.
 
 The [October diagram](https://github.com/HHS/simpler-grants-pdf-builder/blob/85f52d980dbb3e0a51ef77208e7ffa8429aad372/documentation/adr/2026-10-20-agent-design-pilot-boundary.md#proposed-data-flow)
 describes the earlier trusted-transfer proposal. The diagram above replaces
-it for the editable-draft pilot. Announcement Services delivery remains
+it for editable drafts. Announcement Services delivery remains
 separate under #950.
 
 ## Minimum capability boundary
