@@ -29,6 +29,24 @@ Preserve the author's wording, intent, reading order and relationships.
 Restore structure only where the evidence below supports it. Keep the
 existing agency branding unless the user requests a supported change.
 
+## Decide when to make a change
+
+Minimize the total work needed to finish the NOFO in Builder.
+Review the whole agreed scope even when only a few changes are warranted.
+
+- **Before import**, correct clear structure in a permitted copy and verify
+  the repair survives import. Favor layout choices that will still help after
+  edits, such as giving long form names room beside their deadlines.
+- **For human review**, leave uncertain relationships intact. Give the editor
+  the location, evidence and specific decision needed. Only pause the run
+  when that decision blocks a safe import or the requested work.
+- **After subsection edits**, the editor checks final links, tables and page
+  flow in Builder. If text, lists or tables will change, keep standard and
+  intentional breaks and defer discretionary ones unless specifically requested.
+  Flag a Word break that did not carry over. Check whether the heading still
+  needs it after editing.
+  Even a matching proof describes only that revision.
+
 ## Start from Word
 
 For a local Word run, record the supplied file's SHA-256 before editing.
@@ -108,6 +126,12 @@ provided an existing scoped connection, use the equivalent routes in the
    from Word to imported HTML. Check nested lists, table groups, headings,
    callouts and contacts even when the diagnostics pass. Flag conflicting
    scores and funding figures with both locations, even if totals agree.
+   Trace each suspected sublist from its lead-in to the next peer. Compare
+   markers, indentation and meaning with the actual nested HTML. Check for
+   split sentences across paragraphs, cells and repeated header rows. A
+   lowercase fragment can continue an earlier sentence. Use the
+   [examples and limits](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-structure-checks)
+   to decide when to join text. Never guess which outcomes apply to a component.
    Follow the [copy procedure](#correct-a-word-copy) for clear formatting
    repairs. For an operator-supplied candidate, a settings-only brief or an unavailable
    source, stay within the candidate controls and report outstanding repairs.
@@ -122,9 +146,10 @@ provided an existing scoped connection, use the equivalent routes in the
    improvement. Preserve what works well. Avoid changes based only on personal
    preference. If no change is justified, export the unchanged revision.
 
-   Don't infer layout defects from
-   content length or structure alone. Only adjust pagination on explicit request
-   or evidence from a matching print proof or Builder PDF; HTML cannot verify page flow.
+   Don't infer layout defects from content length or structure alone.
+   Keep page flow provisional when edits are pending. For stable content,
+   adjust pagination only on explicit request or evidence from a matching
+   print proof or Builder PDF. HTML cannot verify page flow.
    Run `capabilities --run <run> --out <run>/catalog.json`. Use
    `proposal_operations` for the full batch vocabulary, not the narrower direct
    `operations` list. Check live `proposal` targets, choices and current values.
@@ -208,7 +233,7 @@ Distinguish intentional section openers from defects. Record page and symptom.
 
 At page turns, check whether a requirement is separated from a warning,
 exception or instruction applicants need to act on it. Preserve groups that
-already work. Try moving related content together, but reject a cleaner page
+already work. When pagination is in scope, try moving related content together. Reject a cleaner page
 if it creates a worse interruption elsewhere.
 
 Before applying a proposal, repeat the command with `--proposal <run>/proposal.json`
@@ -270,6 +295,14 @@ When returning a copy, explain that the earlier original will fail the
 match and resaving the copy can also break it. Don't change the receiver's settings.
 If Builder reports import drift, rerun against its release with the exact
 Word file intended for import.
+
+Keep the handoff short. Group significant findings under **Completed before
+import**, **Review in NOFO Builder** and **Check in the final PDF** as applicable.
+Put decisions that affect requirements first within each group. Name the
+subsection and what to check, so the editor can find it after pages move.
+Distinguish verified changes from suggestions. Leave the
+[post-import review](../../../documentation/EDITOR_TASKS.md#design-post-import-review)
+to the editor. Do not connect the local skill to a deployed Builder.
 
 Offer the temporary local review link separately. Mention significant changes
 and import warnings. Explain how significant design changes improve the

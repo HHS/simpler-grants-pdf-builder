@@ -119,6 +119,21 @@ the previous topic.
   separate a requirement from its exception. See [when to use a manual page
   break](NOFO_BUILDER_FAQ.md#when-should-i-add-a-manual-page-break).
 
+### When to adjust page breaks
+
+Finish subsection edits before fine-tuning page breaks. Restoring nested
+lists or separating paragraphs can add lines and move every later page.
+Keep deliberate step openers. Flag likely trouble spots by heading while
+the text is changing, then check the current PDF in reading order.
+
+For example, if a component label sits alone at the foot of a table, check
+the next page for its first instruction and the correct column headers.
+Keep scoring criteria with their point values where possible. Try the
+smallest adjustment that helps applicants follow the requirement. Preview
+again, checking both sides of the break, subsequent pages and Contents.
+Undo a change that causes a worse split elsewhere. Never insert blank
+paragraphs or duplicate header rows to force a particular page layout.
+
 ## PDF Contents layout
 
 This is a NOFO Builder layout pattern for eligible FY27 portrait PDFs. When

@@ -110,6 +110,35 @@ is already correct and Builder loses information, record an import finding.
 | Joined text and spacing | Check multi-paragraph cells for joined sentences, callouts for a distinct existing label and contacts for a readable name, phone and email. Keep separate contacts distinct. Use line breaks within one contact block and preserve email links. |
 | Writer material and placeholders | Search applicant-facing output for instruction boxes, template prompts and visible formatting tokens. Identify the affected section and ask the writer to resolve any remaining material. Keep surrounding applicant requirements intact. |
 
+#### When Word formatting and meaning disagree
+
+Word styles describe how the author formatted the file. Check whether the
+import preserves what the applicant needs to do. Compare these examples
+with similar passages throughout the agreed scope.
+
+- **Lists.** “Identify both partners” followed by two indented organizations
+  and then “Name a project lead” gives a parent, two children and a new peer.
+  Word can restart numbering for every item or use different symbols and
+  indents at the same list level. Inspect the effective numbering definitions
+  and paragraph overrides. Verify the two children are inside the parent’s
+  list item in HTML and the next task is outside it. Indented prose with
+  numbering turned off may be a continuation. A colon or indent alone is
+  insufficient reason to add bullets.
+- **Fragments.** Read across a paragraph boundary before capitalizing or
+  adding punctuation. A detached “(for example, a letter of support).”
+  can finish the previous instruction. Join a clear continuation only within
+  the same item or cell, preserving links, emphasis and distinct paragraphs.
+  Recheck the full sentence in reading order after import.
+- **Tables.** Distinguish a repeating header property from a copied header
+  row interrupting a sentence. Compare the same column above and below it.
+  Flag any repair that would delete source text or move requirements between
+  cells. If two activities share a row, check the detailed requirements for
+  an explicit mapping. When ownership remains unclear, ask which outcomes
+  apply to each activity, including any shared ones. Preserve reporting marks.
+- **Links.** Compare the whole visible reference, including its final digits,
+  with Word and the destination. A working link can still display the wrong
+  section number. Flag a mismatch for the writer without changing policy text.
+
 Flag apparent inconsistencies for the writer when the same information is
 presented twice. Match the same part, units and period before comparing.
 For example, the summary and detail can both total 40 if one assigns 10
