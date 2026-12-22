@@ -50,7 +50,17 @@ environment; it doesn't install dependencies.
 The skill saves design settings in a local output folder and can separately
 return the localhost HTML review link. **Download design settings** creates
 the same artifact, and the file survives stopping the preview server. Keep
-the original Word file with it for [import into Builder](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
+the exact Word file from the final run (the corrected copy if supplied)
+with it for [import into Builder](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
+
+To practice a repair, duplicate the practice file above. In the duplicate,
+change just the Eligibility heading to Normal, keeping the text. Ask the
+agent to restore its heading level to match Program description. Compare
+the first import with the fresh import of the corrected copy. Eligibility
+should appear once as a navigable subsection, with its paragraph intact.
+Check that the duplicate has not changed and that the exported JSON's
+`source_sha256` matches the returned copy. Repeat with “settings only”
+on the unmodified practice file and verify the settings match that file.
 
 To use the optional preview, sign in using the local login note if prompted.
 The server stops after an hour, or on `python3 scripts/design_nofo.py

@@ -1221,10 +1221,12 @@ did not generate or verify PDFs.
 ### TASK-DESIGN-HANDOFF — Import a reviewed design file
 
 An administrator must enable the pilot and grant the design handoff permission.
-Keep the original Word file with its [design settings download](design-pilot/DESIGN_HANDOFF.md).
+Keep the [design settings](design-pilot/DESIGN_HANDOFF.md) with the exact Word
+file used for export. If the agent supplied a corrected copy, use that copy.
+Otherwise use the original. Review without resaving the file.
 
 1. Open **Import NOFO**.
-2. Under **Select NOFO file**, choose the original Word file. Under
+2. Under **Select NOFO file**, choose the matching Word file. Under
    **Design settings (optional)**, choose the Builder JSON.
 3. Select **Import**. The editable draft opens in your current Builder group.
    Check the title and opportunity number in the editor. This import goes
@@ -1232,10 +1234,11 @@ Keep the original Word file with its [design settings download](design-pilot/DES
    screens. Review import warnings against Word, resolve **Before publishing**
    items and check the final PDF where configured. Nothing is published.
 
-If Builder can't match the files, no draft is created. Choose the original
-Word file, or use the receiving build or release in the error details to
-rerun the design. If the builds match, check the Word import options and
-group defaults. To import without the design, choose only the Word file.
+If Builder can't match the files, no draft is created. Check that the Word file
+and JSON came from the same run and neither was resaved. If necessary,
+rerun the design using the receiving release shown in the error details.
+If the builds match, check the Word import options and group defaults.
+To import without the design, choose only the Word file.
 
 <a id="synthetic-local-design-pilot"></a>
 
@@ -1258,7 +1261,10 @@ It can return unchanged settings if it finds no clear improvement.
 With [offline print review](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
 configured, the agent can check local pagination before and after edits.
 Otherwise it continues with HTML. Always review the final PDF in Builder.
-Keep the exported design settings with the unchanged Word document.
+The agent can restore clear formatting in a separate Word copy and check
+that the changes survive a fresh import. Review the change summary and
+any questions about wording or conflicting values. Keep the matching
+Word file with the settings. Ask for “settings only” to skip Word edits.
 If blocked, the agent reports why and can leave a local preview.
 That preview is not a file you can import.
 [Import both files as an editable draft](#task-design-handoff--import-a-reviewed-design-file)

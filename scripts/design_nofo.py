@@ -267,7 +267,7 @@ def start(args):
     ):
         raise Done(
             f"Expected a readable .docx up to {limits['WORD_UPLOAD_BYTES'] // limits['MIB']} MiB.",
-            "Pass the original Word file with --source.",
+            "Pass the Word file for this run with --source.",
             2,
         )
     if any(
@@ -502,7 +502,7 @@ def save_design_file(args, root, data):
     output(
         status="design settings ready",
         design_file=str(out),
-        next_step="In Builder’s Import NOFO screen, select the original Word file and these settings.",
+        next_step="In Builder’s Import NOFO screen, select the Word file used for this run and these settings.",
     )
 
 
