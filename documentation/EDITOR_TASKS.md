@@ -114,6 +114,7 @@ is needed, contact the SimplerNOFOs team.
 
 **Notes**
 
+- To prepare a review copy without creating a draft, see [Prepare for clearance](#task-prepare-clearance).
 - If you only need readability scores, use the **Readability Checker** link
   above the import field when available. See [Check Word or PDF
   readability](#task-readability-upload).
@@ -1146,6 +1147,33 @@ manual checkpoint. Historical results remain available after measurement-version
 changes; compare version/profile information before treating a score difference
 as a content change. Automatic saves are best effort: an import or download can
 succeed even if metrics could not be saved. See [readability metrics](readability/READABILITY_METRICS.md).
+
+<a id="task-prepare-clearance"></a>
+
+### TASK-PREPARE-CLEARANCE — Prepare a Word NOFO for HHS and OMB review
+
+**Starting point:** Signed in as a superuser while the [clearance pilot](DOCX_EXPORT.md#prepare-for-clearance-pilot) is on.
+
+One upload gives you a review copy and the clearance readability metrics for
+your full NOFO. You don’t need to run the Readability Checker separately.
+
+1. Open **Menu → Clearance**. Review **How we handle your document**
+   and follow your agency’s rules for sharing drafts. Choose a finished FY27 Word NOFO
+   or a GrantSolutions Announcement Module Word export (`.docx`, up to 15 MB).
+2. Select **Prepare for clearance**. Check the opportunity name and number,
+   the four metrics, omitted sections, flagged sections and missing language.
+   If **Items to review** appears, compare the listed items with your original.
+   You can still download the copy. A partial match stays in the
+   copy for review when Builder can preserve the full text.
+3. Select **Download for Clearance** in production or **View HTML** in dev.
+   Check the copy before sharing. Unflagged text isn’t necessarily approved.
+   This does not replace the official NOFO Summary Template, send anything
+   to reviewers or add a draft to **All NOFOs**.
+4. If Word generation fails, close the message and retry the download on
+   the results page. After one hour, select **Prepare another NOFO** and
+   choose the file again. For import errors, follow the correction steps
+   and retry with the corrected file. If Builder cannot preserve your
+   program text or the service is unavailable, use the support link.
 
 <a id="task-readability-upload"></a>
 

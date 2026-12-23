@@ -19,6 +19,63 @@ Full-document Word downloads use `generate_docx_download_response` in [`nofos/bl
 
 Each export template wraps the document in `<div id="download_target">`. GrabzIt converts only that element (`targetElement = "#download_target"`), so the page header, navigation and buttons are left out of the Word file.
 
+### Prepare for clearance pilot
+
+[Prepare for clearance](EDITOR_TASKS.md#task-prepare-clearance) is a separate
+entry point, not a switch for saved NOFO exports. Verify the active policy
+slots and variants against approved language and install the pinned metrics
+package. The public FY27 data module is empty. Confirm approved references
+in the target database. Production blocks demo references (`DEMO-`),
+including a mix of demo and real data. Confirm the reference set with its
+owner rather than deleting records to bypass the check. Only a fixed whole-subsection match permits omission, even if the same
+slot has other variants. For phrase or placeholder matches, keep the full
+subsection, identify it in both summaries and exclude it from the omission
+count. Stop if the template cannot preserve that body. Saved exports are unchanged.
+
+Enable `HHS_NOFO_CLEARANCE_PILOT_ENABLED` in Constance (default off)
+only for a supervised superuser pilot. Leave `HHS_NOFO_POLICY_EXPORT_ENABLED`
+unchanged. Turn the pilot off to hide the link and block direct GETs and POSTs,
+including forms already open. No restart is needed.
+
+`nofos:prepare_clearance` accepts a single Word file up to 15 MB. The upload
+page explains that the first page of the Word review copy includes the
+clearance metrics from the same upload. Builder uses the normal
+Word parser and temporarily creates the related objects in a transaction,
+then rolls back before conversion. There is no saved draft or readability
+checkpoint. Missing opportunity names or numbers stop the upload rather
+than exporting provisional identifiers. The review copy carries warnings
+about retained boxes, list numbering and Word formatting. The summary measures the imported NOFO before omissions using
+the existing clearance fields (including Reading Ease, not the standalone
+report's words per sentence). The pilot requires all four values and configured
+standard language. Only recognized matches are abbreviated.
+
+The results page presents the Word summary’s metrics, optional warnings and
+policy findings in a single column. The **Items to review** warning appears
+only on the results page. The same findings appear under **Check against
+the original Word document** in the Word copy. The download button and **Prepare another
+NOFO** link share the [responsive action row](UI_PATTERNS.md#standalone-results-pages-and-actions)
+used by the Readability Checker. The web layout leaves the Word summary’s
+heading styles, policy status labels and page break unchanged. The results
+page uses plain-language labels for changed, older and missing wording. Its hidden
+form field holds the compressed review HTML, signed (not encrypted) for this
+login and environment for one hour. Treat it like the document: never log or
+share it. Responses are marked no-store. No draft or server-side report cache
+is needed across workers. Preparation stops if the signed copy cannot fit the
+request body limit. Each download POST checks access and environment again;
+the Word dialog allows retry without repeating import. An invalid or expired
+copy requires fresh preparation.
+
+Dev (`ENVIRONMENT=infra-dev` or `dev`) and local debug show the rendered
+HTML only. Production (`prod`) requires the existing allowed host and credentials.
+The pilot sends **the entire abbreviated review HTML**, including program
+content and the export stylesheet, directly to GrabzIt using
+`generate_html_docx_download_response`. Unlike saved NOFO exports, it sends
+no session cookies or callback URL. The provider may cache the DOCX.
+Optional download accounting uses `nofo_clearance` without a saved NOFO.
+
+Before expanding access, confirm the disclosure wording and retention
+practices with the appropriate stakeholders. Follow the [pilot verification steps](review-evidence/1544/README.md).
+
 ### Readability metrics reports
 
 The Readability Checker’s **Download Word** action and the NOFO Builder
@@ -260,6 +317,9 @@ Any change to these files triggers the check:
 - `nofos/nofos/readability_word_export.py`
 - `nofos/composer/templates/composer/composer_export.html`
 - `nofos/composer/templates/composer/writer/docx_export.html`
+- `nofos/nofos/templates/nofos/clearance_document.html`
+- `nofos/nofos/templates/nofos/prepare_clearance.html`
+- `nofos/nofos/templates/nofos/includes/nofo_export_clearance_summary.html`
 - `nofos/nofos/templates/nofos/includes/nofo_export_document.html`
 - `nofos/nofos/templates/nofos/nofo_export.html`
 - `nofos/nofos/templatetags/truncate_anchor_links_for_docx.py`

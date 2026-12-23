@@ -3,21 +3,23 @@
   method="post"
   action="{{ action_url }}"
   class="docx-download-form{% if form_classes %} {{ form_classes }}{% endif %}"
-  {% if readability_metrics %}
+  {% if clearance_report %}
+  data-clearance-report
+  {% elif readability_metrics %}
   data-readability-word-report
   data-readability-expired-message="{% if metrics_panel %}Close and reopen Readability metrics to refresh the results. Then select Download metrics as Word.{% else %}Select Analyze another document and upload your file again. Then select Download Word.{% endif %}"
   {% endif %}
   {% if metrics_panel %}data-readability-word-export hidden{% endif %}
 >
   {% csrf_token %}
-  {% if readability_metrics %}
+  {% if readability_metrics or clearance_report %}
   <input type="hidden" name="report" value="{{ report_token }}">
   {% else %}
   <input type="hidden" name="export_action" value="{{ export_action|default:"download" }}" />
   {% endif %}
   <button
     type="submit"
-    class="usa-button{% if not primary %} usa-button--outline{% endif %}{% if not readability_metrics %} font-sans-2xs text-normal inline-block{% endif %}"
+    class="usa-button{% if not primary %} usa-button--outline{% endif %}{% if not readability_metrics and not clearance_report %} font-sans-2xs text-normal inline-block{% endif %}"
     aria-controls="docx-modal{{ id_suffix }}"
     {% if aria_label %}aria-label="{{ aria_label }}"{% endif %}
     data-open-modal
@@ -78,6 +80,7 @@
           <p class="text-red" data-docx-error-text>
             Something went wrong generating the document.
           </p>
+          {% if clearance_report %}<p><a href="mailto:simplerNOFOs@agile6.com">Contact Builder support</a></p>{% endif %}
         </div>
       </div><!-- end of docx-modal-body -->
 
