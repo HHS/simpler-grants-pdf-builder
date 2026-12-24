@@ -210,6 +210,22 @@ Use the actual import as the baseline. Check the following outcomes.
 | Settings only | Repeat the review case with Word edits excluded. Verify the original digest, outstanding issues and absence of a corrected copy. |
 | All cases | Fail on changed required headings, lost content, repeated warnings for verified fixes, guessed relationships, unsolicited discretionary breaks or mismatched settings. Record unavailable checks separately. |
 
+Spot-check the [guide exceptions](../QUALITY_REVIEW_AND_TRIAGE.md#guide-exceptions-for-word-review)
+on separate fictional copies with confirmed guide context. Keep other
+content identical where possible.
+
+- Compare a blank metadata author field and an underscore-only H1 after
+  Step 1 in SAMHSA and a non-SAMHSA guide. Only SAMHSA skips the metadata
+  warning and permits divider repair if navigation is affected. Move the
+  divider before Step 1 and verify it stays intact.
+- In HRSA Construction, verify correctly imported H1 step titles generate
+  no repair. Check the actual outline for missing steps.
+- Compare a CDC/DGHT editorial table and preamble image with a substantive
+  table and informational image after Step 1. Verify no editorial caption
+  request, no alt warning for removed scaffolding and no suppression of
+  missing alternatives in the applicant content. Preserve heading case in
+  the step-structured example.
+
 For each version, compare the imported draft with the editor's final draft
 after the same editing tasks. Count distinct manual corrections still needed
 for content integrity, structure, accessibility and layout. Also count edits

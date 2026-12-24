@@ -154,6 +154,38 @@ Mark anything unavailable unverified. Never treat silence as a pass.
    and pending revisions still need review. Mark unverifiable checks as
    such. When import fails, follow the skill's import recovery instructions.
 
+##### Guide exceptions for Word review
+
+Apply these limits to the checks below before editing or reporting. The
+scanner only locates candidates. Use the source template and confirmed
+OpDiv to identify the guide. Never infer it from an incidental agency
+mention or ask for a new input. If uncertain, skip guide-specific edits
+and report only demonstrated problems. These limits do not authorize
+deleting preambles or adding agency-specific content.
+
+- **SAMHSA.** Skip readiness warnings for missing, blank or placeholder
+  metadata author, subject and keywords, including duplicate warnings
+  from the placeholder check. Still flag loss of a supplied value on
+  import. The divider repair applies only to SAMHSA top-level Word H1
+  paragraphs made solely of underscores and whitespace after the first
+  H1 beginning “Step 1:” (case-insensitive). Preserve all earlier dividers
+  and leave other guides' dividers alone.
+- **HRSA.** In BHW, BPHC, Construction, MCHB and R&R guides, multiple
+  Word H1 step titles alone do not indicate a problem. Verify the imported
+  hierarchy and navigation before recommending any repair.
+- **Heading case.** Skip general case normalization in step-structured
+  sources with a Word H1 beginning “Step N:” (where N is a number) or
+  “Contacts”, including CDC/DGHT layouts. Elsewhere exempt headings with
+  the standalone acronym CDC or “CDC-funded”, even outside CDC documents.
+  Preserve official forms, laws, systems and Indigenous proper names.
+- **CDC.** Exempt editorial tables whose first cell begins CDC/DGHT or
+  CDC/DGHP from caption requests. For CDC standard, research, DGHT and
+  DGHP guides, exclude editorial preamble images before the Word heading
+  “Step 1: Review the Opportunity” from missing-alt findings only when
+  confirmed absent from applicant output. Without the boundary, inspect
+  all images. Review any applicant-facing table or image that survives
+  import for accessibility.
+
 **Corrections in a separate copy**
 
 Use the skill's [copy procedure](../.agents/skills/design-nofo/SKILL.md#correct-a-word-copy).
@@ -178,7 +210,7 @@ intact. Check the saved copy and the fresh import against the original.
 | Existing table captions | Check exemptions and rendered associations first. If the caption is already clear and correctly associated, leave it alone. Otherwise format an existing unambiguous caption as a bold paragraph immediately above its table. Preserve its wording and any descriptive heading. Verify the caption stays with the correct table. Never invent a label. |
 | Tagline | Place a detached, uniquely identified tagline in its matching Step 1 Basic information slot. Keep the source template's label or heading form. Strip only confirmed template wrapper quotes around the entire value. Preserve quotations in the message. Verify one correct extracted value and no lost surrounding text. |
 | Orphaned Footnotes heading | Remove only an empty redundant Footnotes section heading after checking all note parts, references, following content, anchors and navigation. Keep any referenced heading and any heading introducing content. Verify note counts and return links. |
-| Decorative dividers | For a confirmed divider made only of repeated lines or underscores, change the heading to a normal paragraph and clear its outline level. Preserve the divider text. Verify all steps still import in order and the divider leaves navigation. |
+| Decorative dividers | For an eligible SAMHSA divider that disrupts navigation, change the heading to a normal paragraph and clear its outline level. Preserve the divider text. Verify all steps still import in order and the divider leaves navigation. |
 | Contacts | Restore spacing and line breaks within each confirmed contact block. Retain separate people, roles, phone numbers, extensions and existing links. Compare each association in HTML. |
 
 **Findings only**
@@ -190,7 +222,7 @@ prevents safe import or export.
 
 | Check | What to report |
 | --- | --- |
-| Metadata | Check [both Word formats](WORD_METADATA_IMPORT.md) for absent, empty or placeholder author, subject and keywords. Compare imported values where available. Do not generate replacements. |
+| Metadata | Outside the SAMHSA exception, check [both Word formats](WORD_METADATA_IMPORT.md) for absent, empty or placeholder author, subject and keywords. Compare imported values where available. Do not generate replacements. |
 | Image alternatives | Inspect each informational image for missing, blank or inadequate alt text. Respect confirmed decorative images. Flag unclear purpose for review. |
 | Missing captions | Flag tables without a descriptive heading or caption after applying the [caption exemptions](DESIGN_STANDARDS.md#captions). An unrelated preceding paragraph does not count. |
 | Link descriptions | Flag vague labels such as “click here,” bare web URLs and labels that misrepresent the destination. Preserve the text. |

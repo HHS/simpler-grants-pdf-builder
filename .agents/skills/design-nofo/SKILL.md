@@ -131,7 +131,10 @@ provided an existing scoped connection, use the equivalent routes in the
 
    Protect content and relationships first, then address structure,
    accessibility, visual design and finally cosmetic details. Compare
-   each concern with the actual import before editing. Skip repairs and
+   each concern with the actual import before editing. Consult the
+   [Word import rules](../../../documentation/IMPORT_RULES.md) for expected
+   behavior and apply the [guide exceptions](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#guide-exceptions-for-word-review)
+   before acting on scan signals or reporting findings. Skip repairs and
    outstanding findings for issues verified resolved by Builder. Keep
    unresolved source decisions even when import hides the evidence.
    Check nested lists, table groups, headings,
