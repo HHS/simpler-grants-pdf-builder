@@ -120,6 +120,11 @@ Use only permitted local inputs. No network access or extra package is needed.
 python3 scripts/design_word_review.py "/absolute/path/to/source.docx"
 ```
 
+Use one review for structure and readiness. Reuse evidence for the same
+paragraph, link or table. On a corrected copy, compare signals by content
+and context because edits can shift paragraph numbers. Investigate new or
+affected signals and downstream changes. Keep the full preservation check.
+
 Each line gives a document flag or a one-based paragraph number in
 `word/document.xml` order (including tables and controls) and clues to
 inspect. For example, `partial-link` means letters or digits touch the link.
@@ -129,10 +134,30 @@ output for **every** row below, including split runs, fields, custom styles,
 notes and content the importer consumes. If the scan fails, inspect manually.
 Mark anything unavailable unverified. Never treat silence as a pass.
 
+**Decide from the import**
+
+1. Check content integrity, then structure, accessibility, visual design
+   and cosmetic details in that order. Defer discretionary page breaks
+   while subsection edits are pending.
+2. Confirm the result in the current import. For example, check the actual
+   checkbox glyph, state and alignment, the extracted tagline and surrounding
+   text, and note references and return links. If Builder produced the
+   correct accessible result, leave Word alone and omit the finding.
+   A documented import rule or a missing signal alone proves nothing.
+3. If a clear source defect still affects the result, apply the supported
+   correction below. Make a cosmetic edit only for a demonstrable benefit
+   or when necessary for another repair. Never create a copy solely to
+   normalize invisible differences. If a correct source loses content on
+   import, report the import problem instead of changing the source.
+4. Preserve unresolved decisions even when the affected material disappears
+   from HTML. For example, a consumed metadata block can have blank fields,
+   and pending revisions still need review. Mark unverifiable checks as
+   such. When import fails, follow the skill's import recovery instructions.
+
 **Corrections in a separate copy**
 
 Use the skill's [copy procedure](../.agents/skills/design-nofo/SKILL.md#correct-a-word-copy).
-Apply each clear correction within scope. Use neighboring examples, Word
+Apply only corrections that meet the criteria above. Use neighboring examples, Word
 properties and the [design standards](DESIGN_STANDARDS.md) as evidence.
 Leave uncertain cases unchanged. Skip edits inside fields, revisions, comment
 ranges, placeholders or protected controls and edits that would move a bookmark, lose
@@ -143,14 +168,14 @@ intact. Check the saved copy and the fresh import against the original.
 | --- | --- |
 | Double spaces | Collapse accidental runs of ordinary spaces between words to one. Preserve tabs, nonbreaking spaces, alignment, literal examples and identifiers. Check word boundaries across runs. |
 | Heading whitespace | Trim accidental outer spaces in heading text. Keep indentation, list numbering and breaks. Compare the outline and navigation after import. |
-| Heading capitalization | Follow [heading case](STYLE_GUIDE.md#headings) for the resulting level. Use title case for the title and sentence case below it only where the intended case is clear. Preserve acronyms, proper names and official titles. Recheck references and navigation. |
+| Heading capitalization | Follow [heading case](STYLE_GUIDE.md#headings) for the resulting level. Preserve required template headings, acronyms, proper names and official titles. Change case only when an equivalent heading or consistent pattern in this document confirms it. Recheck references and navigation. |
 | Partial hyperlinks | Extend the existing link over only the omitted characters of the same word when the complete label and context confirm it. For example, include the detached G in Grants.gov. Preserve display text, run formatting and target. Leave adjacent citations, punctuation and ambiguous boundaries alone. |
 | Plain email addresses | Wrap a complete unambiguous contact address in a mailto link to that exact address. Exclude surrounding punctuation. Skip examples, existing links, fields and uncertain spans. Confirm the imported label and destination match the address. |
 | Checklist boxes | Align empty boxes and hanging indents with equivalent rows. Use the established empty glyph, defaulting to ◻ for a clear stray variant. Check [checkbox conversion](IMPORT_RULES.md#text--character-normalization) and row alignment. Preserve checked states and interactive controls. |
 | Bold list markers | Remove stray direct bold from the local marker or paragraph mark only when peers establish the marker should be regular. Verify numbering, restarts, nesting and emphasized item text. |
 | Bold punctuation | Clear isolated bold on a period or colon following regular text when peers confirm it. Retain punctuation belonging to bold labels. |
 | Template colors | Clear direct font color only for confirmed leftover template formatting with a matching clean example. Preserve branding, hyperlinks, warnings, highlights and review markings. Color alone is insufficient evidence. |
-| Existing table captions | Format an existing unambiguous caption as a bold paragraph immediately above its table. Preserve its wording and any descriptive heading. Verify the caption stays with the correct table. Never invent a label. |
+| Existing table captions | Check exemptions and rendered associations first. If the caption is already clear and correctly associated, leave it alone. Otherwise format an existing unambiguous caption as a bold paragraph immediately above its table. Preserve its wording and any descriptive heading. Verify the caption stays with the correct table. Never invent a label. |
 | Tagline | Place a detached, uniquely identified tagline in its matching Step 1 Basic information slot. Keep the source template's label or heading form. Strip only confirmed template wrapper quotes around the entire value. Preserve quotations in the message. Verify one correct extracted value and no lost surrounding text. |
 | Orphaned Footnotes heading | Remove only an empty redundant Footnotes section heading after checking all note parts, references, following content, anchors and navigation. Keep any referenced heading and any heading introducing content. Verify note counts and return links. |
 | Decorative dividers | For a confirmed divider made only of repeated lines or underscores, change the heading to a normal paragraph and clear its outline level. Preserve the divider text. Verify all steps still import in order and the divider leaves navigation. |
@@ -158,7 +183,7 @@ intact. Check the saved copy and the fresh import against the original.
 
 **Findings only**
 
-Leave these unchanged. For each confirmed issue give the section, evidence
+Leave these unchanged. For each unresolved issue give the section, evidence
 and next action in the existing handoff. Group repeats. Avoid quoting private
 comments or tracked text. Continue the design unless an independent blocker
 prevents safe import or export.

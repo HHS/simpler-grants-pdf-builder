@@ -1286,7 +1286,10 @@ Otherwise it continues with HTML. Always review the final PDF in Builder.
 The agent can restore clear formatting in a separate Word copy and check
 that the changes survive a fresh import. The [Word review](QUALITY_REVIEW_AND_TRIAGE.md#word-formatting-and-readiness)
 includes spacing, headings, links, captions, checklists and contacts. The
-agent can link a plain email address to itself. It leaves editorial decisions
+agent can link a plain email address to itself. It skips issues already
+resolved in the import and groups repeated concerns in the handoff.
+If only harmless formatting differences remain, use the original Word
+file with the settings. The agent leaves editorial decisions
 such as missing text, link destinations and pending revisions to you.
 Review the change summary and
 any questions about wording or conflicting values. Keep the matching

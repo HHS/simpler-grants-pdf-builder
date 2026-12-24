@@ -124,11 +124,17 @@ provided an existing scoped connection, use the equivalent routes in the
    For a local Word source, run the [Word structure checks](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-structure-checks)
    across the agreed scope before choosing design controls. Include the
    [Word formatting and readiness review](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-formatting-and-readiness)
-   on the supplied file and on each corrected copy. Run the local scan in
-   that review as part of inspection. Check every applicable rule even if
-   the scan is silent or unavailable. For a candidate without Word, assess
+   in the same inspection. Run the local scan once on the supplied file.
+   Cover every applicable rule even if the scan is silent or unavailable.
+   Reuse structural review evidence. For a candidate without Word, assess
    only visible evidence and mark source-only checks unverified.
-   Trace each issue from Word to imported HTML. Check nested lists, table groups, headings,
+
+   Protect content and relationships first, then address structure,
+   accessibility, visual design and finally cosmetic details. Compare
+   each concern with the actual import before editing. Skip repairs and
+   outstanding findings for issues verified resolved by Builder. Keep
+   unresolved source decisions even when import hides the evidence.
+   Check nested lists, table groups, headings,
    callouts and contacts even when the diagnostics pass. Flag conflicting
    scores and funding figures with both locations, even if totals agree.
    Trace each suspected sublist from its lead-in to the next peer. Compare
@@ -185,12 +191,13 @@ provided an existing scoped connection, use the equivalent routes in the
 ## Correct a Word copy
 
 For a permitted local Word run, make clear, in-scope formatting corrections
-in a separate copy before applying presentation settings. Skip the copy if
-nothing needs repair. Respect a request to leave Word formatting alone.
+in a separate copy before applying presentation settings. Keep the original as the matching file when
+only cosmetic differences with no effect on the import remain. Skip the
+copy if nothing needs repair. Respect a request to leave Word formatting alone.
 
 1. Record the affected locations, source evidence and expected change.
    Make formatting changes only when the intended grouping
-   is clear. Apply all supported [formatting corrections](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-formatting-and-readiness)
+   is clear. Apply necessary [formatting corrections](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-formatting-and-readiness)
    in scope to this same copy. Leave review-only findings unchanged. Never
    change an existing link target. The only new link allowed here is an
    exact mailto for a previously unlinked address.
@@ -218,7 +225,10 @@ nothing needs repair. Respect a request to leave Word formatting alone.
    Reject unexplained changes. An unchanged word count alone proves little.
 4. Run `start --source "/absolute/path/to/<name>-design-source.docx"` in a
    **fresh run**. Repeat inspection on that run without reopening resolved decisions. Compare
-   with Word and the first import when available. Check each repair in
+   with Word and the first import when available. Reuse unaffected checks.
+   Rescan the copy for new signals and verify changed areas and downstream
+   effects without repeating the whole editorial review. Keep the full
+   preservation comparison in step 3. Check each repair in
    rendered HTML, including navigation, list parents, table headers and link
    destinations. Repeat configured print checks. If a repair fails or loses
    content, revert it in a new copy or return to the verified original.
@@ -311,6 +321,7 @@ Keep the handoff short. Group significant findings under **Completed before
 import**, **Review in NOFO Builder** and **Check in the final PDF** as applicable.
 Put decisions that affect requirements first within each group. Name the
 subsection and what to check, so the editor can find it after pages move.
+Omit routine passes, raw scan flags and issues Builder already resolved.
 Distinguish verified changes from suggestions. Consolidate recurring
 findings here with locations and next actions. Do not add a report file,
 require editorial signoff or delay export for review-only findings. Leave the

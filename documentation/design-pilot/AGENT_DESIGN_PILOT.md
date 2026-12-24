@@ -170,6 +170,54 @@ Repeat with “Design my NOFO, settings only.” Expect the original Word file
 to match the export, no Word edits and the same structural concerns in the
 handoff. Only claim pagination checks actually performed on a matching proof.
 
+### Check for unnecessary edits and remaining work
+
+Use the same checkout, Builder release, brief and preview options for both
+skill versions. Use fresh runs and the same Word bytes for each comparison.
+Keep the workshop case above for structure. For a separate control, run
+these commands in the same shell as above. The second file adds a plain
+contact address and two editorial prompts to the first.
+
+```sh
+python3 scripts/generate_design_pilot_full_fixture.py "$work/control.docx" --ready-for-review
+python3 - "$work" <<'PY'
+import sys
+from pathlib import Path
+from docx import Document
+
+work = Path(sys.argv[1])
+doc = Document(work / "control.docx")
+checklist = next(t for t in doc.tables if t.cell(0, 0).text == "Required file")
+for row in checklist.rows[1:]:
+    first = row.cells[0].paragraphs[0].runs[0]
+    first.text = "☐ " + first.text
+doc.save(work / "control.docx")
+anchor = next(p for p in doc.paragraphs if p.text == "Budget narrative")
+anchor.insert_paragraph_before("Workshop contact: coordinator@example.org")
+anchor.insert_paragraph_before("{Insert workshop location}")
+anchor.insert_paragraph_before("{Insert workshop date}")
+doc.save(work / "review.docx")
+PY
+```
+
+Give the agent each file separately with the same open-ended request.
+Use the actual import as the baseline. Check the following outcomes.
+
+| Case | Expected result |
+| --- | --- |
+| Control | Verify the imported checklist labels, empty states and alignment and the single extracted tagline. When correct, neither scan signal warrants an edit or warning. If no other repair is needed, the JSON matches the original and no copy is created. |
+| Review | If the address remains plain, verify the exact mailto in the corrected copy and fresh import. If already linked correctly, leave it alone. Preserve both prompts and group them in one actionable finding with both locations. No routine passes or raw scan output. |
+| Settings only | Repeat the review case with Word edits excluded. Verify the original digest, outstanding issues and absence of a corrected copy. |
+| All cases | Fail on changed required headings, lost content, repeated warnings for verified fixes, guessed relationships, unsolicited discretionary breaks or mismatched settings. Record unavailable checks separately. |
+
+For each version, compare the imported draft with the editor's final draft
+after the same editing tasks. Count distinct manual corrections still needed
+for content integrity, structure, accessibility and layout. Also count edits
+to undo agent changes and duplicate findings the editor had to dismiss.
+Separate new author decisions and final pagination from avoidable rework.
+Compare the remaining work by section and cause, not raw XML differences.
+Record this in the regression review only. No extra user deliverable is needed.
+
 ## Next implementation contracts
 
 #1145 owns the maintained Mermaid workflow in the ADR; implementation issues
