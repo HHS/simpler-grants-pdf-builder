@@ -1284,7 +1284,11 @@ With [offline print review](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-off
 configured, the agent can check local pagination before and after edits.
 Otherwise it continues with HTML. Always review the final PDF in Builder.
 The agent can restore clear formatting in a separate Word copy and check
-that the changes survive a fresh import. Review the change summary and
+that the changes survive a fresh import. The [Word review](QUALITY_REVIEW_AND_TRIAGE.md#word-formatting-and-readiness)
+includes spacing, headings, links, captions, checklists and contacts. The
+agent can link a plain email address to itself. It leaves editorial decisions
+such as missing text, link destinations and pending revisions to you.
+Review the change summary and
 any questions about wording or conflicting values. Keep the matching
 Word file with the settings. Ask for “settings only” to skip Word edits.
 If blocked, the agent reports why and can leave a local preview.

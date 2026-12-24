@@ -122,8 +122,13 @@ provided an existing scoped connection, use the equivalent routes in the
    content separately; never rewrite the source to make it fit.
 
    For a local Word source, run the [Word structure checks](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-structure-checks)
-   across the agreed scope before choosing design controls. Trace each issue
-   from Word to imported HTML. Check nested lists, table groups, headings,
+   across the agreed scope before choosing design controls. Include the
+   [Word formatting and readiness review](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-formatting-and-readiness)
+   on the supplied file and on each corrected copy. Run the local scan in
+   that review as part of inspection. Check every applicable rule even if
+   the scan is silent or unavailable. For a candidate without Word, assess
+   only visible evidence and mark source-only checks unverified.
+   Trace each issue from Word to imported HTML. Check nested lists, table groups, headings,
    callouts and contacts even when the diagnostics pass. Flag conflicting
    scores and funding figures with both locations, even if totals agree.
    Trace each suspected sublist from its lead-in to the next peer. Compare
@@ -185,7 +190,11 @@ nothing needs repair. Respect a request to leave Word formatting alone.
 
 1. Record the affected locations, source evidence and expected change.
    Make formatting changes only when the intended grouping
-   is clear. Restore headings and native lists, split independent table groups,
+   is clear. Apply all supported [formatting corrections](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-formatting-and-readiness)
+   in scope to this same copy. Leave review-only findings unchanged. Never
+   change an existing link target. The only new link allowed here is an
+   exact mailto for a previously unlinked address.
+   Restore headings and native lists, split independent table groups,
    mark column headers, indent child labels, and preserve distinct paragraphs
    and contact lines. Use the [Word structure checks](../../../documentation/QUALITY_REVIEW_AND_TRIAGE.md#word-structure-checks)
    for limits on table splits and list markers. If a change could alter who
@@ -204,6 +213,8 @@ nothing needs repair. Respect a request to leave Word formatting alone.
    marker and cell. Verify wording, values, emphasis, hyperlinks and targets,
    bookmarks, cross-references, comments and their ranges, highlights,
    revisions, content controls and media. Check the original digest again.
+   Account explicitly for permitted whitespace, case, glyph, tagline,
+   redundant heading and link boundary changes and each new mailto.
    Reject unexplained changes. An unchanged word count alone proves little.
 4. Run `start --source "/absolute/path/to/<name>-design-source.docx"` in a
    **fresh run**. Repeat inspection on that run without reopening resolved decisions. Compare
@@ -285,8 +296,8 @@ difference and rerun from the intended source. Never patch the JSON.
 
 Link the verified settings and name the matching Word file. If corrected,
 link that copy too and summarize its edits separately from Builder settings.
-If structure, navigation, links, conflicting values or missing information
-need review, lead with **“Design settings exported;
+If readiness, structure, navigation, links, conflicting values or missing
+information need review, lead with **“Design settings exported;
 the NOFO needs review.”** Give the location, applicant impact and next action
 for each significant issue. Otherwise say **“Your design settings are ready.”**
 Say **“In Builder, open Import NOFO. Select [matching Word filename]
@@ -300,7 +311,9 @@ Keep the handoff short. Group significant findings under **Completed before
 import**, **Review in NOFO Builder** and **Check in the final PDF** as applicable.
 Put decisions that affect requirements first within each group. Name the
 subsection and what to check, so the editor can find it after pages move.
-Distinguish verified changes from suggestions. Leave the
+Distinguish verified changes from suggestions. Consolidate recurring
+findings here with locations and next actions. Do not add a report file,
+require editorial signoff or delay export for review-only findings. Leave the
 [post-import review](../../../documentation/EDITOR_TASKS.md#design-post-import-review)
 to the editor. Do not connect the local skill to a deployed Builder.
 
