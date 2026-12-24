@@ -57,6 +57,14 @@ def bad_destination(target):
         return True
 
 
+def edge_text(run, edge):
+    # A line break, tab or field at the boundary separates the two labels.
+    content = [item for item in run if item.tag != W + "rPr"]
+    if not content or content[edge].tag != W + "t":
+        return ""
+    return content[edge].text or ""
+
+
 def link_checks(paragraph, targets):
     # Only consider adjacent text runs. Don't bridge fields or bookmarks.
     children = list(paragraph)
@@ -82,7 +90,7 @@ def link_checks(paragraph, targets):
                 yield "link-destination"
         for j, edge, boundary in ((i - 1, -1, 0), (i + 1, 0, -1)):
             if 0 <= j < len(children) and children[j].tag == W + "r":
-                adjacent = visible(children[j])
+                adjacent = edge_text(children[j], edge)
                 if (
                     adjacent
                     and label

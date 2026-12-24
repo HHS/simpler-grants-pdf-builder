@@ -84,6 +84,16 @@ class ReviewTests(unittest.TestCase):
         )
         self.assertEqual(list(review(doc)), [])
 
+    def test_break_and_tab_separate_link_from_contact_text(self):
+        doc = source(
+            """
+        <w:p><w:r><w:t>Contact</w:t><w:br/></w:r>
+        <w:hyperlink r:id="ref"><w:r><w:t>us@example.org</w:t></w:r></w:hyperlink>
+        <w:r><w:tab/><w:t>Phone</w:t></w:r></w:p>""",
+            target="mailto:us@example.org",
+        )
+        self.assertEqual(list(review(doc)), [])
+
     def test_formatting_signals(self):
         doc = source("""
         <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t> ___ </w:t></w:r></w:p>
