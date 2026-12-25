@@ -205,6 +205,22 @@ Verification under #954 must include multiple listing pages and more pending fil
   Missing/expired source becomes a stable actionable failure; no hidden local
   archive exists to rescue it.
 
+## One-object retrieval building block (#1300)
+
+`nofos.as_word_retrieval.retrieve_word` is an internal, read-only building
+block for a source already selected by a trusted caller. It uses the existing
+S3 SDK, requires a non-null S3 VersionId or one exact ETag, checks the response
+pin, bounds the streamed bytes, and computes SHA-256 before yielding a seekable
+file. The caller supplies the approved private scratch filesystem and byte
+limit. The S3 stream closes before the file is handed over; the temporary
+file closes on success or failure when the caller leaves the context.
+
+The committed Word fixture exercises this path with an SDK stub and no AWS
+credentials or network calls. This slice does not enable a job, discover
+submissions, establish the export size limit, validate Word or scanning
+evidence, create a Builder record, or modify the source. It is not evidence of
+deployed access or approval to copy real files out of the AWS environment.
+
 ## Where the bytes live
 
 | Copy or record | Proposed location and lifetime | Controls and recovery |
