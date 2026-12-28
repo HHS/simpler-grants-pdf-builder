@@ -221,6 +221,34 @@ submissions, establish the export size limit, validate Word or scanning
 evidence, create a Builder record, or modify the source. It is not evidence of
 deployed access or approval to copy real files out of the AWS environment.
 
+### Manual DEV receipt check (#1302)
+
+This task verifies the bytes of **one approved synthetic Word fixture**, not
+an import. It is not the scheduled job. No database, web application secrets,
+bucket listing, result upload or delete permission is needed.
+
+1. Confirm the approvals under #952, the dedicated DEV ECS task role and
+   matching read permission on the single test object. Confirm private,
+   encrypted, task-local `/tmp` and teardown on task exit. Set
+   `ENVIRONMENT=infra-dev`, `DEBUG=False` and `AWS_REGION` for the bucket.
+2. Have the source owner supply the exact ETag and an independently calculated
+   SHA-256 of the original fixture. Inject one private task secret
+   `AS_VERIFY_SOURCE` with exactly four JSON string fields: `bucket` (plain
+   lowercase name with digits or hyphens), `key` (e.g. `incoming/check.docx`,
+   no subfolders), `etag` (32 hex digits without quotes, optionally followed
+   by a multipart suffix such as `-2`) and `sha256` (64 lowercase hex digits).
+   Never include the values in a ticket, workflow input or command line.
+3. From the deployed Builder image run
+   `poetry run python nofos/manage.py verify_as_word_retrieval` **once**.
+   The command uses container credentials and a conditional GET. It checks the
+   response ETag, length and digest, using Builder's existing 15 MiB Word upload
+   bound for this check only. It neither parses the file nor prints identifiers.
+4. Record the exit status and content-free outcome. A zero exit verifies a
+   matching read and normal cleanup. Confirm task teardown separately. On
+   failure stop and reconcile the source, task configuration and permissions
+   privately. Never retry with an unpinned read or switch to an operator's
+   credentials. Remove the temporary access after the approved check.
+
 ## Where the bytes live
 
 | Copy or record | Proposed location and lifetime | Controls and recovery |

@@ -1,5 +1,7 @@
 import hashlib
-from io import BytesIO
+import json
+import os
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -8,13 +10,15 @@ from unittest.mock import patch
 import boto3
 from botocore.response import StreamingBody
 from botocore.stub import Stubber
+from django.core.management import CommandError, call_command
+from django.test import override_settings
 
 from nofos.as_word_retrieval import WordRetrievalError, retrieve_word
 
 BUCKET = "example-as-synthetic"
 KEY = "incoming/SYNTHETIC-REVIEW.docx"
 VERSION = "example-version"
-ETAG = '"example-etag"'
+ETAG = '"0123456789abcdef0123456789abcdef-2"'
 FIXTURE = (
     Path(__file__).resolve().parents[1]
     / "fixtures"
@@ -75,6 +79,85 @@ class WordRetrievalTests(TestCase):
             self.assertEqual(retrieved.file.read(4), b"PK\x03\x04")
         self.assertTrue(retrieved.file.closed)
         self.assertEqual(list(self.scratch.iterdir()), [])
+
+    def run_verification(self, source):
+        stdout = StringIO()
+        with patch.dict(os.environ, AS_VERIFY_SOURCE=json.dumps(source)):
+            call_command("verify_as_word_retrieval", stdout=stdout)
+        return stdout.getvalue()
+
+    @staticmethod
+    def source():
+        return {
+            "bucket": BUCKET,
+            "key": KEY,
+            "etag": ETAG.strip('"'),
+            "sha256": hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
+        }
+
+    @patch.dict(os.environ, ENVIRONMENT="infra-dev")
+    @patch("boto3.Session")
+    def test_verification_checks_only_the_configured_fixture(self, session):
+        session.return_value.get_credentials.return_value.method = "container-role"
+        session.return_value.client.return_value = self.s3
+        source = self.source()
+        stream = self.register(FIXTURE.read_bytes(), request={"IfMatch": ETAG})
+        self.assertEqual(
+            self.run_verification(source),
+            "AS retrieval verified: source pin, size and SHA-256 checks passed.\n",
+        )
+        self.assertTrue(stream.closed)
+
+        self.register(b"other file", request={"IfMatch": ETAG})
+        with self.assertRaisesRegex(CommandError, "^Fixture digest mismatch\\.$"):
+            self.run_verification(source)
+
+    @patch.dict(os.environ, ENVIRONMENT="infra-dev")
+    @patch("boto3.Session")
+    def test_verification_rejects_unsafe_configuration_before_creating_session(
+        self, session
+    ):
+        source = self.source()
+        for environment in ("prod", "dev", ""):
+            with patch.dict(os.environ, ENVIRONMENT=environment), self.assertRaises(
+                CommandError
+            ):
+                self.run_verification(source)
+        with override_settings(DEBUG=True), self.assertRaises(CommandError):
+            self.run_verification(source)
+        for bad in (
+            {"bucket": ""},
+            {"key": "processed/output.docx"},
+            {"key": "incoming/../source.docx"},
+            {"key": "incoming/x.pdf"},
+            {"etag": "*"},
+            {"sha256": None},
+            {"unexpected": KEY},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(CommandError):
+                self.run_verification({**source, **bad})
+        with patch.dict(os.environ, AS_VERIFY_SOURCE="not JSON"), self.assertRaises(
+            CommandError
+        ):
+            call_command("verify_as_word_retrieval")
+        session.assert_not_called()
+
+    @patch.dict(os.environ, ENVIRONMENT="infra-dev")
+    @patch("boto3.Session")
+    def test_verification_rejects_operator_credentials_and_redacts_errors(
+        self, session
+    ):
+        session.return_value.get_credentials.return_value.method = "env"
+        with self.assertRaisesRegex(CommandError, "task role"):
+            self.run_verification(self.source())
+        session.return_value.client.assert_not_called()
+
+        session.return_value.get_credentials.return_value.method = "container-role"
+        session.return_value.client.side_effect = OSError(f"{BUCKET}/{KEY}")
+        with self.assertRaisesRegex(
+            CommandError, "^AS retrieval verification failed\\.$"
+        ):
+            self.run_verification(self.source())
 
     def test_conditional_etag_and_cleanup_after_consumer_exception(self):
         stream = self.register(b"data", request={"IfMatch": ETAG})
