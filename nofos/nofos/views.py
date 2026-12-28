@@ -429,6 +429,8 @@ def clearance_context(nofo, *, upload=False):
     try:
         metrics = analyze_nofo_readability(nofo)
     except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
+        if upload:
+            raise
         # Saved NOFOs still support the historical summary without metrics.
         metrics = None
     return {
@@ -452,6 +454,16 @@ def _retain_uncertain_subsections(nofo):
     warnings = []
     for section in nofo.sections.all():
         for subsection in section.subsections.all():
+            # The template rebuilds this heading from fields for both the
+            # copy and metrics. It never renders a body directly under it.
+            if (
+                (subsection.body or "").strip()
+                and (subsection.name or "").lower() == "basic information"
+                and subsection == nofo.get_first_subsection()
+            ):
+                raise ValidationError(
+                    "Unrendered Basic information body", code="partial_omission"
+                )
             if subsection.policy_language_status != "intact":
                 continue
             slot = subsection.policy_language_slot
@@ -462,14 +474,6 @@ def _retain_uncertain_subsections(nofo):
                 for variant in slot.variants.all()
             ):
                 continue
-            # The export reconstructs Basic information from fields, skipping
-            # the original body. We can't promise to preserve additions there.
-            if (
-                subsection.name or ""
-            ).lower() == "basic information" and subsection == nofo.get_first_subsection():
-                raise ValidationError(
-                    "Unsafe partial omission", code="partial_omission"
-                )
             # Keep the slot so it isn't reported missing. A partial match
             # does not establish that the approved wording was altered.
             subsection.policy_language_status = "none"
@@ -567,7 +571,7 @@ def _clearance_html(upload, group):
                 "passive_sentence_percentage",
             )
         ):
-            raise ReadabilityMetricsUnavailable
+            raise ValidationError("Incomplete metrics", code="incomplete_metrics")
         if nofo.introductory_page_family:
             context.update(get_nofo_document_context(nofo))
         context.update(
@@ -674,15 +678,20 @@ def prepare_clearance(request):
     try:
         html, context = _clearance_html(files[0], request.user.group)
     except ValidationError as error:
+        if getattr(error, "code", None) == "incomplete_metrics":
+            return form(
+                problem="We couldn’t calculate all four metrics. Check for complete sentences and try again.",
+                status=422,
+            )
         if getattr(error, "code", None) == "partial_omission":
             return form(
                 problem="We stopped because we couldn’t keep all the program text. Keep your original and contact support.",
                 status=422,
             )
         return clearance_import_error(request, error, files[0])
-    except ReadabilityMetricsUnavailable:
+    except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
         return form(
-            problem="We couldn’t calculate all four metrics. Check for complete sentences and try again.",
+            problem="Readability metrics are temporarily unavailable. Try again later or contact support.",
             status=503,
         )
     if not can_prepare_clearance(request.user):

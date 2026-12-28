@@ -363,6 +363,17 @@ class WordClearanceWorkflowTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_basic_information_program_text_is_not_silently_lost(self):
+        end = b"Basic information</w:t></w:r></w:p>"
+        upload = self.upload_with_replacement(
+            end,
+            end + b"<w:p><w:r><w:t>Include a signed budget.</w:t></w:r></w:p>",
+        )
+        result = self.client.post(self.url, {"nofo-import": upload})
+        self.assertContains(result, "keep all the program text", status_code=422)
+        self.assertFalse(Nofo.objects.exists())
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_bad_input_and_missing_metrics(self):
         self.assertContains(
             self.client.post(self.url), "Choose one Word", status_code=400
@@ -381,8 +392,14 @@ class WordClearanceWorkflowTests(TestCase):
         ):
             self.assertContains(
                 self.client.post(self.url, {"nofo-import": self.upload()}),
-                "all four metrics",
+                "temporarily unavailable",
                 status_code=503,
+            )
+        with patch("nofos.views.analyze_nofo_readability", return_value={}):
+            self.assertContains(
+                self.client.post(self.url, {"nofo-import": self.upload()}),
+                "complete sentences",
+                status_code=422,
             )
         self.assertFalse(Nofo.objects.exists())
 

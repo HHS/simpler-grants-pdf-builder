@@ -47,7 +47,10 @@ than exporting provisional identifiers. The review copy carries warnings
 about retained boxes, list numbering and Word formatting. The summary measures the imported NOFO before omissions using
 the existing clearance fields (including Reading Ease, not the standalone
 report's words per sentence). The pilot requires all four values and configured
-standard language. Only recognized matches are abbreviated.
+standard language. Only recognized matches are abbreviated. The template
+rebuilds Basic information from fields. Preparation stops if the first
+Basic information heading has body text that would be skipped in both
+the copy and the metrics.
 
 The results page presents the Word summary’s metrics, optional warnings and
 policy findings in a single column. The **Items to review** warning appears
