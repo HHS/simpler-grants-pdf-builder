@@ -67,6 +67,24 @@ class ClearanceOmissionTests(TestCase):
         self.assertIn(warnings[0], html)
         self.assertIn(self.sub.body, html)
 
+    def test_basic_information_rejects_conflicts_duplicates_and_rich_content(self):
+        self.sub.name = "Basic information"
+        for body in (
+            "Opportunity number: OTHER",
+            "Opportunity number: TEST-01\n\nOpportunity number: TEST-01",
+            "Opportunity number: TEST-01\n\nLocal requirement.",
+            "Opportunity number: [TEST-01](https://example.org)",
+            "Opportunity number: TEST-01 ![Chart](https://example.org/chart.png)",
+            "<table><tr><td>Opportunity number: TEST-01</td></tr></table>",
+        ):
+            with self.subTest(body=body):
+                self.sub.body = body
+                self.sub.save()
+                self.nofo.refresh_from_db()
+                with self.assertRaises(ValidationError) as error:
+                    self.prepare()
+                self.assertEqual(error.exception.code, "partial_omission")
+
     def test_stop_if_template_would_skip_the_retained_body(self):
         self.sub.name = "Basic information"
         self.sub.save()

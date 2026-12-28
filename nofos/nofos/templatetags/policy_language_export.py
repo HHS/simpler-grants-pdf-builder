@@ -25,3 +25,27 @@ def policy_language_export_note(subsection):
 def policy_language_flag_is_prominent(subsection):
     slot = subsection.policy_language_slot
     return bool(slot and slot.flag_prominently)
+
+
+@register.simple_tag
+def export_basic_information(
+    nofo, *, clearance_upload=False, for_readability_metrics=False
+):
+    """Fields printed in the copy, also used to verify duplicate source lines."""
+    fields = {
+        "Opdiv": nofo.opdiv,
+        "Agency": nofo.agency,
+        "Subagency": nofo.subagency,
+        "Subagency 2": nofo.subagency2,
+    }
+    # Preserve the existing saved export and reader-content-v4 inputs.
+    if clearance_upload:
+        fields["Opportunity name"] = nofo.title
+    fields["Opportunity number"] = nofo.number
+    fields["Application deadline"] = nofo.application_deadline
+    fields["Tagline"] = nofo.tagline
+    if not for_readability_metrics:
+        fields["Metadata author"] = nofo.author
+        fields["Metadata subject"] = nofo.subject
+        fields["Metadata keywords"] = nofo.keywords
+    return {key: value for key, value in fields.items() if value or key == "Opdiv"}

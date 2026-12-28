@@ -363,6 +363,25 @@ class WordClearanceWorkflowTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    def test_basic_information_fields_already_in_copy_are_not_repeated(self):
+        end = b"Basic information</w:t></w:r></w:p>"
+        name = "Opportunity name: Synthetic FY27 Community Learning Pilot"
+        upload = self.upload_with_replacement(
+            end,
+            end
+            + f"<w:p><w:r><w:t>{name}</w:t></w:r></w:p>".encode()
+            + b"<w:p><w:r><w:t>Opportunity number: SYNTHETIC-FY27-FULL-01</w:t></w:r></w:p>"
+            + b"<w:p><w:r><w:t>Tagline: _________</w:t></w:r></w:p>",
+        )
+        result = self.client.post(self.url, {"nofo-import": upload})
+        self.assertEqual(result.status_code, 200)
+        copy = self.client.post(self.url, {"report": result.context["report_token"]})
+        doc = BeautifulSoup(copy.content, "html.parser").select_one("#download_target")
+        self.assertEqual(doc.get_text().count(name), 1)
+        self.assertNotIn("_________", doc.get_text())
+        self.assertFalse(Nofo.objects.exists())
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_basic_information_program_text_is_not_silently_lost(self):
         end = b"Basic information</w:t></w:r></w:p>"
         upload = self.upload_with_replacement(

@@ -152,6 +152,7 @@ from .nofo import (
     END_NOTES_SECTION_HTML_ID,
     END_NOTES_SECTION_NAME,
     WORD_DOCUMENT_CONTENT_TYPE,
+    _is_underscore_placeholder,
     add_headings_to_document,
     add_page_breaks_to_headings,
     builder_import_content,
@@ -226,6 +227,7 @@ from .subsection_conflicts import (
     recovery_values,
     saved_values,
 )
+from .templatetags.policy_language_export import export_basic_information
 from .utils import create_nofo_audit_event, create_subsection_html_id, user_is_nih_group
 from .word_download_metrics import record_word_download
 
@@ -449,6 +451,37 @@ def can_prepare_clearance(user):
     )
 
 
+def _basic_information_repeated_in_copy(nofo, body):
+    """Allow only simple field paragraphs already represented in the export."""
+    fields = {
+        label.casefold(): " ".join(str(value).split())
+        for label, value in export_basic_information(
+            nofo, clearance_upload=True
+        ).items()
+    }
+    source = BeautifulSoup(markdownify(body), "html.parser")
+    if not source.p or source.find(
+        lambda tag: tag.name not in {"p", "strong", "em", "b", "i"}
+    ):
+        return False
+    seen = set()
+    for row in source.contents:
+        if not row.name and not row.strip():
+            continue
+        if row.name != "p":
+            return False
+        label, separator, value = " ".join(row.get_text().split()).partition(":")
+        key = label.strip().casefold()
+        if not separator or key in seen:
+            return False
+        seen.add(key)
+        if key == "tagline" and _is_underscore_placeholder(value.strip()):
+            continue
+        if fields.get(key) != value.strip():
+            return False
+    return True
+
+
 def _retain_uncertain_subsections(nofo):
     """Narrow omissions on the refreshed, prefetched upload only, before counting."""
     warnings = []
@@ -460,6 +493,7 @@ def _retain_uncertain_subsections(nofo):
                 (subsection.body or "").strip()
                 and (subsection.name or "").lower() == "basic information"
                 and subsection == nofo.get_first_subsection()
+                and not _basic_information_repeated_in_copy(nofo, subsection.body)
             ):
                 raise ValidationError(
                     "Unrendered Basic information body", code="partial_omission"

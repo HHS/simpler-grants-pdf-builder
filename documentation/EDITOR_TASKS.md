@@ -1173,8 +1173,9 @@ your full NOFO. You don’t need to run the Readability Checker separately.
    the results page. After one hour, select **Prepare another NOFO** and
    choose the file again. For import errors, follow the correction steps
    and retry with the corrected file. If Builder cannot preserve your
-   program text, check for text directly under **Basic information** before
-   its first subheading and contact support. If metrics are unavailable,
+   program text, check **Basic information** for extra instructions, duplicate
+   fields or conflicting values and contact support. Matching fields from
+   GrantSolutions appear once in the copy. If metrics are unavailable,
    try again later or use the support link.
 
 <a id="task-readability-upload"></a>

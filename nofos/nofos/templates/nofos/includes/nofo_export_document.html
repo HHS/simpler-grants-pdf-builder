@@ -26,19 +26,10 @@
         <div>
           <h3>Basic information</h3>
           <div class="styled-subsection-body">
-            <p>Opdiv: {{ nofo.opdiv }}</p>
-            {% if nofo.agency %}<p>Agency: {{ nofo.agency }}</p>{% endif %}
-            {% if nofo.subagency %}<p>Subagency: {{ nofo.subagency }}</p>{% endif %}
-            {% if nofo.subagency2 %}<p>Subagency 2: {{ nofo.subagency2 }}</p>{% endif %}
-            {% if nofo.name %}<p>Opportunity name: {{ nofo.name  }}</p>{% endif %}
-            {% if nofo.number %}<p>Opportunity number: {{ nofo.number }}</p>{% endif %}
-            {% if nofo.application_deadline %}<p>Application deadline: {{ nofo.application_deadline }}</p>{% endif %}
-            {% if nofo.tagline %}<p>Tagline: {{ nofo.tagline }}</p>{% endif %}
-            {% if not for_readability_metrics %}
-            {% if nofo.author %}<p>Metadata author: {{ nofo.author }}</p>{% endif %}
-            {% if nofo.subject %}<p>Metadata subject: {{ nofo.subject }}</p>{% endif %}
-            {% if nofo.keywords %}<p>Metadata keywords: {{ nofo.keywords }}</p>{% endif %}
-            {% endif %}
+            {% export_basic_information nofo clearance_upload=clearance_upload for_readability_metrics=for_readability_metrics as basic_fields %}
+            {% for label, value in basic_fields.items %}
+              <p>{{ label }}: {{ value }}</p>
+            {% endfor %}
           </div>
         </div>
       {% endif %}

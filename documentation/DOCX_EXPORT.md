@@ -48,9 +48,13 @@ about retained boxes, list numbering and Word formatting. The summary measures t
 the existing clearance fields (including Reading Ease, not the standalone
 report's words per sentence). The pilot requires all four values and configured
 standard language. Only recognized matches are abbreviated. The template
-rebuilds Basic information from fields. Preparation stops if the first
-Basic information heading has body text that would be skipped in both
-the copy and the metrics.
+rebuilds Basic information from fields. The upload copy includes the
+opportunity name from the imported title. This does not change the saved
+NOFO export or readability inputs. GrantSolutions exports can repeat these
+fields under the first Basic information heading. Accept simple paragraphs
+only when each label occurs once and its value matches the copy, allowing
+an underscore-only tagline placeholder. Stop for unverified text, conflicting
+or repeated fields, links, images or tables rather than dropping them.
 
 The results page presents the Word summary’s metrics, optional warnings and
 policy findings in a single column. The **Items to review** warning appears
