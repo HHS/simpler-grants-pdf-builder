@@ -82,6 +82,48 @@ class WordClearanceWorkflowTests(TestCase):
             content_type=WORD_DOCUMENT_CONTENT_TYPE,
         )
 
+    def upload_with_replacement(self, target, replacement):
+        stream = BytesIO()
+        with ZipFile(self.source) as original, ZipFile(stream, "w") as changed:
+            for item in original.infolist():
+                data = original.read(item)
+                if item.filename == "word/document.xml":
+                    self.assertEqual(data.count(target), 1)
+                    data = data.replace(target, replacement)
+                changed.writestr(item, data)
+        return SimpleUploadedFile(
+            self.source.name, stream.getvalue(), content_type=WORD_DOCUMENT_CONTENT_TYPE
+        )
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
+    def test_omitting_parent_keeps_added_child_heading_and_program_text(
+        self, converter
+    ):
+        end = self.intact.encode() + b"</w:t></w:r></w:p>"
+        upload = self.upload_with_replacement(
+            end,
+            end + b'<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr>'
+            b"<w:r><w:t>Workshop scoring</w:t></w:r></w:p>"
+            b"<w:p><w:r><w:t>We award five points for local workshops.</w:t></w:r></w:p>",
+        )
+        result = self.client.post(self.url, {"nofo-import": upload})
+        self.assertEqual(result.context["clearance_summary"]["stripped_count"], 1)
+        copy = self.client.post(self.url, {"report": result.context["report_token"]})
+        document = BeautifulSoup(copy.content, "html.parser").select_one(
+            "#download_target"
+        )
+        self.assertNotIn(self.intact, document.get_text())
+        notice = document.select_one(".policy-language-stripped-box")
+        self.assertEqual(notice.find_previous("h3").text, "Application review")
+        child = notice.find_next("h4")
+        self.assertEqual(child.text, "Workshop scoring")
+        self.assertEqual(
+            child.find_next("p").text, "We award five points for local workshops."
+        )
+        self.assertFalse(Nofo.objects.exists())
+        converter.assert_not_called()
+
     @override_config(
         HHS_NOFO_CLEARANCE_PILOT_ENABLED=True, HHS_NOFO_POLICY_EXPORT_ENABLED=False
     )
@@ -201,18 +243,7 @@ class WordClearanceWorkflowTests(TestCase):
             (b"Step 1: Review the Opportunity", b"???", "letters or numbers"),
         ]:
             with self.subTest(field=field):
-                stream = BytesIO()
-                with ZipFile(self.source) as original, ZipFile(stream, "w") as changed:
-                    for item in original.infolist():
-                        data = original.read(item)
-                        if item.filename == "word/document.xml":
-                            data = data.replace(field, replacement)
-                        changed.writestr(item, data)
-                upload = SimpleUploadedFile(
-                    self.source.name,
-                    stream.getvalue(),
-                    content_type=WORD_DOCUMENT_CONTENT_TYPE,
-                )
+                upload = self.upload_with_replacement(field, replacement)
                 response = self.client.post(self.url, {"nofo-import": upload})
                 self.assertContains(response, message, status_code=422)
                 self.assertFalse(Nofo.objects.exists())

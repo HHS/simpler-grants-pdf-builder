@@ -38,6 +38,14 @@ Reproduce the automated checks from `nofos/` with
 The conversion client is mocked: these tests check the HTML sent to it,
 the returned attachment handling and access controls, not Word layout.
 
+For [#1568](https://github.com/HHS/simpler-grants-pdf-builder/issues/1568),
+the workflow test adds a **Workshop scoring** child heading and a program
+sentence under the unchanged **Application review** provision in the synthetic
+FY27 Word file. The importer kept them separate. The local HTML showed the
+parent omission notice followed by the child heading and “We award five points
+for local workshops.” Only the parent body was omitted. No draft or conversion
+request was created.
+
 ## Still to verify
 
 1. In dev, verify both source types against reviewed policy variants. Confirm
