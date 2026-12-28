@@ -1532,10 +1532,25 @@ class PdfReadabilityAttempt(models.Model):
         ordering = ["-created_at", "-pk"]
 
 
+class ClearancePreparation(models.Model):
+    """One submitted preparation, independent of any later download attempts."""
+
+    day = models.DateField(db_index=True)
+    metrics_group = models.CharField(max_length=16, db_index=True)
+    outcome = models.CharField(
+        max_length=16,
+        choices=[
+            ("ready", "Results shown"),
+            ("invalid", "Request rejected"),
+            ("unavailable", "Service unavailable"),
+        ],
+    )
+
+
 class WordDownloadAttempt(models.Model):
     """
     One Word (.docx) download attempt from the NOFO export page, the readability
-    metrics panel or the Readability Checker - successful or not.
+    metrics panel, Prepare for clearance or the Readability Checker.
 
     Content-free: no document text, readability values, filenames or user IDs.
     The application only inserts; rows are deleted by the retention cleanup
@@ -1545,6 +1560,7 @@ class WordDownloadAttempt(models.Model):
     SOURCE_CHOICES = [
         ("nofo_export", "NOFO Word export"),
         ("nofo_clearance", "NOFO clearance export"),
+        ("prepare_clearance", "Prepare for clearance"),
         ("readability_panel", "Readability metrics panel"),
         ("readability_checker", "Readability Checker"),
     ]
@@ -1557,7 +1573,7 @@ class WordDownloadAttempt(models.Model):
         ("cookie_rejected", "GrabzIt rejected session cookies"),
         ("conversion_failed", "Word conversion failed (GrabzIt)"),
         ("invalid_docx", "GrabzIt returned an invalid document"),
-        ("results_expired", "Readability results expired"),
+        ("results_expired", "Results expired or invalid"),
         ("results_invalid", "Readability results invalid"),
         ("unknown", "Unknown"),
     ]

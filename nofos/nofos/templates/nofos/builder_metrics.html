@@ -129,9 +129,11 @@
     document.getElementById('metrics-kpi-row').innerHTML = '';
     document.getElementById('metrics-chart-grid').innerHTML = '';
     document.getElementById('metrics-applied-group').textContent = raw.groupLabel;
-    // Keep the related-links row's Word downloads link on the selected OpDiv.
+    // Keep both report links on the selected OpDiv.
     var wordDownloadsLink = document.getElementById('metrics-word-downloads-link');
     if (wordDownloadsLink && raw.wordDownloadsUrl) wordDownloadsLink.href = raw.wordDownloadsUrl;
+    var clearanceLink = document.getElementById('metrics-clearance-usage-link');
+    if (clearanceLink && raw.clearanceUsageUrl) clearanceLink.href = raw.clearanceUsageUrl;
     var months = raw.months;
     var lastIndex = months.length - 1;
 
@@ -186,7 +188,7 @@
       metrics.wordDownloads = {
         title: "Word downloads", unit: "successful per month", type: "bar", color: "var(--color--usa-link)",
         good: "up", data: raw.wordDownloads, fmt: fmtCount,
-        def: "Word documents returned from the NOFO export page, the readability metrics panel and the Readability Checker. Months with no recorded download attempts show “No data.”",
+        def: "Word documents returned from the NOFO export page, Prepare for clearance, the readability metrics panel and the Readability Checker. Months with no recorded download attempts show “No data.”",
         link: raw.wordDownloadsUrl
           ? { href: raw.wordDownloadsUrl, text: "Review Word downloads" }
           : null

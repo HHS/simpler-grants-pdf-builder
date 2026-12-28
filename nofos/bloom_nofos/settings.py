@@ -617,6 +617,7 @@ DJANGO_EASY_AUDIT_UNREGISTERED_CLASSES_EXTRA = [
     # Audit events can attach request/user metadata: never audit anonymous outcomes.
     "nofos.PdfReadabilityAttempt",
     "nofos.WordDownloadAttempt",
+    "nofos.ClearancePreparation",
     "nofos.WordComparison",
     "nofos.NofoReadabilityScore",
     "nofos.NofoReadabilityCheckpoint",
@@ -771,9 +772,14 @@ CONSTANCE_CONFIG = {
         "Show the recorded editing time card and tile on the usage & quality metrics dashboard (/nofos/metrics). Totals are calculated whether or not this is on; run backfill_active_time after deploying so earlier NOFOs have totals. Changes apply without restarting workers; disable to hide the card again. See documentation/BUILDER_METRICS.md, Recorded editing time.",
         bool,
     ),
+    "CLEARANCE_PREPARATION_RECORDING_ENABLED": (
+        False,
+        "Count Prepare for clearance submissions by day, OpDiv and outcome. Enable after migration. Turn off to stop recording without deleting counts. Word downloads are recorded separately.",
+        bool,
+    ),
     "WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED": (
         WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED,
-        "Record a content-free outcome for each Word download from the NOFO export page, the readability metrics panel and the Readability Checker. Changes apply without restarting workers; disable to stop recording. Existing rows stay until cleanup_word_download_attempts removes them.",
+        "Record a content-free outcome for each Word download from the NOFO export page, Prepare for clearance, the readability metrics panel and the Readability Checker. Changes apply without restarting workers; disable to stop recording. Existing rows stay until cleanup_word_download_attempts removes them.",
         bool,
     ),
     "DOCUMENT_HISTORY_INDEX_ENABLED": (

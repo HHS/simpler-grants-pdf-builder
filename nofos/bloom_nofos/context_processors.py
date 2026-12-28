@@ -53,6 +53,7 @@ SITE_MENU_SECTIONS = {
     "builder_metrics_readability_pilot": "reports",
     "builder_metrics_readability_scores": "reports",
     "builder_metrics_word_downloads": "reports",
+    "builder_metrics_clearance_usage": "reports",
     "word_comparisons": "reports",
 }
 

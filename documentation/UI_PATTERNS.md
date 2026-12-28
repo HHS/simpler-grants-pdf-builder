@@ -985,7 +985,7 @@ not repeat the usage/comparison links as peer tabs.
 
 The Word downloads page (#1432) follows the same pattern for Bloom metrics
 viewers. Usage & quality metrics links to it from the bold text row under its
-title (**Readability metrics | Readability Checker usage | Word downloads**) and
+title (**Readability metrics | Readability Checker usage | Word downloads | Prepare for clearance usage**) and
 from **Review Word downloads** on its Monthly trends card. Its back-arrow reads
 **Back to usage & quality metrics**. All three carry the selected OpDiv
 (`?group=`), and the main page's script updates the row link when the OpDiv
@@ -998,6 +998,16 @@ report subpages also pass `eyebrow="Reports"`.
 For example, resolve nofos:builder_metrics into metrics_href and use
 back_text="Back to usage &amp; quality metrics". Check the arrow, link focus,
 title spacing and wrapping on desktop and narrow layouts.
+
+[Prepare for clearance usage](BUILDER_METRICS.md#prepare-for-clearance-usage)
+follows **Word downloads** for Bloom metrics viewers. Both links follow
+the dashboard’s OpDiv selection. Reuse the Reports eyebrow, back link and
+heading include. The reporting group selector separates internal testing
+from agency activity. Match the unboxed summaries on Word downloads and
+Readability Checker usage. Stack each small heading, large count and supporting
+text vertically. The two columns stack on mobile.
+Keep the weekly table in a labeled, keyboard-scrollable
+region on narrow screens.
 
 ## Standalone results pages and actions
 

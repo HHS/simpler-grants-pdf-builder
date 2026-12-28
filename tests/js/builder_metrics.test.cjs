@@ -140,3 +140,11 @@ test('the related-links Word downloads link follows the selected OpDiv', () => {
   render([1, 2], [], {}, {}, { 'metrics-word-downloads-link': untouched });
   assert.equal(untouched.href, '/nofos/metrics/word-downloads?group=all');
 });
+
+test('the clearance usage link follows the selected OpDiv', () => {
+  const link = { href: '/nofos/metrics/prepare-for-clearance-usage?group=all' };
+  const url = '/nofos/metrics/prepare-for-clearance-usage?group=hrsa';
+  render([1, 2], [], {}, { clearanceUsageUrl: url },
+    { 'metrics-clearance-usage-link': link });
+  assert.equal(link.href, url);
+});
