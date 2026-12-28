@@ -88,6 +88,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-071 | removal | Heading Structure | Empty trailing Appendix/Endnotes/Footnotes H1/H2 placeholders → omitted before hierarchy validation | `content_processing.py` |
 | IMPORT-013 | repair | Heading Structure | Heading cleanup: unwrap spans, collapse whitespace, drop empty headings | `nofo.py` |
 | IMPORT-014 | conversion | Heading Structure | Auto-generate heading IDs; rewrite internal links to match | `nofo.py` |
+| IMPORT-086 | conversion | Heading Structure | Keep subsections with their own parent when section titles repeat | `nofo.py` |
 | IMPORT-055 | validation | Heading Structure | Report all over-limit section/subsection names before creating sections | `nofo.py` |
 | IMPORT-056 | repair | Heading Structure | Expose headings inside ordinary div wrappers; preserve referenced wrapper targets | `nofo.py` |
 | IMPORT-015 | conversion | Footnotes/Endnotes | Missing "Endnotes" heading + trailing footnote list detected → heading synthesized | `nofo.py` |
@@ -318,6 +319,13 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
   Builder's consumed source introduction is an exception: IMPORT-062 captures
   its actual destination before normal heading-ID generation and routes inbound
   links to the maintained introductory page's stable anchor.
+
+### IMPORT-086 — Repeated section titles
+- **Type:** conversion
+- **Trigger:** Builder, Compare or Composer creates sections from a parsed document.
+- **Action:** Pair each parsed section with its saved section in creation order, not by title. Repeated titles do not combine sections or move their children. Subsection order remains local to each parent.
+- **Source:** `nofo.py::_build_document`
+- **Status:** active
 
 ### IMPORT-056 — Heading-container normalization
 - **Type:** repair
