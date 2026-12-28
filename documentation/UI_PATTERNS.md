@@ -761,6 +761,16 @@ intended document. Keep the naming form and **Save NOFO name** available.
 See [IMPORT-042](IMPORT_RULES.md#import-042--cover-theme-suggestion) for the
 theme selection rule.
 
+## Subsection text selection
+
+Keep **Select all** between Link and Fullscreen in both Martor tabs. Use a
+non-submitting button with visible text and keyboard focus. Let the toolbar
+wrap on narrow screens. Keep this action local to the subsection body.
+
+Use Ace selection in Editor and browser selection within the rendered Preview
+pane. Leave touch gestures, context menus, keyboard shortcuts and clipboard
+commands to the editor and browser. See [subsection editing](EDITOR_TASKS.md#task-subsection-edit).
+
 ## Subsection save conflicts
 
 Use this recovery pattern when saving an out-of-date subsection form would

@@ -275,6 +275,17 @@ All subsection-level tasks start here.
 
 You are now on the page titled **Subsection: `<subsection name>`**.
 
+To select the whole subsection, including content you have to scroll to see,
+choose **Select all** between the link and fullscreen controls.
+
+- In **Editor**, copy the source (including Markdown and HTML), or paste to
+  replace it. Check **Preview** before you select **Save subsection**.
+- In **Preview**, wait for the content to load, then use **Select all** to
+  copy the rendered content. The destination determines which formatting is kept.
+
+On a phone, if the editor shows a **…** menu, open it to use **Copy** or
+**Paste**. Tapping in the text again can move the cursor and clear the selection.
+
 <a id="task-subsection-resolve-conflict"></a>
 
 ### TASK-SUBSECTION-RESOLVE-CONFLICT — Recover a save blocked by newer changes
