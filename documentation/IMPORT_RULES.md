@@ -918,6 +918,8 @@ These rules don't change the visible content, but they run automatically at impo
 - **Source:** `policy_language.py::detect_policy_language_status`, consumed in `nofo.py::_build_document`
 - **Status:** active, gated behind `config.HHS_NOFO_POLICY_EXPORT_ENABLED`
 
+See the [policy language guide](POLICY_LANGUAGE.md) for clearance examples and reference maintenance.
+
 ### IMPORT-047 — Composer variable extraction
 - **Type:** extraction
 - **Trigger:** A subsection body (Composer import only) contains `{Prompt text}` or `{List: label}` placeholder syntax.

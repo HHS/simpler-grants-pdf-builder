@@ -1,0 +1,148 @@
+# Reviewing policy language in a clearance copy
+
+**An unflagged document is not a compliance finding.** Builder checks imported
+subsections against references configured in that environment. Compare the
+review copy with the source, especially local instructions, conditional
+provisions and anything the importer warned about.
+
+## Which workflow are you using?
+
+- **Saved NOFO:** On [main at 00c33474](https://github.com/HHS/simpler-grants-pdf-builder/tree/00c33474),
+  the [Word export](DOCX_EXPORT.md) option uses `HHS_NOFO_POLICY_EXPORT_ENABLED`.
+  See [IMPORT-046](IMPORT_RULES.md#import-046--policy-language-compliance-tagging).
+  Do not assume the additional checks below are deployed.
+- **Prepare for clearance:** This guide describes the combined pilot in
+  [#1545](https://github.com/HHS/simpler-grants-pdf-builder/pull/1545) and
+  [#1580](https://github.com/HHS/simpler-grants-pdf-builder/pull/1580).
+  Verify the deployed version first. The separate
+  `HHS_NOFO_CLEARANCE_PILOT_ENABLED` switch permits active superusers to
+  prepare a copy without saving a draft. Neither switch configures references.
+
+For the pilot, upload either a completed FY27 Word template or a GrantSolutions
+Announcement Module Word export. Both use Builder's Word importer. Check the
+recognized title, number, warnings and heading structure: identical-looking
+Word files can import differently. Metrics describe the full imported NOFO,
+not the shortened copy. Review the results, then use **View HTML** in dev.
+Only the restricted production pilot may verify **Download for Clearance**.
+If preparation stops because content could be lost, keep the original and
+contact support; do not remove program text to get past the check.
+
+## Reading the results
+
+| What you see | What to check |
+| --- | --- |
+| Omission notice | A complete fixed body matched a current variant. Check that the notice replaced only that body. Child headings and local text must still appear. |
+| Earlier version | The text matched a superseded reference. Compare the visible wording with the current approved source. |
+| Possible alteration or heading change | Review the heading, location, links and text. A flag does not establish an unauthorized edit. Priority review changes the emphasis, not the match. |
+| Retained text warning | A fragment or placeholder is not enough to remove the subsection. Check the full text in the copy. It does not count as omitted. |
+| Missing expected language | No subsection was assigned to a required current reference. Inspect the source and import before concluding it is absent. An identified but flagged provision counts as present; an ambiguous match satisfies neither candidate. |
+| Ordinary text without a flag | It may be program content, outside coverage, or unrecognized. Review it normally. |
+
+### What makes two passages match?
+
+- **Heading and location:** The name and approved alternatives ignore case and
+  extra whitespace. Use the immediate parent heading (or section for a top-level
+  child) to distinguish repeated titles. A matching fixed body under a configured
+  parent with a new title can trigger a possible rename, not automatic approval.
+  Changing both heading and body can leave text unrecognized. This is not a
+  check of heading order or the number of occurrences.
+- **Wording:** Line breaks, extra spaces, typographic quotes and dash variants
+  can compare equal. Bold within a word does not split it. Case, numbers,
+  citations and other punctuation matter. Adding a local sentence to a fixed
+  paragraph keeps the body visible. A separate child is checked separately.
+- **Links:** With *No links expected*, adding a link changes the result.
+  *Required link* needs one link with a unique visible label and the exact
+  approved destination. Changing only the URL can trigger review. *Optional
+  links* compares wording only; never use it to bypass a governed destination.
+- **Structure:** Plain reference text cannot verify list order, nesting, tables
+  or other non-prose structure. Review these manually. A span inside a
+  subsection or a `{placeholder}` may help recognize language but cannot by
+  itself authorize removal of surrounding content.
+
+## FY27 coverage to verify
+
+As of December 28, 2026, [#1546](https://github.com/HHS/simpler-grants-pdf-builder/issues/1546)
+has **candidate categories, not an approved or deployed inventory**. Both
+research and non-research drafts informed this table. Neither source type
+automatically selects a division or research-specific rule set.
+
+| Category | Research and non-research treatment | Manual check |
+| --- | --- | --- |
+| Shared fixed prose with one governed link | One candidate provisionally required in both | Confirm it is universal and verify label and destination. |
+| Conditional fixed introduction or linked text | Three candidates optional in both | Check applicability, any local continuation and governed links. Absence alone gives no warning. |
+| Local destinations, multiple governed links or structured lists | Three held out in both | Verify destinations or list structure against the source. |
+| Division exceptions and source-specific alternatives | Not established | Confirm applicability and approved versions separately, including both Announcement Module export types. |
+
+Before relying on a result, an authorized maintainer should check **each**
+environment in Django admin → **Policy language slots**. Filter by current
+status, open each entry and compare key, version, required status, variants,
+heading, parent and link settings with the approved inventory. Check historical
+rows too. Production preparation rejects `DEMO-` keys, even alongside real
+references. An empty set is not coverage. Record the environment, release,
+source version, exceptions and verification date privately; keep governed
+text and draft files out of public issues.
+
+## Practice in an isolated local database
+
+Use the [practice Word file](../nofos/nofos/fixtures/design_pilot/full_fy27.docx)
+with the combined pilot. Do not add these records to a shared environment.
+
+1. In **Policy language slots**, add key `PRACTICE-01`, name **Application review**,
+   type **Fixed**, scope **Whole subsection**, template version `v1`.
+   Check **Is current** and **Required**. Leave **Flag prominently** off,
+   parent and alternate headings blank for this unique example, and choose
+   **No links expected**.
+2. Add one variant with this canonical text and save:
+
+   > The fictional review team checks eligibility before it scores the work plan. It considers whether the project can start on time and reach the intended audience.
+
+3. Prepare a fresh copy for each row. Compare both the summary and HTML body.
+   Restore the initial settings between cases unless instructed otherwise.
+
+| Change | Expected result with this single reference |
+| --- | --- |
+| None | One omission notice under Application review. |
+| Replace “before” with “after” in Word | No omission; edited wording visible and flagged. |
+| Append “Local workshops earn five points.” to the same body | Original text and added sentence visible together, flagged. |
+| Change the configured name to **Practice heading** only | Missing required provision; original paragraph visible. |
+| Keep that name and clear **Required** | No missing warning; original paragraph still visible. |
+| Restore the name and required status. Supersede v1 as below, then upload the original. | Earlier version flagged; v1 text remains visible. |
+
+For the last row, clear **Is current** on v1, save, then add a current v2
+with the same key and settings and the variant “The team scores each proposal
+twice.” Set v1’s **Superseded by** to v2. Only one row per key can be current.
+The key groups revisions; a version label alone does not make a revision
+current. Do not overwrite v1 or add its old wording to the current alternatives.
+
+Repeat the matrix with equivalent content in a test Announcement Module
+export and a template-based file. Include a separate child heading with local
+instructions and check that they survive even when the parent is omitted.
+Record any differences in imported headings before changing references.
+
+## Updating the references
+
+1. **Confirm scope.** Obtain the approved version, effective date and owner
+   decision for each template and division. Compare the new and prior wording,
+   titles, links, placement and exceptions. Mark required only when absence
+   must be reported across the entire configured audience.
+2. **Choose the change.** Use admin for approved alternatives, corrected
+   settings and new fixed revisions. Enter each interchangeable complete
+   wording as its own variant. Use separate lines for approved headings.
+   Do not treat a historical title as approved by default. Seek engineering
+   review for new matching logic, conditional enforcement, multiple required
+   destinations or reliable comparison of structured content.
+3. **Protect history.** Record the previous configuration and pause affected
+   workflows during changes. Follow the v1/v2 sequence for replacements.
+   Retiring without replacement removes the required check when the row is
+   no longer current, but older wording can still match as prior. Do not
+   delete historical variants to suppress a warning. Escalate if recognition
+   must stop entirely.
+4. **Verify before reopening.** Repeat the matrix for both sources and both
+   template types. Test alternate headings, changed links and unmatched
+   program text. Compare dev HTML only; reserve Word layout and content
+   checks for authorized production testing with test data. If a check fails,
+   pause the affected workflow, restore the last verified settings and
+   prepare a fresh copy. Recheck both the missing list and retained text.
+5. **Record the decision.** Update this coverage table, the private inventory
+   and any open gaps. Distinguish configured rules from those actually
+   verified in each environment. Never use an unverified result as sign-off.
