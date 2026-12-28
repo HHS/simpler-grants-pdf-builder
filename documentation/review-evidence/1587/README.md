@@ -7,6 +7,8 @@
 | Editor | [Source](before-editor.png) | [Source with Select all](after-editor.png) |
 | Preview | [Rendered content](before-preview.png) | [Rendered content with Select all](after-preview.png) |
 
+For current implementation guidance, see [Maintaining the subsection editor](../../SUBSECTION_EDITOR.md).
+
 ## Method
 
 Captured the widget in Chromium at 440 CSS pixels (2×) before activation.

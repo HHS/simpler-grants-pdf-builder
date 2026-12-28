@@ -110,6 +110,7 @@ uses utilities already included in those assets and does not require a frontend
 build pipeline. Some editor pages also load Bootstrap for Martor after USWDS,
 which can override heading fonts and weights. Follow that guide when changing
 editor UI, including its checks for computed styles and actual rendered fonts.
+For toolbar changes, widget settings and upgrades, see [Maintaining the subsection editor](SUBSECTION_EDITOR.md).
 
 <details>
 
