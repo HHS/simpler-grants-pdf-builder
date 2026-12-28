@@ -913,10 +913,14 @@ These rules don't change the visible content, but they run automatically at impo
 
 ### IMPORT-046 — Policy-language compliance tagging
 - **Type:** tagging
-- **Trigger:** A subsection's markdown body (normalized for smart quotes/dashes/whitespace) is compared against a canonical library of Department Governance policy-language templates (which may contain `{placeholder}` spans).
-- **Action:** Tag the subsection `policy_language_status` as `intact`, `may_be_altered`, `matches_prior_version`, or `none`, and record which canonical `policy_language_slot` it matched. Used later for export-time compliance flagging; never mutates the imported content itself.
-- **Source:** `policy_language.py::detect_policy_language_status`, consumed in `nofo.py::_build_document`
-- **Status:** active, gated behind `config.HHS_NOFO_POLICY_EXPORT_ENABLED`
+- **Trigger:** Builder import with `config.HHS_NOFO_POLICY_EXPORT_ENABLED`. Clearance export repeats the same comparison in memory against current content and references; neither pass edits the author's text.
+- **Action:** Tag the subsection as `intact`, `may_be_altered`, `matches_prior_version`, `possible_rename` or `none`. A matched current slot counts as present even when flagged. No slot gets credit for an ambiguous match. Missing warnings apply only to required slots.
+- **Heading:** For a whole subsection, compare the current slot name and **Approved headings** (one approved alternative per line) ignoring case and repeated or surrounding whitespace. A historical name is not an approved alternative. Set **Parent heading** to the nearest preceding higher-level heading, or the section name for a top-level child. Leave it blank only when location does not matter. An unrecognized heading with a unique exact fixed body under the configured parent signals a possible rename, never approval. This is not a hierarchy or heading-order audit.
+- **Body:** Collapse whitespace, line and paragraph breaks; normalize smart quotes, dashes and nonbreaking spaces. Inline styling does not add spaces. Keep case, punctuation, citations, numbers and word boundaries. Compare complete prose variants exactly, without a similarity threshold. Lists (including marker, order and nesting), tables and other non-prose structures stay visible: plain text cannot verify structure. Fragment scopes and `{placeholder}` spans can still identify text within mixed content; do not configure them for whole-body omission.
+- **Links:** The default **No links expected** flags linked prose. Select **Optional links** only when neither presence nor destination is governed. **Required link** needs exactly one link with the unique **Required link label** and exact **Approved destination** URL. A missing link, different destination or incomplete configuration stays visible. For locally supplied destinations leave the URL blank for manual review. Multiple required links and variant-specific destinations need separate verification; keep them visible.
+- **Pilot configuration:** For [#1546](https://github.com/HHS/simpler-grants-pdf-builder/issues/1546), record current alternatives separately from historical names, parent context and link requirements in the private inventory. Verify those settings on each new revision before enabling omission. Leave uncertain provisions out of the omission set.
+- **Source:** `policy_language.py::tag_section`, `detect_policy_language_status` and `refresh_policy_language_tags`; import via `nofo.py::_build_document`.
+- **Status:** active, gated behind `config.HHS_NOFO_POLICY_EXPORT_ENABLED`.
 
 ### IMPORT-047 — Composer variable extraction
 - **Type:** extraction

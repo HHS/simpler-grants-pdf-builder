@@ -284,6 +284,129 @@ class NofoExportPolicyLanguageRenderingTests(TestCase):
     # --- Flag on, stripped export: the actual feature -----------------------
 
     @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_repeated_heading_under_wrong_parent_remains_visible(self):
+        self.altered_slot.parent_heading = "Parent A"
+        self.altered_slot.save()
+        section = self.nofo.sections.get()
+        section.subsections.all().delete()
+        for order, name, tag, body in [
+            (1, "Parent A", "h3", ""),
+            (2, "Local rules", "h4", "Unrelated program text."),
+            (3, "Parent B", "h3", ""),
+            (4, "Initial review", "h4", "Standard initial-review text."),
+        ]:
+            Subsection.objects.create(
+                section=section, order=order, name=name, tag=tag, body=body
+            )
+        response = self.client.get(self.export_url + "?policy_stripped=1")
+        self.assertContains(response, "Standard initial-review text.")
+        self.assertNotContains(response, "Possible heading change")
+        missing = BeautifulSoup(response.content, "html.parser").select_one(
+            "li.policy-language-flag-note"
+        )
+        self.assertIn("Initial review", missing.get_text())
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_ambiguous_heading_and_body_do_not_satisfy_either_requirement(self):
+        other = PolicyLanguageSlot.objects.create(
+            name="Another obligation",
+            approved_headings=self.sam_slot.name,
+            slot_key="DUPLICATE",
+            slot_type="fixed",
+        )
+        text = self.sam_slot.variants.get().canonical_text
+        PolicyLanguageVariant.objects.create(slot=other, canonical_text=text)
+        response = self.client.get(self.export_url + "?policy_stripped=1")
+        self.assertContains(response, text)
+        self.assertContains(response, "No single provision could be verified")
+        missing = BeautifulSoup(response.content, "html.parser").select_one(
+            "li.policy-language-flag-note"
+        )
+        self.assertIn(self.sam_slot.name, missing.get_text())
+        self.assertIn(other.name, missing.get_text())
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_clearance_checks_imported_word_and_html_against_current_context(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from nofos.import_preparation import prepare_new_word_nofo, prepare_upload
+        from nofos.nofo import WORD_DOCUMENT_CONTENT_TYPE
+        from nofos.tests_nofos.test_word_lists import docx, paragraph
+
+        self.altered_slot.parent_heading = "Step 4"
+        self.altered_slot.save()
+        self.altered_slot.variants.update(canonical_text="Read the guide.")
+        styles = "".join(
+            f'<w:style w:type="paragraph" w:styleId="Heading{i}"><w:name w:val="heading {i}"/></w:style>'
+            for i in (1, 2, 3)
+        )
+        word = docx(
+            paragraph("Step 4", num=None, style="Heading1")
+            + paragraph("Initial review", num=None, style="Heading2")
+            + paragraph(
+                "",
+                num=None,
+                runs=(
+                    '<w:r><w:t xml:space="preserve">Read the </w:t></w:r>'
+                    "<w:r><w:rPr><w:b/></w:rPr><w:t>guide</w:t></w:r><w:r><w:t>.</w:t></w:r>"
+                ),
+            )
+            + paragraph("Local rules", num=None, style="Heading3")
+            + paragraph("Submit a local form.", num=None),
+            styles=styles,
+        )
+        html = b"<h1>Step 4</h1><h2>Initial review</h2><p>Read the <em>guide</em>.</p><h3>Local rules</h3><p>Submit a local form.</p>"
+        for prepared in (
+            prepare_new_word_nofo(
+                SimpleUploadedFile(
+                    "example.docx",
+                    word.getvalue(),
+                    content_type=WORD_DOCUMENT_CONTENT_TYPE,
+                )
+            ),
+            prepare_upload(
+                SimpleUploadedFile("example.html", html, content_type="text/html"),
+                builder_import=True,
+            ),
+        ):
+            with self.subTest(source=prepared.content.sections[0]["name"]):
+                self.nofo.sections.all().delete()
+                _build_document(
+                    self.nofo,
+                    prepared.content.sections,
+                    SectionModel=Section,
+                    SubsectionModel=Subsection,
+                )
+                item = Subsection.objects.get(
+                    section__nofo=self.nofo, name="Initial review"
+                )
+                self.assertEqual(item.policy_language_status, "intact", item.body)
+                url = self.export_url + "?policy_stripped=1"
+                response = self.client.get(url)
+                self.assertContains(
+                    response, "omitted from this abbreviated review copy"
+                )
+                self.assertNotContains(response, "Read the")
+                self.assertContains(response, "Submit a local form.")
+                self.assertNotContains(response, "Possible heading change")
+                item.name = "A different heading"
+                item.save()
+                response = self.client.get(url)
+                self.assertContains(response, "Possible heading change")
+                self.assertContains(response, "A different heading")
+                self.assertContains(response, "Read the")
+                missing = BeautifulSoup(response.content, "html.parser").select_one(
+                    "li.policy-language-flag-note"
+                )
+                self.assertNotIn("Initial review", missing.get_text())
+                item.name = "Initial review"
+                item.body = "Read the [guide](https://example.org/unapproved)."
+                item.save()
+                response = self.client.get(url)
+                self.assertContains(response, "https://example.org/unapproved")
+                self.assertContains(response, "May be altered")
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
     def test_flag_on_stripped_export_strips_intact_sections(self):
         resp = self.client.get(self.export_url + "?policy_stripped=1")
         body = resp.content.decode()

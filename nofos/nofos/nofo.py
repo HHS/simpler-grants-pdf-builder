@@ -126,7 +126,7 @@ from .models import (
 )
 from .nofo_markdown import MISSING_ALT_TEXT_ATTR, PRESERVE_BOOKMARK_TARGET_ATTR, md
 from .pdf_metadata import normalize_pdf_metadata_value
-from .policy_language import detect_policy_language_status, get_candidate_slots
+from .policy_language import get_candidate_slots, tag_section
 from .templatetags.add_footnote_ids import add_footnote_ids
 from .utils import (
     add_html_id_to_subsection,
@@ -518,6 +518,7 @@ def _build_document(
         if not model_section:
             continue
 
+        section_start = len(subsections_to_create)
         for subsection in section.get("subsections", []):
             subsection_md_body = get_as_markdown(
                 subsection.get("body", []), hrsa_import=hrsa_import
@@ -557,15 +558,6 @@ def _build_document(
                     )
                     subsection_fields["optional"] = is_optional
 
-            if policy_language_slots is not None:
-                status, matched_slot = detect_policy_language_status(
-                    subsection_fields["name"],
-                    subsection_fields["body"],
-                    candidate_slots=policy_language_slots,
-                )
-                subsection_fields["policy_language_status"] = status
-                subsection_fields["policy_language_slot"] = matched_slot
-
             subsection_obj = SubsectionModel(**subsection_fields)
 
             # If the SubsectionModel has an extract_variables method, then it is a
@@ -603,6 +595,13 @@ def _build_document(
                 _raise_document_validation_error(e, subsection_obj, "subsection")
 
             subsections_to_create.append(subsection_obj)
+
+        if policy_language_slots is not None:
+            tag_section(
+                model_section.name,
+                subsections_to_create[section_start:],
+                policy_language_slots,
+            )
 
     SubsectionModel.objects.bulk_create(subsections_to_create)
     return document

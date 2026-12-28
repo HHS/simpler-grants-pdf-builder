@@ -1107,6 +1107,7 @@ class Subsection(BaseSubsection):
         ("intact", "Matches current canonical text"),
         ("matches_prior_version", "Matches a prior canonical version"),
         ("may_be_altered", "May be altered"),
+        ("possible_rename", "Possible heading change"),
     ]
 
     policy_language_status = models.CharField(
@@ -1177,6 +1178,35 @@ class PolicyLanguageSlot(models.Model):
     )
 
     name = models.CharField("Slot name", max_length=255)
+
+    approved_headings = models.TextField(
+        blank=True,
+        help_text="One approved alternate heading per line. Do not include historical names unless still approved.",
+    )
+    parent_heading = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Immediate parent heading or section. Leave blank only for a unique heading that applies anywhere.",
+    )
+    link_policy = models.CharField(
+        max_length=16,
+        choices=[
+            ("plain", "No links expected"),
+            ("optional", "Optional links: compare wording only"),
+            ("required", "Required link: review unless label and destination match"),
+        ],
+        default="plain",
+    )
+    required_link_label = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="For a required link, enter its unique visible wording.",
+    )
+    approved_destination = models.URLField(
+        blank=True,
+        max_length=2048,
+        help_text="Exact approved URL for a required link. Leave blank for local destinations that need manual review.",
+    )
 
     slot_type = models.CharField(
         max_length=32,
