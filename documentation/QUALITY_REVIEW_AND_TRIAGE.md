@@ -68,15 +68,217 @@ for current channels, access and reporting limits.
 
 ## 2. Review NOFO output: design and accessibility
 
-Compare the source, intermediate representation and final output where relevant.
-For a PDF-producing workflow, this includes inspecting the generated PDF.
-Identify the version and portions examined. Look for:
+### Follow the applicant's path
 
-- Content lost or changed during conversion.
-- Heading structure and navigation.
-- Lists, tables, links and images.
-- Page layout, spacing and visual consistency.
-- Accessibility concerns covered by the applicable standards.
+Identify the version, output format and portions examined. For a full review,
+scan the entire NOFO before focusing on individual pages. Start at the cover
+and use the contents and section openers to find the opportunity, eligibility
+criteria and deadlines. Then follow the instructions for preparing and
+submitting an application. Where do you have to backtrack to understand what
+to do, when to do it or whether an exception applies?
+
+### Inspect the layout and structure
+
+Compare the source, intermediate output and final document for lost or changed
+content. For a PDF workflow, inspect the generated PDF, including page turns.
+Use these questions to guide the review.
+
+| Review area | What to check |
+| --- | --- |
+| Headings and navigation | Do heading levels, contents entries and navigation labels agree? Do links take applicants to the promised destination? |
+| Visual hierarchy and spacing | Can you tell where each topic starts and which instructions belong together? Compare similar sections for inconsistent spacing or emphasis. |
+| Tables | Can you follow a row across columns and identify the right header after a page break? Check for clipping and wrapping that makes entries hard to match. |
+| Lists | Can you distinguish a new requirement from a substep or the continuation of the previous item? |
+| Callouts and notes | Can you tell which requirement a warning or exception qualifies? Check whether the relationship holds in reading order. |
+| Images | Are labels legible at the displayed size? Check that text alternatives convey the information applicants need. |
+| Page breaks | Inspect both sides of each break. Does it separate a heading from its content or a requirement from its exception? Allow space for intentional section openers. |
+
+### Word structure checks
+
+Compare Word with the imported outline, HTML and available print evidence.
+For each difference, identify what an applicant could miss. Use these checks
+when preparing a [separate Word copy](../.agents/skills/design-nofo/SKILL.md#correct-a-word-copy)
+or reviewing an import. A source repair affects only the copy. If the source
+is already correct and Builder loses information, record an import finding.
+
+| Look for | How to decide and verify |
+| --- | --- |
+| Missing or misleading headings | Compare standalone labels with sibling sections, the Word outline and contents. Restore a heading for a clear section opener or checklist category. Return a full instruction styled as a heading to body text when its parent is clear. Verify navigation, heading order and internal links. Length or boldface alone is insufficient. |
+| Flat bullets or typed labels | Compare marker, indentation, list level and following paragraphs. A lead-in ending in a colon is a clue. Confirm the children belong to that item and the next peer resumes at the right level. For an unambiguous sequence such as a. and b., use native numbering only if it reproduces each label exactly once and keeps all continuation paragraphs with their item. Protect references to those labels. |
+| Multiple groups in one table | When each group has its own title, repeated headers and independent rows, split at the group boundary and reuse each title as its caption. Preserve header associations, cell order, notes, asterisks and anchors. Verify every row under its own headers. Leave shared or spanning data and references to a single table for review if splitting would require rewriting them. |
+| Parent scores and child criteria | Compare the scoring summary with the detailed outline. Where both establish a group, indent only the child labels, keep values aligned and verify wrapping. A matching sum alone cannot establish membership. If indentation disappears on import, report it. |
+| Joined text and spacing | Check multi-paragraph cells for joined sentences, callouts for a distinct existing label and contacts for a readable name, phone and email. Keep separate contacts distinct. Use line breaks within one contact block and preserve email links. |
+| Writer material and placeholders | Search applicant-facing output for instruction boxes, template prompts and visible formatting tokens. Identify the affected section and ask the writer to resolve any remaining material. Keep surrounding applicant requirements intact. |
+
+#### Word formatting and readiness
+
+During the existing local Word inspection, run this read-only helper from
+the checkout on the supplied document and repeat on the proposed copy.
+Use only permitted local inputs. No network access or extra package is needed.
+
+```sh
+python3 scripts/design_word_review.py "/absolute/path/to/source.docx"
+```
+
+Use one review for structure and readiness. Reuse evidence for the same
+paragraph, link or table. On a corrected copy, compare signals by content
+and context because edits can shift paragraph numbers. Investigate new or
+affected signals and downstream changes. Keep the full preservation check.
+
+Each line gives a document flag or a one-based paragraph number in
+`word/document.xml` order (including tables and controls) and clues to
+inspect. For example, `partial-link` means letters or digits touch the link.
+It does not establish where that link should end. Treat all flags as leads.
+The scan covers common Word markup only. Inspect the source and imported
+output for **every** row below, including split runs, fields, custom styles,
+notes and content the importer consumes. If the scan fails, inspect manually.
+Mark anything unavailable unverified. Never treat silence as a pass.
+
+**Decide from the import**
+
+1. Check content integrity, then structure, accessibility, visual design
+   and cosmetic details in that order. Defer discretionary page breaks
+   while subsection edits are pending.
+2. Confirm the result in the current import. For example, check the actual
+   checkbox glyph, state and alignment, the extracted tagline and surrounding
+   text, and note references and return links. If Builder produced the
+   correct accessible result, leave Word alone and omit the finding.
+   A documented import rule or a missing signal alone proves nothing.
+3. If a clear source defect still affects the result, apply the supported
+   correction below. Make a cosmetic edit only for a demonstrable benefit
+   or when necessary for another repair. Never create a copy solely to
+   normalize invisible differences. If a correct source loses content on
+   import, report the import problem instead of changing the source.
+4. Preserve unresolved decisions even when the affected material disappears
+   from HTML. For example, a consumed metadata block can have blank fields,
+   and pending revisions still need review. Mark unverifiable checks as
+   such. When import fails, follow the skill's import recovery instructions.
+
+##### Guide exceptions for Word review
+
+Apply these limits to the checks below before editing or reporting. The
+scanner only locates candidates. Use the source template and confirmed
+OpDiv to identify the guide. Never infer it from an incidental agency
+mention or ask for a new input. If uncertain, skip guide-specific edits
+and report only demonstrated problems. These limits do not authorize
+deleting preambles or adding agency-specific content.
+
+- **SAMHSA.** Skip readiness warnings for missing, blank or placeholder
+  metadata author, subject and keywords, including duplicate warnings
+  from the placeholder check. Still flag loss of a supplied value on
+  import. The divider repair applies only to SAMHSA top-level Word H1
+  paragraphs made solely of underscores and whitespace after the first
+  H1 beginning “Step 1:” (case-insensitive). Preserve all earlier dividers
+  and leave other guides' dividers alone.
+- **HRSA.** In BHW, BPHC, Construction, MCHB and R&R guides, multiple
+  Word H1 step titles alone do not indicate a problem. Verify the imported
+  hierarchy and navigation before recommending any repair.
+- **Heading case.** Skip general case normalization in step-structured
+  sources with a Word H1 beginning “Step N:” (where N is a number) or
+  “Contacts”, including CDC/DGHT layouts. Elsewhere exempt headings with
+  the standalone acronym CDC or “CDC-funded”, even outside CDC documents.
+  Preserve official forms, laws, systems and Indigenous proper names.
+- **CDC.** Exempt editorial tables whose first cell begins CDC/DGHT or
+  CDC/DGHP from caption requests. For CDC standard, research, DGHT and
+  DGHP guides, exclude editorial preamble images before the Word heading
+  “Step 1: Review the Opportunity” from missing-alt findings only when
+  confirmed absent from applicant output. Without the boundary, inspect
+  all images. Review any applicant-facing table or image that survives
+  import for accessibility.
+
+**Corrections in a separate copy**
+
+Use the skill's [copy procedure](../.agents/skills/design-nofo/SKILL.md#correct-a-word-copy).
+Apply only corrections that meet the criteria above. Use neighboring examples, Word
+properties and the [design standards](DESIGN_STANDARDS.md) as evidence.
+Leave uncertain cases unchanged. Skip edits inside fields, revisions, comment
+ranges, placeholders or protected controls and edits that would move a bookmark, lose
+emphasis or change a requirement. Keep shared styles and numbering definitions
+intact. Check the saved copy and the fresh import against the original.
+
+| Inspect | Correct and verify |
+| --- | --- |
+| Double spaces | Collapse accidental runs of ordinary spaces between words to one. Preserve tabs, nonbreaking spaces, alignment, literal examples and identifiers. Check word boundaries across runs. |
+| Heading whitespace | Trim accidental outer spaces in heading text. Keep indentation, list numbering and breaks. Compare the outline and navigation after import. |
+| Heading capitalization | Follow [heading case](STYLE_GUIDE.md#headings) for the resulting level. Preserve required template headings, acronyms, proper names and official titles. Change case only when an equivalent heading or consistent pattern in this document confirms it. Recheck references and navigation. |
+| Partial hyperlinks | Extend the existing link over only the omitted characters of the same word when the complete label and context confirm it. For example, include the detached G in Grants.gov. Preserve display text, run formatting and target. Leave adjacent citations, punctuation and ambiguous boundaries alone. |
+| Plain email addresses | Wrap a complete unambiguous contact address in a mailto link to that exact address. Exclude surrounding punctuation. Skip examples, existing links, fields and uncertain spans. Confirm the imported label and destination match the address. |
+| Checklist boxes | Align empty boxes and hanging indents with equivalent rows. Use the established empty glyph, defaulting to ◻ for a clear stray variant. Check [checkbox conversion](IMPORT_RULES.md#text--character-normalization) and row alignment. Preserve checked states and interactive controls. |
+| Bold list markers | Remove stray direct bold from the local marker or paragraph mark only when peers establish the marker should be regular. Verify numbering, restarts, nesting and emphasized item text. |
+| Bold punctuation | Clear isolated bold on a period or colon following regular text when peers confirm it. Retain punctuation belonging to bold labels. |
+| Template colors | Clear direct font color only for confirmed leftover template formatting with a matching clean example. Preserve branding, hyperlinks, warnings, highlights and review markings. Color alone is insufficient evidence. |
+| Existing table captions | Check exemptions and rendered associations first. If the caption is already clear and correctly associated, leave it alone. Otherwise format an existing unambiguous caption as a bold paragraph immediately above its table. Preserve its wording and any descriptive heading. Verify the caption stays with the correct table. Never invent a label. |
+| Tagline | Place a detached, uniquely identified tagline in its matching Step 1 Basic information slot. Keep the source template's label or heading form. Strip only confirmed template wrapper quotes around the entire value. Preserve quotations in the message. Verify one correct extracted value and no lost surrounding text. |
+| Orphaned Footnotes heading | Remove only an empty redundant Footnotes section heading after checking all note parts, references, following content, anchors and navigation. Keep any referenced heading and any heading introducing content. Verify note counts and return links. |
+| Decorative dividers | For an eligible SAMHSA divider that disrupts navigation, change the heading to a normal paragraph and clear its outline level. Preserve the divider text. Verify all steps still import in order and the divider leaves navigation. |
+| Contacts | Restore spacing and line breaks within each confirmed contact block. Retain separate people, roles, phone numbers, extensions and existing links. Compare each association in HTML. |
+
+**Findings only**
+
+Leave these unchanged. For each unresolved issue give the section, evidence
+and next action in the existing handoff. Group repeats. Avoid quoting private
+comments or tracked text. Continue the design unless an independent blocker
+prevents safe import or export.
+
+| Check | What to report |
+| --- | --- |
+| Metadata | Outside the SAMHSA exception, check [both Word formats](WORD_METADATA_IMPORT.md) for absent, empty or placeholder author, subject and keywords. Compare imported values where available. Do not generate replacements. |
+| Image alternatives | Inspect each informational image for missing, blank or inadequate alt text. Respect confirmed decorative images. Flag unclear purpose for review. |
+| Missing captions | Flag tables without a descriptive heading or caption after applying the [caption exemptions](DESIGN_STANDARDS.md#captions). An unrelated preceding paragraph does not count. |
+| Link descriptions | Flag vague labels such as “click here,” bare web URLs and labels that misrepresent the destination. Preserve the text. |
+| Malformed destinations | Inspect links, including Word relationships and fields, for absent or malformed destinations. Do not visit URLs or guess a repair. Keep the existing internal-link suggestion process separate. |
+| Placeholders | Look for unresolved prompts, insert tokens, unfinished values and instruction boxes throughout the document. Distinguish legitimate applicant instructions and examples. |
+| Editorial activity | Inspect comments and tracked insertions, deletions, moves and formatting changes, including in notes. Preserve revisions, threads and their ranges. |
+| Missing sections | Compare the outline with the document's contents, step sequence and applicable current template when available. Flag missing required sections with the basis for that conclusion. Do not assume optional sections are required or apply older agency rules by default. |
+
+#### When Word formatting and meaning disagree
+
+Word styles describe how the author formatted the file. Check whether the
+import preserves what the applicant needs to do. Compare these examples
+with similar passages throughout the agreed scope.
+
+- **Lists.** “Identify both partners” followed by two indented organizations
+  and then “Name a project lead” gives a parent, two children and a new peer.
+  Word can restart numbering for every item or use different symbols and
+  indents at the same list level. Inspect the effective numbering definitions
+  and paragraph overrides. Verify the two children are inside the parent’s
+  list item in HTML and the next task is outside it. Indented prose with
+  numbering turned off may be a continuation. A colon or indent alone is
+  insufficient reason to add bullets.
+- **Fragments.** Read across a paragraph boundary before capitalizing or
+  adding punctuation. A detached “(for example, a letter of support).”
+  can finish the previous instruction. Join a clear continuation only within
+  the same item or cell, preserving links, emphasis and distinct paragraphs.
+  Recheck the full sentence in reading order after import.
+- **Tables.** Distinguish a repeating header property from a copied header
+  row interrupting a sentence. Compare the same column above and below it.
+  Flag any repair that would delete source text or move requirements between
+  cells. If two activities share a row, check the detailed requirements for
+  an explicit mapping. When ownership remains unclear, ask which outcomes
+  apply to each activity, including any shared ones. Preserve reporting marks.
+- **Links.** Compare the whole visible reference, including its final digits,
+  with Word and the destination. A working link can still display the wrong
+  section number. Flag a mismatch for the writer without changing policy text.
+
+Flag apparent inconsistencies for the writer when the same information is
+presented twice. Match the same part, units and period before comparing.
+For example, the summary and detail can both total 40 if one assigns 10
+points to outcomes and 5 to alignment while the detail gives outcomes 15
+and omits alignment. Compare stated funding totals with the sum of the
+listed parts, distinguishing annual from full-period amounts. Quote the
+two locations and values and explain what needs confirmation. Leave all
+figures and requirements intact. This check cannot establish policy compliance.
+
+### Identify opportunities to improve the design
+
+Even when a layout meets the applicable standards, look for places where
+applicants could lose their place or miss an instruction. For example, a
+checklist may fit within the margins, yet long form names wrap across so many
+lines that it is hard to match each form to its due date. Identify the location,
+the task affected and what would make it easier before
+[choosing a response](#review-triage).
+
+### Describe the limits of the review
 
 Identify the applicable design/accessibility standards and the checks needed
 for the output format. A selected checklist does not replace official guidance
@@ -127,6 +329,19 @@ uncertainty rather than treating the report as disproved.
 | Supported content or behavior fails | Record a suspected defect with reproduction evidence. |
 | A legitimate need is not supported | Assess a feature request. |
 | The intended content or requirement is uncertain | Refer the question to the responsible content or policy owner. |
+
+For a design finding, choose a response based on what the evidence shows.
+
+- If the source is missing a heading or the import lost it, flag where the
+  structure needs repair. Changing the text size alone leaves the heading
+  missing from navigation.
+- If the layout makes a task harder, identify a supported adjustment. For
+  the checklist example, preview a wider form name column if authorized,
+  or recommend that the editor try it. Preserve the current layout unless
+  the change benefits applicants or addresses an explicit request.
+- If the same problem recurs across documents, investigate the shared
+  template or styling. If a fix would change a requirement, refer it to the
+  content owner.
 
 A finding may need more than one response: help the person now and record a
 broader improvement. Do not assume that a problem inside an edited subsection
@@ -227,6 +442,20 @@ tool does not provide suitable fields or labels.
 After a change, check the original example and relevant shared behavior. Record
 the version/environment, output and checks actually performed. A merged change
 does not establish that the deployed environment has the fix.
+
+For a layout change, compare the original and revised versions in the same
+output format under the same viewing conditions.
+
+1. Repeat the applicant's task. In the checklist example, are form names
+   easier to match to dates? Check that the dates still fit in their column.
+2. Check nearby content, similar elements affected by the change and later
+   pages where content moved. Confirm that wording, order and relationships
+   are intact. Repeat affected accessibility checks, such as checking table
+   header associations and reading order.
+3. Keep an improvement only if it solves the problem without creating a
+   worse one elsewhere. Otherwise revise or discard the trial and record
+   any unresolved issue. If only HTML was available, leave pagination and
+   PDF accessibility checks open for review in the generated PDF.
 
 Update affected instructions and notify users who need to act or are waiting
 for an answer. Routine observations need not interrupt users, but significant

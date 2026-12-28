@@ -454,8 +454,10 @@ def import_candidate(user, upload):
                 group=owner.group,
                 imported_tagline=content.imported_tagline,
                 word_import=True,
+                design_import=True,
             )
-            nofo.short_name = "Local design candidate"
+            if not nofo.short_name:
+                nofo.short_name = "Local design candidate"
             nofo.cover_image = ""
             nofo.cover = "nofo--cover-page--text"
             nofo.save()

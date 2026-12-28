@@ -3,7 +3,7 @@
 # AI-assisted NOFO design
 
 [Start with the operator guide](DESIGN_HANDOFF.md). A technical user asks an
-agent to design a Word document locally. An authorized user imports the original
+agent to design a Word document locally. An authorized user imports the matching
 Word file and the resulting settings into NOFO Builder, then checks the editable
 draft and final PDF. Local acceptance is optional. Import does not publish a NOFO.
 

@@ -757,25 +757,25 @@ tornado = ["tornado (>=6.5.7)"]
 
 [[package]]
 name = "hhs-nofo-metrics"
-version = "0.8.1"
+version = "0.8.2"
 description = "Versioned, reproducible readability metrics for HHS NOFO documents"
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "hhs_nofo_metrics-0.8.1-py3-none-any.whl", hash = "sha256:49bc571aac0dad331ea805f24a0441c2c17d1c6e9b5e51bacbb497103d5469d5"},
+    {file = "hhs_nofo_metrics-0.8.2-py3-none-any.whl", hash = "sha256:14229e7957b3ec900e2cd7e0c25c7144339dd0e953d47cc363b112cd0f6b0b57"},
 ]
 
 [package.dependencies]
 pdfplumber = ">=0.11,<1"
-pypdf = ">=5,<7"
+pypdf = ">=7.2.0,<8"
 
 [package.extras]
 dev = ["build (>=1.2,<2)", "jsonschema (>=4.23,<5)", "pre-commit (>=4.6,<5)", "pytest (>=8,<9)", "pytest-cov (>=7.1,<8)", "ruff (>=0.16,<0.17)"]
 
 [package.source]
 type = "url"
-url = "https://github.com/agilesix/hhs-nofo-metrics/releases/download/v0.8.1/hhs_nofo_metrics-0.8.1-py3-none-any.whl"
+url = "https://github.com/agilesix/hhs-nofo-metrics/releases/download/v0.8.2/hhs_nofo_metrics-0.8.2-py3-none-any.whl"
 
 [[package]]
 name = "identify"
@@ -1386,25 +1386,25 @@ typing-extensions = ">=4.14.1"
 
 [[package]]
 name = "pypdf"
-version = "6.21.4"
+version = "7.4.2"
 description = "A pure-python PDF library capable of splitting, merging, cropping, and transforming PDF files"
 optional = false
-python-versions = ">=3.9"
+python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "pypdf-6.21.4-py3-none-any.whl", hash = "sha256:33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c"},
-    {file = "pypdf-6.21.4.tar.gz", hash = "sha256:c8817e3f888d47a087872ded69812c1ef30cacb871d6e053e0c00bbaf0bc2163"},
+    {file = "pypdf-7.4.2-py3-none-any.whl", hash = "sha256:50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7"},
+    {file = "pypdf-7.4.2.tar.gz", hash = "sha256:f1051628b0743fbbb547b7d2a2cfac8a66dafd038605502b8a0f5fd815ce9f59"},
 ]
 
 [package.extras]
 brotli = ["brotli (>=1.2.0)"]
-crypto = ["cryptography (>3.0)"]
-cryptodome = ["PyCryptodome"]
+crypto = ["cryptography (>=43)"]
+cryptodome = ["pycryptodome"]
 dev = ["flit", "pip-tools", "pre-commit", "pytest-cov", "pytest-socket", "pytest-timeout", "pytest-xdist", "wheel"]
-docs = ["myst_parser", "sphinx", "sphinx_rtd_theme"]
+docs = ["myst-parser", "sphinx", "sphinx-rtd-theme"]
 fonts = ["fonttools"]
-full = ["Pillow (>=8.0.0)", "arabic-reshaper", "brotli (>=1.2.0)", "cryptography (>3.0)", "fonttools", "python-bidi"]
-image = ["Pillow (>=8.0.0)"]
+full = ["arabic-reshaper", "brotli (>=1.2.0)", "cryptography (>=43)", "fonttools", "pillow (>=8.0.0)", "python-bidi"]
+image = ["pillow (>=8.0.0)"]
 rtl-text = ["arabic-reshaper", "python-bidi"]
 
 [[package]]
@@ -1703,14 +1703,14 @@ files = [
 
 [[package]]
 name = "sqlparse"
-version = "0.6.0"
+version = "0.6.1"
 description = "A non-validating SQL parser."
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "sqlparse-0.6.0-py3-none-any.whl", hash = "sha256:b861c0288ce2fa56209a9a6412d2e066ac664b3873b89c26c9d8415e8e32996f"},
-    {file = "sqlparse-0.6.0.tar.gz", hash = "sha256:113c35c75365ab9cc9c7231d68c6428fb11c085fc8e9eb1ad659b7ddbf6cd2b9"},
+    {file = "sqlparse-0.6.1-py3-none-any.whl", hash = "sha256:3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f"},
+    {file = "sqlparse-0.6.1.tar.gz", hash = "sha256:ca722573f848ff2d30e40ea30f53a104b7dea7635ea9285891263eb2c58fb6e7"},
 ]
 
 [package.extras]
@@ -1918,4 +1918,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "~3.14"
-content-hash = "308e2724e519204bbab6bcbff4995b24cd8e0344e0df5771f6d7a5b884c1d3fb"
+content-hash = "e1a622fc806e695c19e36ce13ee674c820400b09a17b90431b28ac48efb1187e"

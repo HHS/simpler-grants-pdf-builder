@@ -1271,6 +1271,7 @@ class NofosImportNewView(BaseNofoImportView):
                     group=user.group,
                     imported_tagline=kwargs.get("imported_tagline"),
                     word_import=kwargs.get("word_import", False),
+                    design_import=bool(design_upload),
                 )
                 nofo.filename = filename
                 nofo.designer = (user.full_name or "").strip()

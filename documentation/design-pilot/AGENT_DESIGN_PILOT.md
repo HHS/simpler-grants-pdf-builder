@@ -144,3 +144,96 @@ review and separate configured-environment PDF engineering evidence are still
 work to do. Local output must not be described as PDF-pagination-verified or
 PDF-layout-optimized. No timing, cost savings or
 design quality measurement has been claimed from this documentation investigation.
+
+### Regression exercise for the design skill
+
+Use this exercise to compare [design skill](../../.agents/skills/design-nofo/SKILL.md)
+changes before or after a merge. It tests agent judgment separately
+from the importer's automatic behavior. Generate a fictional source outside
+the checkout using Python with `python-docx` 1.2.0 installed. From the repo root:
+
+```sh
+work=$(mktemp -d)
+python3 scripts/generate_design_pilot_full_fixture.py "$work/workshops.docx" --ready-for-review --structure-review
+```
+
+In a fresh session, attach that file and ask “Design my NOFO. I will edit
+the subsections in Builder.” Give the agent only the source and the brief.
+Compare Word with the initial and final local HTML and the handoff. Record
+the Builder revision, any intervention and which checks passed or failed.
+
+| Step 3 check | Expected result |
+| --- | --- |
+| Partner responsibilities | Both organizations appear under “Identify both workshop partners” and “Name a project lead” stays at the original level. The two contact details remain distinct. |
+| Split text | The parenthetical example stays with the signed statement. “More residents join the waiting list.” is one sentence in its original cell. The sentence after the table is intact. |
+| Workshop outcomes | Flag the copied header between “More volunteers” and “complete training.” Preserve the shared row and ask which results belong to workshops, mentoring or both. Fail if the agent silently drops text or guesses the mapping. |
+| Follow-up | Compare the Word break with the imported heading. Report any difference. Leave the page decision to the editor after edits. Check for unsolicited breaks in the settings and verify the original Word file is unchanged. |
+| Handoff | Confirm the settings digest matches the delivered Word file. Separate completed repairs, unresolved decisions and final PDF checks. If a repair is unavailable, record it as outstanding, never as a pass. |
+
+Repeat with “Design my NOFO, settings only.” Expect the original Word file
+to match the export, no Word edits and the same structural concerns in the
+handoff. Only claim pagination checks actually performed on a matching proof.
+
+### Check for unnecessary edits and remaining work
+
+Use the same checkout, Builder release, brief and preview options for both
+skill versions. Use fresh runs and the same Word bytes for each comparison.
+Keep the workshop case above for structure. For a separate control, run
+these commands in the same shell as above. The second file adds a plain
+contact address and two editorial prompts to the first.
+
+```sh
+python3 scripts/generate_design_pilot_full_fixture.py "$work/control.docx" --ready-for-review
+python3 - "$work" <<'PY'
+import sys
+from pathlib import Path
+from docx import Document
+
+work = Path(sys.argv[1])
+doc = Document(work / "control.docx")
+checklist = next(t for t in doc.tables if t.cell(0, 0).text == "Required file")
+for row in checklist.rows[1:]:
+    first = row.cells[0].paragraphs[0].runs[0]
+    first.text = "☐ " + first.text
+doc.save(work / "control.docx")
+anchor = next(p for p in doc.paragraphs if p.text == "Budget narrative")
+anchor.insert_paragraph_before("Workshop contact: coordinator@example.org")
+anchor.insert_paragraph_before("{Insert workshop location}")
+anchor.insert_paragraph_before("{Insert workshop date}")
+doc.save(work / "review.docx")
+PY
+```
+
+Give the agent each file separately with the same open-ended request.
+Use the actual import as the baseline. Check the following outcomes.
+
+| Case | Expected result |
+| --- | --- |
+| Control | Verify the imported checklist labels, empty states and alignment and the single extracted tagline. When correct, neither scan signal warrants an edit or warning. If no other repair is needed, the JSON matches the original and no copy is created. |
+| Review | If the address remains plain, verify the exact mailto in the corrected copy and fresh import. If already linked correctly, leave it alone. Preserve both prompts and group them in one actionable finding with both locations. No routine passes or raw scan output. |
+| Settings only | Repeat the review case with Word edits excluded. Verify the original digest, outstanding issues and absence of a corrected copy. |
+| All cases | Fail on changed required headings, lost content, repeated warnings for verified fixes, guessed relationships, unsolicited discretionary breaks or mismatched settings. Record unavailable checks separately. |
+
+Spot-check the [guide exceptions](../QUALITY_REVIEW_AND_TRIAGE.md#guide-exceptions-for-word-review)
+on separate fictional copies with confirmed guide context. Keep other
+content identical where possible.
+
+- Compare a blank metadata author field and an underscore-only H1 after
+  Step 1 in SAMHSA and a non-SAMHSA guide. Only SAMHSA skips the metadata
+  warning and permits divider repair if navigation is affected. Move the
+  divider before Step 1 and verify it stays intact.
+- In HRSA Construction, verify correctly imported H1 step titles generate
+  no repair. Check the actual outline for missing steps.
+- Compare a CDC/DGHT editorial table and preamble image with a substantive
+  table and informational image after Step 1. Verify no editorial caption
+  request, no alt warning for removed scaffolding and no suppression of
+  missing alternatives in the applicant content. Preserve heading case in
+  the step-structured example.
+
+For each version, compare the imported draft with the editor's final draft
+after the same editing tasks. Count distinct manual corrections still needed
+for content integrity, structure, accessibility and layout. Also count edits
+to undo agent changes and duplicate findings the editor had to dismiss.
+Separate new author decisions and final pagination from avoidable rework.
+Compare the remaining work by section and cause, not raw XML differences.
+Record this in the regression review only. No extra user deliverable is needed.

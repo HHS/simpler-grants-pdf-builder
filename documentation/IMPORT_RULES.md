@@ -26,6 +26,31 @@ This document catalogs every automatic content rule the NOFO Builder applies whe
 
 ---
 
+## Investigating Word formatting differences
+
+During [Word structure review](QUALITY_REVIEW_AND_TRIAGE.md#word-structure-checks),
+compare the original Word structure, imported content and rendered result.
+These are checks on existing behavior. They do not authorize additional
+automatic transformations.
+
+- **Flat lists (IMPORT-066, IMPORT-020, IMPORT-021).** Distinct numbering
+  instances can both resolve to level zero even when their markers and
+  indents differ. Check the actual parent and child relationships after
+  import. Capture a synthetic example with both an intended sublist and
+  unrelated peer bullets before changing the grouping rule.
+- **Writer instructions (IMPORT-039, IMPORT-058).** Distinguish a single-cell
+  instruction table from a shaded shape or a multi-row table. Record which
+  survived in the applicant output. Include adjacent applicant text in any
+  reproduction so a cleanup cannot silently remove it.
+- **Table cells (IMPORT-022, IMPORT-027, IMPORT-054).** Check the header row,
+  spans and points column separately from paragraph retention. Follow two
+  or more Word paragraphs in one cell through conversion, stored Markdown
+  and HTML. Report the first stage where the boundary disappears, or mark
+  it unknown. Check for joined sentences even when all words survived.
+- **Indented rows (IMPORT-001).** The checkbox rule covers application
+  checklist children. A scoring subtotal does not trigger that rule.
+  Record lost indentation separately from a request for new grouping behavior.
+
 ## Rule Types
 
 Every rule is tagged with a **Type**, classifying *why* it exists rather than *what it touches* (the section headings below group by subject matter instead — tables, links, footnotes, etc.). This is a judgment call in a few spots — flagged inline where it applies — so treat it as a useful filter, not a strict taxonomy:
@@ -63,6 +88,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-071 | removal | Heading Structure | Empty trailing Appendix/Endnotes/Footnotes H1/H2 placeholders → omitted before hierarchy validation | `content_processing.py` |
 | IMPORT-013 | repair | Heading Structure | Heading cleanup: unwrap spans, collapse whitespace, drop empty headings | `nofo.py` |
 | IMPORT-014 | conversion | Heading Structure | Auto-generate heading IDs; rewrite internal links to match | `nofo.py` |
+| IMPORT-086 | conversion | Heading Structure | Keep subsections with their own parent when section titles repeat | `nofo.py` |
 | IMPORT-055 | validation | Heading Structure | Report all over-limit section/subsection names before creating sections | `nofo.py` |
 | IMPORT-056 | repair | Heading Structure | Expose headings inside ordinary div wrappers; preserve referenced wrapper targets | `nofo.py` |
 | IMPORT-015 | conversion | Footnotes/Endnotes | Missing "Endnotes" heading + trailing footnote list detected → heading synthesized | `nofo.py` |
@@ -122,6 +148,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-044 | extraction | Metadata Suggestion | New import defaults and SAMHSA Word import/re-import → "Before you begin" page variant | `nofo.py` |
 | IMPORT-045 | extraction | Metadata Suggestion | Opportunity number / title substring → suggested cover image | `nofo.py` |
 | IMPORT-083 | extraction | Metadata Suggestion | Word cover-page paragraphs directly below `Opportunity Number:` → related opportunities field | `content_processing.py`, `nofo.py` |
+| IMPORT-085 | extraction | Metadata Suggestion | New design imports use the opportunity number as the short name | `import_preparation.py` |
 | IMPORT-046 | tagging | Non-Visual Tagging | Subsection body vs. canonical policy-language templates → compliance status tag | `policy_language.py` |
 | IMPORT-047 | extraction | Non-Visual Tagging | `{Prompt}` / `{List: label}` syntax → Composer content-guide variables | `composer/models.py` |
 | IMPORT-048 | repair | Non-Visual Tagging | PDF metadata field is a whole-field `{placeholder}` → normalized to empty | `pdf_metadata.py` |
@@ -233,6 +260,13 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 - **Source:** `content_processing.py::sanitize_imported_text`
 - **Status:** active
 
+### IMPORT-085 — Short name for new design imports
+- **Type:** extraction
+- **Trigger:** A local design candidate or a new draft created from Word with matching design settings.
+- **Action:** Copy the imported opportunity number to Short name once, leaving the public title unchanged. If the number is empty or is the fallback `NOFO #999`, the local candidate keeps its generic label and the receiving draft keeps a blank short name. Word-only imports, re-imports and subsequent edits are unchanged.
+- **Source:** `import_preparation.py::create_imported_nofo`
+- **Status:** active
+
 ### IMPORT-083 — Related opportunities from an unlabeled Word cover-page block
 - **Type:** extraction
 - **Trigger:** On a Word import or re-import, one or more nonempty, unlabeled paragraph elements immediately follow the paragraph beginning `Opportunity Number:`.
@@ -285,6 +319,13 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
   Builder's consumed source introduction is an exception: IMPORT-062 captures
   its actual destination before normal heading-ID generation and routes inbound
   links to the maintained introductory page's stable anchor.
+
+### IMPORT-086 — Repeated section titles
+- **Type:** conversion
+- **Trigger:** Builder, Compare or Composer creates sections from a parsed document.
+- **Action:** Pair each parsed section with its saved section in creation order, not by title. Repeated titles do not combine sections or move their children. Subsection order remains local to each parent.
+- **Source:** `nofo.py::_build_document`
+- **Status:** active
 
 ### IMPORT-056 — Heading-container normalization
 - **Type:** repair

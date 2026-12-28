@@ -407,6 +407,13 @@ class ConnectedDesignPilotTests(TestCase):
             200,
         )
 
+    def test_design_without_opportunity_number_keeps_local_fallback(self):
+        with patch(
+            "nofos.nofo.suggest_nofo_opportunity_number", return_value="NOFO #999"
+        ):
+            run = self.candidate()
+        self.assertEqual(run.nofo.short_name, "Local design candidate")
+
     def test_automatic_page_breaks_match_ordinary_word_import(self):
         self.user.force_password_reset = False
         self.user.save(update_fields=["force_password_reset"])
@@ -438,6 +445,7 @@ class ConnectedDesignPilotTests(TestCase):
         )
         self.assertEqual(standard.status_code, 302)
         ordinary = Nofo.objects.get()
+        self.assertEqual(ordinary.short_name, "")
         candidate = self.client.post(
             reverse("design_pilot:index"), {"synthetic": "yes", "source": upload()}
         )
@@ -767,6 +775,11 @@ class ConnectedDesignPilotTests(TestCase):
             self.assertRedirects(response, reverse("nofos:nofo_edit", args=[draft.pk]))
             self.assertContains(response, "Check the title and opportunity number.")
             self.assertEqual(draft.status, "draft")
+            self.assertEqual(draft.number, "SYNTHETIC-FY27-FULL-01")
+            self.assertEqual(draft.short_name, draft.number)
+            self.assertEqual(draft.title, run.nofo.title)
+            self.assertNotEqual(draft.title, draft.short_name)
+            self.assertEqual(run.nofo.short_name, draft.number)
             self.assertIn(
                 host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
             )
@@ -1220,7 +1233,7 @@ class ConnectedDesignPilotTests(TestCase):
         response = self.client.post(upload_url, {"source": self.upload()})
         self.assertEqual(response.status_code, 302)
         run = DesignPilotCandidate.objects.get()
-        self.assertEqual(run.nofo.short_name, "Local design candidate")
+        self.assertEqual(run.nofo.short_name, "HRSA-27-001")
         self.assertContains(self.client.get(response.url), "Review design candidate")
         command = self.command(run)
         command["value"] = "true"
