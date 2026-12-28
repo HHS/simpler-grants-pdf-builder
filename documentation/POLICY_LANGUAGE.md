@@ -96,8 +96,17 @@ with the combined pilot. Do not add these records to a shared environment.
 
    > The fictional review team checks eligibility before it scores the work plan. It considers whether the project can start on time and reach the intended audience.
 
-3. Prepare a fresh copy for each row. Compare both the summary and HTML body.
-   Restore the initial settings between cases unless instructed otherwise.
+3. Use the pinned metrics package and a local, non-production checkout
+   in HTML-only mode (for example, `DEPLOYMENT_ENVIRONMENT=dev`).
+   Sign in as an active superuser.
+   In Django admin → Constance, note the original value of
+   `HHS_NOFO_CLEARANCE_PILOT_ENABLED` and turn it on. Leave the saved
+   export switch alone. Open **Menu → Clearance**, select the practice
+   file and choose **Prepare for clearance**. If you see **Download for
+   Clearance** instead of **View HTML**, stop and check the environment.
+4. Prepare a fresh copy for each row. Compare the summary with **View HTML**.
+   Restore the initial reference settings between cases unless instructed
+   otherwise. Restore the original pilot switch when finished.
 
 | Change | Expected result with this single reference |
 | --- | --- |
@@ -141,8 +150,13 @@ Record any differences in imported headings before changing references.
    template types. Test alternate headings, changed links and unmatched
    program text. Compare dev HTML only; reserve Word layout and content
    checks for authorized production testing with test data. If a check fails,
-   pause the affected workflow, restore the last verified settings and
-   prepare a fresh copy. Recheck both the missing list and retained text.
+   pause the affected workflow and restore the last verified settings.
+   **Discard earlier results and prepare a fresh copy.** Changing references
+   or toggling the pilot off and on does not invalidate already prepared
+   copies. The same login can reuse them for up to one hour from preparation.
+   If a copy omitted the wrong text, leave the pilot off for a full hour
+   after disabling it so outstanding results expire before reopening.
+   Recheck both the missing list and retained text.
 5. **Record the decision.** Update this coverage table, the private inventory
    and any open gaps. Distinguish configured rules from those actually
    verified in each environment. Never use an unverified result as sign-off.
