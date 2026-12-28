@@ -38,7 +38,9 @@ class PrepareUploadTests(TestCase):
     def test_repeated_section_titles_keep_their_own_subsections(self):
         html = (
             "<h1>Application</h1><h2>Plan</h2><p>First plan.</p>"
+            "<h2>Budget</h2><p>First budget.</p>"
             "<h1>Application</h1><h2>Plan</h2><p>Second plan.</p>"
+            "<h2>Budget</h2><p>Second budget.</p>"
         )
         for create in (
             create_nofo,
@@ -49,14 +51,18 @@ class PrepareUploadTests(TestCase):
                 sections = process_document_content(html).sections
                 document = create("Repeated headings", sections, "TEST")
                 first, second = document.sections.order_by("order")
-                for section, expected in (
-                    (first, "First plan."),
-                    (second, "Second plan."),
-                ):
+                for section, label in ((first, "First"), (second, "Second")):
                     self.assertEqual(section.name, "Application")
-                    child = section.subsections.get()
-                    self.assertEqual(child.name, "Plan")
-                    self.assertEqual(child.body.strip(), expected)
+                    self.assertEqual(
+                        [
+                            (child.order, child.name, child.body.strip())
+                            for child in section.subsections.order_by("order")
+                        ],
+                        [
+                            (1, "Plan", f"{label} plan."),
+                            (2, "Budget", f"{label} budget."),
+                        ],
+                    )
 
     def prepare_new_word(self, upload):
         return prepare_upload(
