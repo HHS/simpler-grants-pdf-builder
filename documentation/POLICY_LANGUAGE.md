@@ -97,7 +97,7 @@ with the combined pilot. Do not add these records to a shared environment.
    > The fictional review team checks eligibility before it scores the work plan. It considers whether the project can start on time and reach the intended audience.
 
 3. Use the pinned metrics package and a local, non-production checkout
-   in HTML-only mode (for example, `DEPLOYMENT_ENVIRONMENT=dev`).
+   in HTML-only mode (for example, set `ENVIRONMENT=dev` before startup).
    Sign in as an active superuser.
    In Django admin → Constance, note the original value of
    `HHS_NOFO_CLEARANCE_PILOT_ENABLED` and turn it on. Leave the saved
