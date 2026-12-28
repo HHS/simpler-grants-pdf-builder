@@ -231,9 +231,12 @@ copy if nothing needs repair. Respect a request to leave Word formatting alone.
    with Word and the first import when available. Reuse unaffected checks.
    Rescan the copy for new signals and verify changed areas and downstream
    effects without repeating the whole editorial review. Keep the full
-   preservation comparison in step 3. Check each repair in
-   rendered HTML, including navigation, list parents, table headers and link
-   destinations. Repeat configured print checks. If a repair fails or loses
+   preservation comparison in step 3. Check layout, link labels, internal
+   navigation, list parents and table headers in rendered HTML. The preview
+   strips external destinations. For external links, including email addresses,
+   compare each destination in the fresh `read` output
+   (`content.sections[].subsections[].body`) with the corrected Word file.
+   Repeat configured print checks. If a repair fails or loses
    content, revert it in a new copy or return to the verified original.
    Report unresolved issues using the
    [import checks](../../../documentation/IMPORT_RULES.md#investigating-word-formatting-differences). Do not loop on an unchanged import defect.
