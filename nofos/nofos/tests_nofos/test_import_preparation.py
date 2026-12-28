@@ -1,6 +1,8 @@
 from pathlib import Path
 from unittest.mock import patch
 
+from compare.utils import create_compare_document
+from composer.utils import create_content_guide_document
 from constance.test import override_config
 from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -8,6 +10,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from users.models import BloomUser
 
+from nofos.content_processing import process_document_content
 from nofos.import_preparation import prepare_upload
 from nofos.models import (
     DocumentAuditEvent,
@@ -17,7 +20,7 @@ from nofos.models import (
     Nofo,
     NofoReadabilityCheckpoint,
 )
-from nofos.nofo import WORD_DOCUMENT_CONTENT_TYPE
+from nofos.nofo import WORD_DOCUMENT_CONTENT_TYPE, create_nofo
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -32,6 +35,29 @@ def word_upload(relative_path):
 @override_settings(DEBUG=False)
 @override_config(WORD_IMPORT_STRICT_MODE=False)
 class PrepareUploadTests(TestCase):
+    def test_repeated_section_titles_keep_their_own_subsections(self):
+        html = (
+            "<h1>Application</h1><h2>Plan</h2><p>First plan.</p>"
+            "<h1>Application</h1><h2>Plan</h2><p>Second plan.</p>"
+        )
+        for create in (
+            create_nofo,
+            create_compare_document,
+            create_content_guide_document,
+        ):
+            with self.subTest(create=create.__name__):
+                sections = process_document_content(html).sections
+                document = create("Repeated headings", sections, "TEST")
+                first, second = document.sections.order_by("order")
+                for section, expected in (
+                    (first, "First plan."),
+                    (second, "Second plan."),
+                ):
+                    self.assertEqual(section.name, "Application")
+                    child = section.subsections.get()
+                    self.assertEqual(child.name, "Plan")
+                    self.assertEqual(child.body.strip(), expected)
+
     def prepare_new_word(self, upload):
         return prepare_upload(
             upload,

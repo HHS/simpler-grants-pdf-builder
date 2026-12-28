@@ -111,6 +111,8 @@ is needed, contact the SimplerNOFOs team.
    it before publishing.
 5. Open the NOFO from **All NOFOs**. Review **Basic information**, **NOFO metadata**,
    **NOFO theme options**, and any import warnings before checking the PDF.
+   If section titles repeat, check the content under each one. Builder keeps
+   both sections and does not choose between template alternatives.
 
 **Notes**
 
