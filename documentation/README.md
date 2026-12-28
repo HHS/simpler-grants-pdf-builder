@@ -11,7 +11,7 @@ Link durable guides or topic indexes from this page; individual evidence records
 - [QUALITY_REVIEW_AND_TRIAGE.md](QUALITY_REVIEW_AND_TRIAGE.md) — Design/accessibility and application-experience review, evidence gathering, triage, proposed priorities and assisted-review boundaries
 - [SCALABLE_NOFO_DESIGN_SYSTEM.md](SCALABLE_NOFO_DESIGN_SYSTEM.md) — Technology-agnostic architecture considerations for shared NOFO components, branding, compatibility, reproducible output and PDF validation, with pinned Builder evidence
 - [readability/](readability/README.md) — Source-native metrics, Word/PDF upload guidance, safeguards, verification and launch readiness
-- [design-pilot/](design-pilot/README.md) — Local synthetic design contracts, host, candidate access and review
+- [AI-assisted NOFO design](design-pilot/README.md) — Design from Word, review locally and import an editable draft
 - [Announcement Services integration](integrations/announcement-services/README.md) — Current manual pilot sources and optional identity/lifecycle foundations
 - [BUILDER_METRICS.md](BUILDER_METRICS.md) — The usage & quality metrics dashboard at `/nofos/metrics`: what it reports and who can see it
 - [CHANGELOG_BANNER.md](CHANGELOG_BANNER.md) — The site-wide "Latest release" banner driven by `CHANGELOG.md`: when it shows, how long, and the admin off switch
@@ -20,7 +20,7 @@ Link durable guides or topic indexes from this page; individual evidence records
 - [AI contribution evaluation](AI_CONTRIBUTION_EVALUATION.md) — Opt-in paired runs, scoring, and evidence capture for issue #1375
 - [DESIGN_STANDARDS.md](DESIGN_STANDARDS.md) — Selected NOFO design and accessibility standards (headings, images, visual consistency, line breaks, lists, links, tables) reproduced from the HHS Office of Grants standards, with a checklist to use before publishing
 - [DECISIONS.md](DECISIONS.md) — Product, architectural, and implementation decision log
-- [Agent design pilot boundary ADR](adr/2026-10-20-agent-design-pilot-boundary.md) — Word plus settings workflow and original acceptance proposal for #902/#1145
+- [AI-assisted design workflow decision](adr/2026-10-20-agent-design-pilot-boundary.md) — Word plus settings workflow and original acceptance proposal for #902/#1145
 - [EDITOR_TASKS.md](EDITOR_TASKS.md) — Instructions for common NOFO Builder tasks, including prerequisites and support contacts
 - [DOCX_EXPORT.md](DOCX_EXPORT.md) — How Word (DOCX) export works with GrabzIt, and where data is stored
 - [GROUPS.md](GROUPS.md) — How user groups and permissions work

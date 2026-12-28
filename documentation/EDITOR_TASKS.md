@@ -1222,7 +1222,7 @@ did not generate or verify PDFs.
 
 ### TASK-DESIGN-HANDOFF — Import a reviewed design file
 
-An administrator must enable the pilot and grant the design handoff permission.
+An administrator must enable design settings import and grant you the design handoff permission.
 Keep the [design settings](design-pilot/DESIGN_HANDOFF.md) with the exact Word
 file used for export. If the agent supplied a corrected copy, use that copy.
 Otherwise use the original. Review without resaving the file.
@@ -1266,10 +1266,14 @@ To import without the design, choose only the Word file.
 
 <a id="synthetic-local-design-pilot"></a>
 
-## Local design pilot
+<a id="local-design-pilot"></a>
 
-These tasks apply only to the isolated local profile, not a deployed Builder
-or an ordinary NOFO.
+## AI-assisted NOFO design
+
+Run the agent in an approved, isolated local workspace. It returns design
+settings and, when needed, a verified Word copy. You choose when to
+[import both files into NOFO Builder](#task-design-handoff--import-a-reviewed-design-file).
+You can skip local acceptance. Review the editable draft and final PDF in Builder.
 See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
 
 ### TASK-DESIGN-PILOT-FROM-WORD: Ask an agent to design a Word document
@@ -1376,8 +1380,9 @@ in current HTML. Select **Remove layout stylesheet** to restore the default
 styles if it is not wanted, then review the new revision. Design downloads
 carry the structured rules and Builder rebuilds the stylesheet when importing.
 
-To record a separate local acceptance (optional for import), compare the original Word file with **Imported
-content for review** and **Saved metadata**. Record the two completed comparisons
+To record local acceptance (optional for import), compare the Word file used
+for this candidate with **Imported content for review** and **Saved metadata**.
+Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
 not acknowledgments of missing evidence. Correct failed checks in the source
 and reimport; acknowledge only nonblocking warnings after reviewing them.
@@ -1389,14 +1394,14 @@ Opening HTML or generating a PDF is not required.
 
 You can select **Download design settings** without accepting. If someone has changed
 the candidate, reopen its current review page first. Keep this download with
-the original Word file. Downloading does not approve, transfer, or publish
-the design.
+the exact Word file used for this candidate. Downloading does not approve,
+transfer, or publish the design.
 
-If the error says the candidate's content changed outside the pilot, ask the
+If the error says the candidate's content changed outside the local design workflow, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
 Returning to the candidate or uploading the same file will not repair it. The
 developer must remove the affected candidate and its associated NOFO before you
-upload the original file again; this removes that candidate's saved changes.
+upload the same Word file again. This removes that candidate's saved changes.
 
 To reject an unaccepted draft, choose **Discard unaccepted candidate**.
 **Cancel and keep candidate** returns without making changes.
@@ -1416,7 +1421,7 @@ database or the source documents it contains.
 
 ### TASK-DESIGN-PILOT-ACCESS: Manage access to one design candidate
 
-**Starting point:** **Review design candidate** on the isolated local pilot,
+**Starting point:** **Review design candidate** on the isolated local workspace,
 signed in as that candidate's owner. This action
 does not configure or start an agent runtime.
 
@@ -1447,7 +1452,7 @@ publish or discard a design. See the [interface protocol and limits](design-pilo
 
 ### TASK-DESIGN-PILOT-FINDINGS: Review findings on a design candidate
 
-**Starting point:** **Review design candidate** in the isolated local pilot,
+**Starting point:** **Review design candidate** in the isolated local workspace,
 signed in as the candidate owner. Reviewing a finding is not acceptance,
 rejection or deletion.
 

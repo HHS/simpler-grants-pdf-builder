@@ -253,6 +253,7 @@ other database engines, a reverse proxy, a real agent runtime or production use.
 
 HTML filtering retains the existing host's declared fidelity limitations. It is
 not PDF pagination evidence or a completed readiness review. The [review slice](DESIGN_CANDIDATE_REVIEW.md) now supplies findings and
-attributable warning acknowledgments. Full readiness/fidelity checks, historical
-render archives, comprehensive resource limits, acceptance/transfer and confirmed
-discard remain separate work.
+attributable warning acknowledgments.
+The [local host](DESIGN_PILOT_LOCAL_HOST.md) handles owner decisions.
+The agent cannot accept or discard a candidate or create a draft in the
+receiving Builder.
