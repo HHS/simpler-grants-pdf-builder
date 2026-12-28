@@ -1,8 +1,12 @@
 <a id="agent-design-pilot-initial-rule-and-baseline-contract"></a>
 
-# Original design rules and baseline proposal
+# Design regression exercises and original baseline proposal
 
-> **Historical proposal for #902 and #1146.** This plan used Builder at
+For current checks, use the [design regression exercise](#regression-exercise-for-the-design-skill)
+and [review of unnecessary edits and remaining work](#check-for-unnecessary-edits-and-remaining-work).
+For day-to-day design and import, follow the [operator guide](DESIGN_HANDOFF.md).
+
+> **Historical scope of the rules and baseline plan.** The proposal for #902 and #1146 used Builder at
 > `5fe16ad6`. Its acceptance and transfer requirements do not apply to the
 > [current Word and settings workflow](DESIGN_HANDOFF.md). See the
 > [workflow decision](../adr/2026-10-20-agent-design-pilot-boundary.md)
@@ -145,7 +149,7 @@ work to do. Local output must not be described as PDF-pagination-verified or
 PDF-layout-optimized. No timing, cost savings or
 design quality measurement has been claimed from this documentation investigation.
 
-### Regression exercise for the design skill
+## Regression exercise for the design skill
 
 Use this exercise to compare [design skill](../../.agents/skills/design-nofo/SKILL.md)
 changes before or after a merge. It tests agent judgment separately

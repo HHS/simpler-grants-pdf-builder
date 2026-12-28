@@ -183,7 +183,7 @@ print(run.pk, run.owner.email, run.source_name, run.nofo_id)
 
 Verify that these identify the affected candidate and the intended local
 account. This cleanup permanently removes its imported NOFO, saved
-design changes and candidate history. Keep the original Word file for reupload.
+design changes and candidate history. Keep the Word file used for this candidate for reupload.
 Only after verifying the record, run:
 
 ```python
@@ -195,7 +195,7 @@ with transaction.atomic():
 
 Deleting the associated NOFO also deletes its linked candidate through the
 existing cascade. Deleting only the candidate would leave the NOFO behind.
-Restart the server with the same profile, sign in and upload the original Word
+Restart the server with the same profile, sign in and upload the same Word
 file again. Other candidates and local accounts are retained.
 
 Alternatively, start with a fresh private scratch directory, run migrations and
@@ -228,7 +228,7 @@ pagination, and opening it is not an acceptance prerequisite.
 ### Record a local design acceptance
 
 The owner records the completed source-to-import and assets/links comparisons
-on the review page. Compare the original Word file with the saved content and
+on the review page. Compare the Word file used for this candidate with the saved content and
 metadata; explain allowed differences. Compare internal targets, local assets
 and stored external addresses without fetching external resources. The form
 records the reviewer's evidence; it does not turn the automated checks into

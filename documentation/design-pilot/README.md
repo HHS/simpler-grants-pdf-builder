@@ -2,13 +2,17 @@
 
 # AI-assisted NOFO design
 
-[Start with the operator guide](DESIGN_HANDOFF.md). A technical user asks an
-agent to design a Word document locally. An authorized user imports the matching
-Word file and the resulting settings into NOFO Builder, then checks the editable
-draft and final PDF. Local acceptance is optional. Import does not publish a NOFO.
+[Start with the operator guide](DESIGN_HANDOFF.md). The agent reviews the
+Word document locally and exports design settings. If it verifies corrections
+in a separate Word copy, use that copy. Otherwise use the supplied document.
+An authorized user imports the matching pair into NOFO Builder, finishes
+edits, checks links and reviews the final PDF. Local acceptance is optional.
+
+Import creates an editable draft. It does not publish the NOFO or grant
+approval to use a particular document or environment.
 
 - [Boundary ADR](../adr/2026-10-20-agent-design-pilot-boundary.md) — Accepted direction, alternatives and maintained workflow diagram.
-- [Original rules and baseline proposal](AGENT_DESIGN_PILOT.md) — Historical context for design checks and measurements.
+- [Design regression exercises](AGENT_DESIGN_PILOT.md#regression-exercise-for-the-design-skill) — Current checks and the original baseline proposal.
 - [Operation rules](DESIGN_CANDIDATE_OPERATIONS.md) — In-memory presentation operations and their integration boundary.
 - [Local host](DESIGN_PILOT_LOCAL_HOST.md) — Word upload, candidate persistence, revision-bound HTML review and optional offline print proofs.
 - [Candidate-only interface](DESIGN_CANDIDATE_INTERFACE.md) — Expiring/revocable access to one candidate.

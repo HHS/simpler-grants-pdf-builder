@@ -1270,8 +1270,9 @@ To import without the design, choose only the Word file.
 
 ## AI-assisted NOFO design
 
-Start with a Word document on your computer. The agent creates a settings
-file. You choose when to [import both files into NOFO Builder](#task-design-handoff--import-a-reviewed-design-file).
+Run the agent in an approved, isolated local workspace. It returns design
+settings and, when needed, a verified Word copy. You choose when to
+[import both files into NOFO Builder](#task-design-handoff--import-a-reviewed-design-file).
 You can skip local acceptance. Review the editable draft and final PDF in Builder.
 See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
 
@@ -1379,8 +1380,9 @@ in current HTML. Select **Remove layout stylesheet** to restore the default
 styles if it is not wanted, then review the new revision. Design downloads
 carry the structured rules and Builder rebuilds the stylesheet when importing.
 
-To record a separate local acceptance (optional for import), compare the original Word file with **Imported
-content for review** and **Saved metadata**. Record the two completed comparisons
+To record local acceptance (optional for import), compare the Word file used
+for this candidate with **Imported content for review** and **Saved metadata**.
+Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
 not acknowledgments of missing evidence. Correct failed checks in the source
 and reimport; acknowledge only nonblocking warnings after reviewing them.
@@ -1392,14 +1394,14 @@ Opening HTML or generating a PDF is not required.
 
 You can select **Download design settings** without accepting. If someone has changed
 the candidate, reopen its current review page first. Keep this download with
-the original Word file. Downloading does not approve, transfer, or publish
-the design.
+the exact Word file used for this candidate. Downloading does not approve,
+transfer, or publish the design.
 
 If the error says the candidate's content changed outside the local design workflow, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
 Returning to the candidate or uploading the same file will not repair it. The
 developer must remove the affected candidate and its associated NOFO before you
-upload the original file again; this removes that candidate's saved changes.
+upload the same Word file again. This removes that candidate's saved changes.
 
 To reject an unaccepted draft, choose **Discard unaccepted candidate**.
 **Cancel and keep candidate** returns without making changes.

@@ -107,8 +107,8 @@ interface](DESIGN_CANDIDATE_INTERFACE.md) adds scoped transport access, and the
 These contracts own their current capabilities and limits; the pure operation
 component alone does not establish them.
 
-The [operator guide](DESIGN_HANDOFF.md) explains how to import the original
-Word and settings. The agent cannot approve or publish the resulting draft.
+The [operator guide](DESIGN_HANDOFF.md) explains how to import the matching
+Word file and settings. The agent cannot approve or publish the resulting draft.
 
 ## Checks
 

@@ -1,9 +1,9 @@
 # Design a NOFO locally and import it into Builder
 
-Run the design agent in a local Builder checkout. It gives you a settings
-file. **You create the editable draft** by importing the settings with the exact
-Word file used for the final local import. This requires local development tools.
-It does not retrieve Word files from GrantSolutions or send PDFs back.
+Run the design agent locally in a Builder checkout with development tools.
+**You create the editable draft** by importing the settings and the exact
+Word file used for the final local import in an approved Builder environment.
+The agent does not retrieve Word files from GrantSolutions or send PDFs back.
 
 ## On your computer
 
