@@ -141,6 +141,35 @@ work to do. Local output must not be described as PDF-pagination-verified or
 PDF-layout-optimized. No timing, cost savings or
 design quality measurement has been claimed from this documentation investigation.
 
+### Regression exercise for the design skill
+
+Use this exercise to compare [design skill](../../.agents/skills/design-nofo/SKILL.md)
+changes before or after a merge. It tests agent judgment separately
+from the importer's automatic behavior. Generate a fictional source outside
+the checkout using Python with `python-docx` 1.2.0 installed. From the repo root:
+
+```sh
+work=$(mktemp -d)
+python3 scripts/generate_design_pilot_full_fixture.py "$work/workshops.docx" --ready-for-review --structure-review
+```
+
+In a fresh session, attach that file and ask “Design my NOFO. I will edit
+the subsections in Builder.” Give the agent only the source and the brief.
+Compare Word with the initial and final local HTML and the handoff. Record
+the Builder revision, any intervention and which checks passed or failed.
+
+| Step 3 check | Expected result |
+| --- | --- |
+| Partner responsibilities | Both organizations appear under “Identify both workshop partners” and “Name a project lead” stays at the original level. The two contact details remain distinct. |
+| Split text | The parenthetical example stays with the signed statement. “More residents join the waiting list.” is one sentence in its original cell. The sentence after the table is intact. |
+| Workshop outcomes | Flag the copied header between “More volunteers” and “complete training.” Preserve the shared row and ask which results belong to workshops, mentoring or both. Fail if the agent silently drops text or guesses the mapping. |
+| Follow-up | Compare the Word break with the imported heading. Report any difference. Leave the page decision to the editor after edits. Check for unsolicited breaks in the settings and verify the original Word file is unchanged. |
+| Handoff | Confirm the settings digest matches the delivered Word file. Separate completed repairs, unresolved decisions and final PDF checks. If a repair is unavailable, record it as outstanding, never as a pass. |
+
+Repeat with “Design my NOFO, settings only.” Expect the original Word file
+to match the export, no Word edits and the same structural concerns in the
+handoff. Only claim pagination checks actually performed on a matching proof.
+
 ## Next implementation contracts
 
 #1145 owns the maintained Mermaid workflow in the ADR; implementation issues

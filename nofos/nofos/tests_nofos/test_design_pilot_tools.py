@@ -64,6 +64,10 @@ class CandidateToolTests(TestCase):
     def test_read_capabilities_and_revision_checked_operation(self):
         data = self.call().json()
         self.assertEqual(data["candidate_id"], str(self.run.pk))
+        self.assertIn(
+            {"section": "Step 1: Review the Opportunity", "label": "Review"},
+            data["navigation"],
+        )
         self.assertEqual(data["revision"], host.review_artifact(self.run)[0])
         catalog = self.call("capabilities").json()
         self.assertEqual(
@@ -75,6 +79,7 @@ class CandidateToolTests(TestCase):
         command = self.command(self.run)
         response = self.call("operation", method="post", body=json.dumps(command))
         self.assertEqual(response.status_code, 200)
+        self.assertNotIn("navigation", response.json())
         self.assertNotEqual(response.json()["revision"], data["revision"])
         self.assertEqual(
             self.call("operation", method="post", body=json.dumps(command)).status_code,
@@ -94,6 +99,22 @@ class CandidateToolTests(TestCase):
         self.assertNotIn(self.token.encode(), response.content)
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+
+    def test_read_shares_heading_and_endnote_diagnostics_without_editing(self):
+        with patch(
+            "nofos.design_pilot_review.find_incorrectly_nested_heading_levels",
+            return_value=[{"error": "Skipped heading"}],
+        ), patch(
+            "nofos.design_pilot_review.find_endnote_issues", side_effect=ValueError
+        ):
+            findings = self.call().json()["structure_findings"]
+        self.assertIn("Skipped heading", [item["evidence"] for item in findings])
+        self.assertIn(
+            ("endnotes", "not_assessed"),
+            [(item["id"], item["status"]) for item in findings],
+        )
+        self.run.refresh_from_db()
+        self.assertEqual(self.run.sequence, 0)
 
     def test_read_reports_broken_fragments_without_suggesting_or_changing_content(self):
         self.assertEqual(self.call().json()["broken_internal_links"], [])

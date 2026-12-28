@@ -8,7 +8,7 @@ adds narrow local HTTP tools without granting a broad human session.
 
 ## What it provides
 
-- One manual Word upload, limited to 1 MB, for permitted documents and test fixtures.
+- One manual Word upload, limited to 15 MiB, for permitted documents and test fixtures.
 - Builder's standard automatic page breaks on new imports, applied before
   the candidate snapshot. They are not agent edits or applied retroactively
   to existing candidates.
@@ -22,7 +22,7 @@ adds narrow local HTTP tools without granting a broad human session.
 - An owner-only [design file download](DESIGN_HANDOFF.md) that preflights the
   exact current revision. Downloading does not accept or transfer anything.
 - Disabled PDF controls. **DocRaptor stays disabled in all lower environments.**
-  There is no substitute PDF renderer, browser-print workflow or tunnel.
+  The optional offline proof below runs only in the workstation launcher.
 
 The host reuses the bounded Word-container guard with readability recognition
 disabled, then uses Builder's own structural and OpDiv validation. The standalone
@@ -32,7 +32,7 @@ not choose the owning user/group or grant additional operations.
 ## Start from Word in Codex or Claude Code
 
 Open a trusted Builder checkout with the project's existing development
-dependencies. Attach a permitted `.docx` (up to 1 MB) in a new chat and say
+dependencies. Attach a permitted `.docx` (up to 15 MiB) in a new chat and say
 **“Design my NOFO.”** The checkout ships the
 [design-nofo skill](../../.agents/skills/design-nofo/SKILL.md) for both clients.
 Opening the skill's GitHub URL only lets you read the instructions; it does
@@ -50,16 +50,73 @@ environment; it doesn't install dependencies.
 The skill saves design settings in a local output folder and can separately
 return the localhost HTML review link. **Download design settings** creates
 the same artifact, and the file survives stopping the preview server. Keep
-the original Word file with it for [import into Builder](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
+the exact Word file from the final run (the corrected copy if supplied)
+with it for [import into Builder](../EDITOR_TASKS.md#task-design-handoff--import-a-reviewed-design-file).
+
+To practice a repair, duplicate the practice file above. In the duplicate,
+change just the Eligibility heading to Normal, keeping the text. Ask the
+agent to restore its heading level to match Program description. Compare
+the first import with the fresh import of the corrected copy. Eligibility
+should appear once as a navigable subsection, with its paragraph intact.
+Check that the duplicate has not changed and that the exported JSON's
+`source_sha256` matches the returned copy. Repeat with “settings only”
+on the unmodified practice file and verify the settings match that file.
 
 To use the optional preview, sign in using the local login note if prompted.
 The server stops after an hour, or on `python3 scripts/design_nofo.py
 stop --run <run>`. Candidate access can expire earlier. Stopping does not
 erase source bytes or other scratch files; the operator owns their cleanup.
-No signing identity or destination is configured by this launcher. Review is
-HTML only. For documents whose approved handling requires a separate operator
+No signing identity or destination is configured by this launcher. For
+documents whose approved handling requires a separate operator
 workspace, use the scoped interface from outside that workspace; the
 same-user launcher doesn't isolate the operator's files or credentials.
+
+### Optional offline print proof
+
+This is an opt-in tool for technical pilot workstations. Prince is the only
+supported renderer. Without it, use the usual HTML review and settings
+export, then check the final PDF in Builder.
+That final review is still necessary even with a local proof.
+
+Before enabling proofs, the operator must confirm permission to use Prince
+locally for the intended work. Do not assume Builder's hosted PDF service
+covers local use. The launcher checks the executable path, not licensing.
+
+On an approved workstation, the technical operator installs a trusted,
+appropriately licensed [Prince](https://www.princexml.com/) executable in
+advance (tested with Prince 16). Neither the agent nor the launcher provisions
+it. Set its absolute path before starting the agent, for example:
+
+```sh
+export NOFO_DESIGN_PRINCE="/absolute/path/to/prince"
+```
+
+Run the skill from the same Builder checkout throughout the session. The
+agent's launcher commands must inherit this environment variable; setting it
+in an unrelated terminal won't configure a running desktop app. Use matching system fonts
+or set `NOFO_DESIGN_FONTS` to an absolute directory containing static TTFs:
+`OpenSans-400.ttf` through `OpenSans-800.ttf` and `Lexend-400.ttf` through
+`Lexend-700.ttf` in steps of 100. No fonts or tools are downloaded.
+
+If you supplied `--python` at startup, pass the same path to `proof` and `export`.
+When `start` reports `local_proof: true`, use a new filename per check:
+
+```sh
+python3 scripts/design_nofo.py proof --run <run> --revision <revision> --out <run>/before.pdf
+python3 scripts/design_nofo.py proof --run <run> --revision <revision> --proposal <run>/proposal.json --out <run>/proposed.pdf
+```
+
+The first reads the current filtered HTML. The second repeats preflight without
+saving; compare its digest with the preflight used for apply. Check the saved
+revision again afterward. Each proof reports its renderer and consumes one
+local tool request. Prince receives embedded local assets on stdin, with network and local file access
+disabled and JavaScript off. Proofs stay in private scratch storage. Do not
+upload them as design files. No deployed endpoint, PDF button or new permission.
+
+Inspect page images for reflow. Links, logo styling, fonts and PDF-specific
+Contents options can differ from production. Check diagnostics: a renderer can
+emit a PDF despite rejecting PDF/UA tagging. Do not assume accessibility or
+production parity. If unavailable, continue with HTML and flag unchecked layout.
 
 <a id="run-locally-with-invented-documents-only"></a>
 

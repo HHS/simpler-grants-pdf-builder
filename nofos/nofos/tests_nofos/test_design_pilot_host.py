@@ -35,9 +35,9 @@ from nofos.word_readability import word_html
 
 
 class LocalProfileConfigurationTests(SimpleTestCase):
-    def launcher_module(self):
-        path = Path(__file__).resolve().parents[3] / "scripts" / "design_nofo.py"
-        spec = importlib.util.spec_from_file_location("design_nofo", path)
+    def launcher_module(self, name="design_nofo"):
+        path = Path(__file__).resolve().parents[3] / "scripts" / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
@@ -82,6 +82,202 @@ class LocalProfileConfigurationTests(SimpleTestCase):
             launcher.stop_run(data, root)
         kill.assert_called_once_with(data["pid"], launcher.signal.SIGTERM)
 
+    def test_launcher_only_suggests_preflight_for_supported_proposals(self):
+        launcher = self.launcher_module()
+        for supported in (False, True):
+            operations = {"set_theme": None} if supported else {}
+            catalog = {
+                "proposal": {"supported": supported},
+                "proposal_operations": operations,
+            }
+            with (
+                self.subTest(supported=supported),
+                tempfile.TemporaryDirectory() as root,
+            ):
+                argv = [
+                    "design_nofo.py",
+                    "capabilities",
+                    "--run",
+                    root,
+                    "--out",
+                    f"{root}/catalog.json",
+                ]
+                with (
+                    patch.object(sys, "argv", argv),
+                    patch.object(launcher, "state_for", return_value={}),
+                    patch.object(
+                        launcher, "request", return_value=json.dumps(catalog).encode()
+                    ),
+                    patch.object(launcher, "output") as output,
+                ):
+                    launcher.main()
+                fields = output.call_args.kwargs
+                self.assertEqual(fields["proposal_operations"], operations)
+                self.assertEqual("preflight" in fields["help"], supported)
+
+    def test_proof_embeds_only_checkout_assets(self):
+        renderer = self.launcher_module("design_print")
+        with tempfile.TemporaryDirectory() as root:
+            static = Path(root) / "static"
+            static.mkdir()
+            (static / "test.css").write_text("p {background:url(icon.png)}")
+            (static / "icon.png").write_bytes(b"icon")
+            (Path(root) / "private.png").write_bytes(b"private")
+            with (
+                patch.object(renderer, "STATIC", static.resolve()),
+                patch.dict(renderer.os.environ, {"NOFO_DESIGN_FONTS": ""}),
+            ):
+                data = renderer.prepare(
+                    '<link rel="stylesheet" href="/static/test.css"><img src="/static/../private.png">'
+                )
+                self.assertIn(b"data:image/png;base64,aWNvbg==", data)
+                self.assertNotIn(b"cHJpdmF0ZQ==", data)
+                self.assertIsNone(renderer.asset("../private.png", static))
+                for target in (
+                    "test.css",
+                    "../private.css",
+                    "https://example.org/x.css",
+                ):
+                    (static / "test.css").write_text(f'@import url("{target}");')
+                    with self.assertRaises(ValueError):
+                        renderer.stylesheet(static / "test.css")
+
+    def test_offline_themes_include_inherited_fonts(self):
+        renderer = self.launcher_module("design_print")
+        for theme in ("fda", "oash"):
+            css = renderer.stylesheet(renderer.STATIC / f"theme-opdiv-{theme}.css")
+            self.assertNotIn("@import", css)
+            self.assertIn("Source Sans Pro Web", css)
+            self.assertIn("base64,", css)
+
+    def test_local_proof_uses_scoped_html_and_offline_renderer(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "proof.pdf"
+            args = [
+                "design_nofo.py",
+                "proof",
+                "--python",
+                sys.executable,
+                "--run",
+                root,
+                "--out",
+                str(out),
+                "--revision",
+                "a" * 64,
+            ]
+            pdf = b"%PDF-1.7\n%%EOF\n"
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": sys.executable}),
+                patch.object(
+                    launcher, "find_builder_python", return_value=sys.executable
+                ) as find_python,
+                patch.object(
+                    launcher, "request", return_value=b"<p>Draft</p>"
+                ) as request,
+                patch.object(
+                    launcher.subprocess,
+                    "run",
+                    side_effect=[
+                        subprocess.CompletedProcess([], 0, b"prepared"),
+                        subprocess.CompletedProcess([], 0, pdf, b""),
+                    ],
+                ) as run,
+                patch.object(launcher, "output") as output,
+            ):
+                launcher.main()
+                self.assertEqual(output.call_args_list[0].kwargs["renderer"], "prince")
+                find_python.assert_called_once_with(Path(sys.executable))
+                request.assert_called_once_with({}, "html?revision=" + "a" * 64)
+                self.assertEqual(out.read_bytes(), pdf)
+                cmd = run.call_args.args[0]
+                self.assertIn("--no-network", cmd)
+                self.assertIn("--no-local-files", cmd)
+                self.assertNotIn("--javascript", cmd)
+                self.assertEqual(run.call_args.kwargs["input"], b"prepared")
+                with self.assertRaises(launcher.Done):
+                    launcher.main()
+                self.assertEqual(out.read_bytes(), pdf)
+
+    def test_local_proof_checks_output_from_any_renderer(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "proof.pdf"
+            args = [
+                "design_nofo.py",
+                "proof",
+                "--run",
+                root,
+                "--out",
+                str(out),
+                "--revision",
+                "a" * 64,
+            ]
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.object(launcher, "request", return_value=b"<p>Draft</p>"),
+                patch.object(
+                    launcher, "find_builder_python", return_value=sys.executable
+                ),
+                patch.object(
+                    launcher.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess([], 0, b"prepared"),
+                ),
+                patch.object(launcher, "configured_renderer") as configured,
+                patch.object(launcher, "output") as output,
+            ):
+                render = configured.return_value
+                render.return_value = b"%PDF-1.7", {"renderer": "test"}
+                with self.assertRaisesMessage(launcher.Done, "Incomplete"):
+                    launcher.main()
+                render.assert_called_once_with(b"prepared")
+                self.assertFalse(out.exists())
+                render.return_value = b"%PDF-1.7\n%%EOF", {"renderer": "test"}
+                launcher.main()
+                self.assertEqual(output.call_args_list[0].kwargs["renderer"], "test")
+                self.assertEqual(out.read_bytes(), render.return_value[0])
+
+    def test_local_proof_rejects_mismatched_proposals_before_render(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "proof.pdf"
+            proposal = Path(root) / "changes.json"
+            proposal.write_text(json.dumps({"expected_revision": "b" * 64}))
+            args = [
+                "design_nofo.py",
+                "proof",
+                "--run",
+                root,
+                "--out",
+                str(out),
+                "--revision",
+                "a" * 64,
+                "--proposal",
+                str(proposal),
+            ]
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": sys.executable}),
+                patch.object(launcher, "request") as request,
+                self.assertRaisesMessage(launcher.Done, "revision mismatch"),
+            ):
+                launcher.main()
+            request.assert_not_called()
+            self.assertFalse(out.exists())
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(launcher, "state_for", return_value={}),
+                patch.dict(launcher.os.environ, {"NOFO_DESIGN_PRINCE": ""}),
+                self.assertRaisesMessage(launcher.Done, "not configured"),
+            ):
+                launcher.main()
+            self.assertFalse(out.exists())
+
     def test_launcher_discovery_shows_current_start_command(self):
         repo = Path(__file__).resolve().parents[3]
         result = subprocess.run(
@@ -97,6 +293,16 @@ class LocalProfileConfigurationTests(SimpleTestCase):
             result.stdout,
         )
         self.assertNotIn("local_builder.py", result.stdout)
+
+    def test_launcher_checks_word_size_before_setup(self):
+        launcher = self.launcher_module()
+        with tempfile.TemporaryDirectory() as root:
+            source = Path(root) / "test.docx"
+            with source.open("wb") as stream:
+                stream.truncate(host.WORD_UPLOAD_BYTES + 1)
+            with self.assertRaises(launcher.Done) as error:
+                launcher.start(launcher.argparse.Namespace(source=source))
+            self.assertIn("15 MiB", error.exception.message)
 
     def run_profile(self, root, **environment):
         return subprocess.run(
@@ -201,6 +407,13 @@ class ConnectedDesignPilotTests(TestCase):
             200,
         )
 
+    def test_design_without_opportunity_number_keeps_local_fallback(self):
+        with patch(
+            "nofos.nofo.suggest_nofo_opportunity_number", return_value="NOFO #999"
+        ):
+            run = self.candidate()
+        self.assertEqual(run.nofo.short_name, "Local design candidate")
+
     def test_automatic_page_breaks_match_ordinary_word_import(self):
         self.user.force_password_reset = False
         self.user.save(update_fields=["force_password_reset"])
@@ -232,6 +445,7 @@ class ConnectedDesignPilotTests(TestCase):
         )
         self.assertEqual(standard.status_code, 302)
         ordinary = Nofo.objects.get()
+        self.assertEqual(ordinary.short_name, "")
         candidate = self.client.post(
             reverse("design_pilot:index"), {"synthetic": "yes", "source": upload()}
         )
@@ -561,6 +775,11 @@ class ConnectedDesignPilotTests(TestCase):
             self.assertRedirects(response, reverse("nofos:nofo_edit", args=[draft.pk]))
             self.assertContains(response, "Check the title and opportunity number.")
             self.assertEqual(draft.status, "draft")
+            self.assertEqual(draft.number, "SYNTHETIC-FY27-FULL-01")
+            self.assertEqual(draft.short_name, draft.number)
+            self.assertEqual(draft.title, run.nofo.title)
+            self.assertNotEqual(draft.title, draft.short_name)
+            self.assertEqual(run.nofo.short_name, draft.number)
             self.assertIn(
                 host.WIDTH_CLASS, draft.sections.get(html_id=section.html_id).html_class
             )
@@ -956,6 +1175,17 @@ class ConnectedDesignPilotTests(TestCase):
         run.refresh_from_db()
         self.assertEqual(run.sequence, 0)
 
+    def test_word_limit_checks_reported_and_actual_size(self):
+        with patch.object(host, "WORD_UPLOAD_BYTES", len(self.source)):
+            oversized = SimpleUploadedFile("large.docx", self.source + b"x")
+            with self.assertRaisesMessage(ValidationError, "15 MiB"):
+                host.import_candidate(self.user, oversized)
+            oversized.size -= 1
+            with self.assertRaisesMessage(ValidationError, "15 MiB"):
+                host.import_candidate(self.user, oversized)
+            self.assertFalse(Nofo.objects.exists())
+            self.candidate()
+
     def test_invalid_upload_and_csrf(self):
         with self.assertRaises(ValidationError):
             host.import_candidate(
@@ -988,17 +1218,22 @@ class ConnectedDesignPilotTests(TestCase):
         self.assertIn("source--hint", source.get("aria-describedby", "").split())
         self.assertEqual(
             form.select_one("#source--hint").get_text(strip=True),
-            "Choose a .docx file, no larger than 1 MB.",
+            "Choose one NOFO Word file (.docx), no larger than 15 MiB.",
         )
         self.assertNotContains(page, 'name="synthetic"')
         missing = self.client.post(upload_url)
         self.assertContains(missing, "Choose one NOFO Word file", status_code=400)
         self.assertContains(missing, 'aria-invalid="true"', status_code=400)
         self.assertFalse(Nofo.objects.exists())
+        # Include enough stored data to exercise Django's temporary-file upload.
+        document = BytesIO(self.source)
+        with ZipFile(document, "a") as archive:
+            archive.writestr("word/fonts/font1.odttf", bytes(3 * host.MIB))
+        self.source = document.getvalue()
         response = self.client.post(upload_url, {"source": self.upload()})
         self.assertEqual(response.status_code, 302)
         run = DesignPilotCandidate.objects.get()
-        self.assertEqual(run.nofo.short_name, "Local design candidate")
+        self.assertEqual(run.nofo.short_name, "HRSA-27-001")
         self.assertContains(self.client.get(response.url), "Review design candidate")
         command = self.command(run)
         command["value"] = "true"

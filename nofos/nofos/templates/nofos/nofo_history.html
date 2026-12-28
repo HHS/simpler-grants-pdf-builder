@@ -78,7 +78,17 @@
         {% endif %}
       </td>
       <td><em>{{ event.object_type }}</em><br>{{ event.object_description }}</td>
-      <td>{{ event.user.email }}</td>
+      <td>
+        {% if event.user.email %}
+          {{ event.user.email }}
+        {% elif event.removed_user_email %}
+          {{ event.removed_user_email }} <em>(User removed)</em>
+        {% elif event.user_removed %}
+          <em>User removed</em>
+        {% else %}
+          <em>User unavailable</em>
+        {% endif %}
+      </td>
       {% timezone "America/New_York" %}
         <td>
           {{ event.timestamp|date:'F j' }}, {{ event.timestamp|date:'g:i A' }}

@@ -61,6 +61,78 @@ def _finding(
     return data
 
 
+def structure_findings(run, *, include_links=True):
+    """Reuse the editor's checks. Tool reads already provide detailed link targets."""
+    findings = []
+    checks = [
+        (
+            "headings",
+            "DESIGN-006",
+            lambda: find_same_or_higher_heading_levels_consecutive(run.nofo)
+            + find_incorrectly_nested_heading_levels(run.nofo),
+        ),
+        ("links", "DESIGN-006", lambda: find_broken_links(run.nofo)),
+        ("endnotes", "DESIGN-006", lambda: find_endnote_issues(run.nofo)),
+    ]
+    for name, rule, check in checks:
+        if name == "links" and not include_links:
+            continue
+        try:
+            issues = check()
+        except (ValueError, KeyError, IndexError, TypeError):
+            findings.append(
+                _finding(
+                    name,
+                    rule,
+                    "not_assessed",
+                    "blocking",
+                    name.capitalize(),
+                    "The existing diagnostic could not assess this saved structure.",
+                    "Correct the source structure and import a revised copy; this is not a pass.",
+                )
+            )
+            continue
+        if not issues:
+            findings.append(
+                _finding(
+                    name,
+                    rule,
+                    "pass",
+                    "info",
+                    name.capitalize(),
+                    "The existing offline diagnostic reported no issues in its supported scope.",
+                    "This is not a complete structure or accessibility assessment.",
+                )
+            )
+        for i, issue in enumerate(issues):
+            subsection = issue.get("subsection")
+            section = issue.get("section") or (
+                subsection.section if subsection else None
+            )
+            evidence = (
+                issue.get("error")
+                or issue.get("message")
+                or f"Unresolved internal destination: {issue.get('link_href', '')}"
+            )
+            findings.append(
+                _finding(
+                    f"{name}-{i}",
+                    rule,
+                    "fail",
+                    "blocking",
+                    (
+                        subsection.name
+                        if subsection
+                        else section.name if section else name
+                    ),
+                    evidence,
+                    "Review the affected content. Substantive corrections require a corrected source and fresh import in this slice.",
+                    section,
+                )
+            )
+    return findings
+
+
 def report(run):
     """Recheck current native HTML and reuse offline Builder diagnostics only."""
     revision, html = host.review_artifact(run)
@@ -148,70 +220,7 @@ def report(run):
                 "Defaults/missing sources remain not assessed. A matching field is not proof that all Word content was extracted.",
             )
         )
-    checks = [
-        (
-            "headings",
-            "DESIGN-006",
-            lambda: find_same_or_higher_heading_levels_consecutive(run.nofo)
-            + find_incorrectly_nested_heading_levels(run.nofo),
-        ),
-        ("links", "DESIGN-006", lambda: find_broken_links(run.nofo)),
-        ("endnotes", "DESIGN-006", lambda: find_endnote_issues(run.nofo)),
-    ]
-    for name, rule, check in checks:
-        try:
-            issues = check()
-        except (ValueError, KeyError, IndexError, TypeError):
-            findings.append(
-                _finding(
-                    name,
-                    rule,
-                    "not_assessed",
-                    "blocking",
-                    name.capitalize(),
-                    "The existing diagnostic could not assess this saved structure.",
-                    "Correct the source structure and import a revised copy; this is not a pass.",
-                )
-            )
-            continue
-        if not issues:
-            findings.append(
-                _finding(
-                    name,
-                    rule,
-                    "pass",
-                    "info",
-                    name.capitalize(),
-                    "The existing offline diagnostic reported no issues in its supported scope.",
-                    "This is not a complete structure or accessibility assessment.",
-                )
-            )
-        for i, issue in enumerate(issues):
-            subsection = issue.get("subsection")
-            section = issue.get("section") or (
-                subsection.section if subsection else None
-            )
-            evidence = (
-                issue.get("error")
-                or issue.get("message")
-                or f"Unresolved internal destination: {issue.get('link_href', '')}"
-            )
-            findings.append(
-                _finding(
-                    f"{name}-{i}",
-                    rule,
-                    "fail",
-                    "blocking",
-                    (
-                        subsection.name
-                        if subsection
-                        else section.name if section else name
-                    ),
-                    evidence,
-                    "Review the affected content. Substantive corrections require a corrected source and fresh import in this slice.",
-                    section,
-                )
-            )
+    findings.extend(structure_findings(run))
     for field, label in PDF_METADATA_FIELDS:
         if is_missing_pdf_metadata_value(getattr(run.nofo, field)):
             findings.append(

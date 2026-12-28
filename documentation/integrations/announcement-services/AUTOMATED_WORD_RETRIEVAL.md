@@ -258,7 +258,7 @@ The general workflow is accepted; the following implementation steps still need 
 
 NB accepts the revised requirement to always use the latest AS source version. The requirements provide sufficient general direction; detailed operating steps can be agreed during implementation rather than treating this wording as a product disagreement.
 
-For Phase 1a, authorized Agile Six team members select the appropriate latest source. For Phase 1b, retain separate labeled drafts for distinct eligible FON/AM versions, reuse identical repeat deliveries, and require an explicit authorized human decision before replacement or reimport of existing design work, as the revised requirements also specify.
+For Phase 1a, authorized Agile Six team members select the appropriate latest source. See the [proposed manual workflow for new and revised NOFOs](README.md#handling-new-and-revised-nofos). For Phase 1b, retain separate labeled drafts for distinct eligible FON/AM versions, reuse identical repeat deliveries, and require an explicit authorized human decision before replacement or reimport of existing design work, as the revised requirements also specify.
 
 Agree how AS metadata identifies the latest version, when that selection is evaluated, whether older pending submissions remain eligible, and how designers are notified and choose next steps when an update arrives mid-design. Preserve earlier drafts and design work. Do not infer numeric ordering from opaque AM labels or assume arrival order determines the latest version. Track these detailed steps under #888/#954/#1302.
 

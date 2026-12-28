@@ -209,7 +209,11 @@ class HrsaBeforeYouBeginTests(TestCase):
             )
         )
         self.assertTrue(paragraph.endswith("applicable court orders."))
-        self.assertNotIn("denial by the recipient of the sex binary", paragraph)
+        self.assertIn(
+            "denial by the recipient of the sex binary in humans, or the belief "
+            "that sex is a chosen or mutable characteristic; illegal immigration",
+            paragraph,
+        )
         self.assertIn("illegal immigration", paragraph)
         self.assertIn(
             "Grants.gov registration (this can take several days)", page.get_text()

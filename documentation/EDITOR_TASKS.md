@@ -32,10 +32,11 @@ distinguish document corrections, learning needs and product improvements.
 - Steps describe the current UI only. If a label on screen doesn't match this
   page, trust the screen and report the mismatch.
 
-On the NOFO list, Bloom group members can use **NOFO Group** to choose a group
-or **All**. The list defaults to **Bloom**, and changing the group keeps the
-selected NOFO status. The Staging environment option is available outside
-production. Other users see their own group's NOFOs.
+For Bloom group members, **NOFO Group** defaults to **All** on the NOFO list,
+including when you return through **All NOFOs** in the editor. Choose **Bloom**
+or another group to narrow the list without changing the selected status.
+The Staging environment option is available outside production. Other users
+see only their own group's NOFOs.
 
 ### For agents and tools referencing these tasks
 
@@ -128,6 +129,10 @@ is needed, contact the SimplerNOFOs team.
 - When the imported OpDiv identifies CMS, Builder suggests **CMS (Light)** under
   **NOFO theme options** on a new import, even if the opportunity number is blank
   or a placeholder.
+- If a SAMHSA cover has no OpDiv label or Metadata block, Builder can read
+  the full division name immediately above NOFO Name, Short Title and
+  NOFO Number (or Opportunity Number) before Step 1. Check the suggested
+  division after import. This does not set the access group.
 - When the NOFO belongs to the SAMHSA OpDiv group or the Word document's
   **OpDiv** identifies SAMHSA, Builder selects **BYB page with eRA** under
   **Before you begin**. Reimport sets this option even if you previously
@@ -155,7 +160,11 @@ is needed, contact the SimplerNOFOs team.
   stays bold with the sentence.
 - Consecutive Word bullets at the same numbering level import as one list even
   when their internal list IDs differ, avoiding extra gaps between bullet groups.
-  Paragraphs still separate lists; numbered-list restarts remain separate.
+  Numbered-list restarts remain separate.
+- On import or reimport, Builder can join three or more single-item lists
+  numbered 1, 2, 3 and onward when the same labelled fields or bullet
+  introduction repeat. Check that each item includes its supporting paragraphs
+  and bullets and that general instructions follow the list.
 - Import also repairs clear groups of typed `•` bullets (at least two items).
   Following `o` lines become nested bullets when their parent bullet ends in a
   colon. Standalone `o` lines, isolated bullets, existing lists, and table content
@@ -305,6 +314,27 @@ Do not refresh away the preserved work or assume that opening the review saved i
 - Deleting is permanent. There's no undo.
 - You can also delete from the section page: select **Configure section**,
   then select **Delete subsection** in the subsection's row.
+
+<a id="task-endnotes-delete"></a>
+
+### TASK-ENDNOTES-DELETE — Delete an empty Endnotes section
+
+**Before you start:** The NOFO must be in Draft and must not be archived.
+The section heading must be **Endnote** or **Endnotes**. Even a blank
+subsection counts as a subsection. Review any remaining subsections before
+[deleting one](#task-subsection-delete).
+
+**Steps**
+
+1. Select **Configure section** next to the Endnotes heading.
+2. Select **Delete Endnotes section** beside the heading above **Add subsection**.
+3. If you see **Possible endnote references found**, check whether the NOFO
+   needs citations. You can go back to add them. Deleting the section leaves
+   any references in the text.
+4. Select **Yes, delete it** to return to the NOFO edit page.
+
+**Endnotes section deleted** confirms the change. To add a new section later,
+select **NOFO actions** → **Add Endnotes**.
 
 <a id="task-subsection-add"></a>
 
@@ -1042,6 +1072,11 @@ structured field instead.
 2. Review the latest events. Select **Load More Events** for the next batch.
 3. Follow an available comparison link to inspect a subsection's changes.
 
+In the **User** column, an email followed by *(User removed)* is the address
+on file when the account was deleted. *User removed* alone means the address
+couldn’t be recovered. *User unavailable* means the entry lacks enough
+information to identify the user or confirm removal.
+
 An administrator enables the indexed history reader separately after deployment,
 backfill and a successful completeness check: in **Django admin → Constance →
 Config**, check `DOCUMENT_HISTORY_INDEX_ENABLED` and save. No further deployment
@@ -1214,21 +1249,46 @@ did not generate or verify PDFs.
 ### TASK-DESIGN-HANDOFF — Import a reviewed design file
 
 An administrator must enable the pilot and grant the design handoff permission.
-Keep the original Word file with its [design settings download](design-pilot/DESIGN_HANDOFF.md).
+Keep the [design settings](design-pilot/DESIGN_HANDOFF.md) with the exact Word
+file used for export. If the agent supplied a corrected copy, use that copy.
+Otherwise use the original. Review without resaving the file.
 
 1. Open **Import NOFO**.
-2. Under **Select NOFO file**, choose the original Word file. Under
+2. Under **Select NOFO file**, choose the matching Word file. Under
    **Design settings (optional)**, choose the Builder JSON.
 3. Select **Import**. The editable draft opens in your current Builder group.
    Check the title and opportunity number in the editor. This import goes
    straight to the draft instead of asking you to confirm them on separate
-   screens. Review import warnings against Word, resolve **Before publishing**
+   screens. When available, the opportunity number fills **Short name** once.
+   You can change the short name without changing the public title or number.
+   Review import warnings against Word, resolve **Before publishing**
    items and check the final PDF where configured. Nothing is published.
 
-If Builder can't match the files, no draft is created. Choose the original
-Word file, or use the receiving build or release in the error details to
-rerun the design. If the builds match, check the Word import options and
-group defaults. To import without the design, choose only the Word file.
+If Builder can't match the files, no draft is created. Check that the Word file
+and JSON came from the same run and neither was resaved. If necessary,
+rerun the design using the receiving release shown in the error details.
+If the builds match, check the Word import options and group defaults.
+To import without the design, choose only the Word file.
+
+<a id="design-post-import-review"></a>
+
+### Review the imported design before publication
+
+1. **Compare with Word.** Use the matching source and handoff notes. Check
+   heading order, nested requirements, table headers, notes and reporting
+   marks. Resolve unclear relationships with the writer before reassigning
+   an outcome or changing a requirement.
+2. **Finish subsection edits.** Correct confirmed formatting issues in the
+   editable draft. Check similar subsections for the same problem. After
+   heading changes, use [Check links](#task-link-fix-broken) and follow
+   links from the checklist to the intended instructions.
+3. **Preview the current PDF** where configured. Check Contents, step openers,
+   table continuations, scoring rows and notes. If only HTML is available,
+   record which [PDF checks](#task-preview) remain.
+4. **Adjust page flow last.** [Add](#task-pagebreak-add) or
+   [remove](#task-pagebreak-remove) a subsection break only where it helps.
+   Save, preview again and check later pages for new gaps or splits. Repeat
+   after further edits. See [when to adjust page breaks](DESIGN_STANDARDS.md#when-to-adjust-page-breaks).
 
 <a id="synthetic-local-design-pilot"></a>
 
@@ -1241,12 +1301,20 @@ See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
 ### TASK-DESIGN-PILOT-FROM-WORD: Ask an agent to design a Word document
 
 In an up-to-date Builder checkout with development dependencies installed,
-open Codex or Claude Code, attach a permitted Word document, and ask:
+open Codex or Claude Code, attach a permitted Word document (up to 15 MiB), and ask:
 **“Design my NOFO.”** You can add layout preferences, but don't need to start
 with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
 for a first try.
 
-Keep the exported design settings with the unchanged Word document.
+Without a brief, the agent reviews the document before choosing changes.
+It can return unchanged settings if it finds no clear improvement.
+With [offline print review](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+configured, the agent can check local pagination before and after edits.
+Otherwise it continues with HTML. Always review the final PDF in Builder.
+The agent can restore clear formatting in a separate Word copy and check
+that the changes survive a fresh import. Review the change summary and
+any questions about wording or conflicting values. Keep the matching
+Word file with the settings. Ask for “settings only” to skip Word edits.
 If blocked, the agent reports why and can leave a local preview.
 That preview is not a file you can import.
 [Import both files as an editable draft](#task-design-handoff--import-a-reviewed-design-file)
@@ -1269,7 +1337,7 @@ for this workspace and any connected agent client.
 **Steps**
 
 1. Under **NOFO Word document**, choose one `.docx` file,
-   no larger than 1 MB.
+   no larger than 15 MiB.
 2. Select **Import candidate**.
 3. If an error appears, follow its guidance, choose the corrected file and
    submit again. A retry of the same source checks the existing candidate’s

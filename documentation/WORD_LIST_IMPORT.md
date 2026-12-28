@@ -42,6 +42,16 @@ attribute starts at the fourth value of the selected type. Do not add a literal
 Decimal Word markers such as `1)` may normalize to `1.`. Custom punctuation and
 compound markers such as `1.2.3` are not equivalent to ordinary HTML numbering.
 
+## Continued numbers with supporting text
+
+On import or reimport, Builder can join three or more single-item decimal lists
+numbered from 1 when the same two or more labeled fields repeat in order, or
+the same introduction ending in a colon precedes a bullet list each time.
+The last item stops at the last matching field or bullet list. Check that any
+general instructions after it stay outside the list. Builder keeps the group
+as HTML so each item's paragraphs and nested bullets stay inside its `<li>`.
+If the pattern is unclear, check the original list boundaries in the preview.
+
 ## Check after import
 
 Compare list types, order and nesting with the source. Check continuation

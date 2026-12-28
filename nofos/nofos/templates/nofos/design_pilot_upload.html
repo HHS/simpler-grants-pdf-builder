@@ -10,7 +10,7 @@
 {% endif %}
 <form method="post" enctype="multipart/form-data" class="usa-form">
 {% csrf_token %}
-{% include 'includes/file_input.html' with id='source' name='source' label='NOFO Word document' hint='Choose a .docx file, no larger than 1 MB.' accept='.docx' error=upload_error %}
+{% include 'includes/file_input.html' with id='source' name='source' label='NOFO Word document' hint=upload_hint accept='.docx' error=upload_error %}
 <button class="usa-button margin-top-3" type="submit">Import candidate</button>
 </form>
 {% endblock %}

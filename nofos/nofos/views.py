@@ -65,6 +65,7 @@ from nofos.nofo_compare import extract_new_diff, extract_old_diff
 
 from . import design_link, design_replay
 from .audits import (
+    annotate_removed_users,
     audit_event_formatting_options,
     deduplicate_audit_events_by_day_and_object,
     format_audit_event,
@@ -154,6 +155,7 @@ from .nofo import (
     add_headings_to_document,
     add_page_breaks_to_headings,
     builder_import_content,
+    can_delete_end_notes,
     check_external_link_status,
     count_page_breaks_nofo,
     count_page_breaks_subsection,
@@ -171,6 +173,7 @@ from .nofo import (
     get_subsection_action_availability,
     get_theme_warning_opdiv,
     has_external_destination,
+    has_saved_note_references,
     is_external_link,
     is_hrsa_nofo_import,
     modifications_update_announcement_text,
@@ -374,8 +377,7 @@ class NofosListView(ListView):
         # group filter
         user_group = self.request.user.group
         if user_group == "bloom":
-            # default group param for bloom users is "bloom"
-            self.group = self.request.GET.get("group", "bloom")
+            self.group = self.request.GET.get("group", "all")
             if self.group not in dict(self.group_choices):
                 self.group = "bloom"
             if self.group != "all":
@@ -1546,6 +1548,7 @@ class NofosImportNewView(BaseNofoImportView):
                     group=user.group,
                     imported_tagline=kwargs.get("imported_tagline"),
                     word_import=kwargs.get("word_import", False),
+                    design_import=bool(design_upload),
                 )
                 nofo.filename = filename
                 nofo.designer = (user.full_name or "").strip()
@@ -2601,6 +2604,7 @@ class NofoHistoryView(
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         self.nofo = self.document
+        annotate_removed_users(context["audit_events"])
 
         # find previous versions, if any
         context["ancestor_nofos"] = Nofo.objects.filter(successor=self.object).order_by(
@@ -3478,6 +3482,45 @@ class NofoAddAppendixSectionView(
         )
 
 
+class NofoDeleteEndNotesSectionView(GroupAccessObjectMixin, View):
+    def get_section(self, lock=False):
+        nofos = Nofo.objects.select_for_update() if lock else Nofo.objects.all()
+        nofo = get_object_or_404(nofos, pk=self.kwargs["pk"])
+        sections = nofo.sections.select_for_update() if lock else nofo.sections.all()
+        section = get_object_or_404(sections, pk=self.kwargs["section_pk"])
+        if not can_delete_end_notes(section):
+            raise Http404
+        return section
+
+    def get(self, request, **kwargs):
+        section = self.get_section()
+        return render(
+            request,
+            "nofos/section_confirm_delete_end_notes.html",
+            {
+                "section": section,
+                "nofo": section.nofo,
+                "cancel_url": section.get_absolute_url(),
+                "possible_references": has_saved_note_references(section.nofo),
+            },
+        )
+
+    @transaction.atomic
+    def post(self, request, **kwargs):
+        # Recheck after locking in case another editor added content or changed status.
+        section = self.get_section(lock=True)
+        nofo = section.nofo
+        order = section.order
+        section.delete()
+        # Close the gap in ascending order to preserve unique (nofo, order).
+        for following in nofo.sections.filter(order__gt=order).order_by("order"):
+            Section.objects.filter(pk=following.pk).update(order=following.order - 1)
+        nofo.touch_updated()
+        request.session["success_heading"] = "Endnotes section deleted"
+        messages.success(request, "You can add it again from NOFO actions.")
+        return redirect("nofos:nofo_edit", pk=nofo.pk)
+
+
 class NofoSectionDetailView(GroupAccessObjectMixin, DetailView):
     model = Section
     template_name = "nofos/section_detail.html"
@@ -3496,6 +3539,7 @@ class NofoSectionDetailView(GroupAccessObjectMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["section"] = self.object
         context["nofo"] = self.nofo
+        context["can_delete_end_notes"] = can_delete_end_notes(self.object)
         context.update(get_subsection_action_availability(self.nofo))
         context["error_heading"] = self.request.session.pop("error_heading", "Error")
         context["success_heading"] = self.request.session.pop("success_heading", "")

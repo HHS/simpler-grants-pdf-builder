@@ -17,8 +17,10 @@ from django.views.decorators.csrf import csrf_exempt
 from . import design_pilot_host as host
 from . import design_proposal, design_replay
 from .design_candidate import DesignRequestError
+from .design_pilot_review import structure_findings
 from .models import DesignPilotCandidate
 from .nofo import find_broken_links
+from .templatetags.utils import filter_breadcrumb_sections, get_breadcrumb_text
 
 LIFETIME = timedelta(minutes=20)
 MAX_REQUESTS = 100
@@ -105,7 +107,7 @@ def _invalid_constant(_value):
     raise ValueError("Nonfinite value")
 
 
-def _read(run, *, include_link_review=False):
+def _read(run, *, include_review=False):
     revision, _ = host.review_artifact(run)
     data = host.snapshot(run).read()
     # The public transport uses the host's render-bound revision, never the
@@ -114,8 +116,14 @@ def _read(run, *, include_link_review=False):
     data["source_name"] = run.source_name
     data["warnings"] = run.warnings
     data["review_url"] = reverse("design_pilot:review", args=[run.pk])
-    if include_link_review:
+    if include_review:
         data["broken_internal_links"] = _broken_internal_links(run)
+        data["structure_findings"] = structure_findings(run, include_links=False)
+        sections = run.nofo.sections.order_by("order")
+        data["navigation"] = [
+            {"section": section.name, "label": get_breadcrumb_text(section.name)}
+            for section in filter_breadcrumb_sections(sections)
+        ]
     return JsonResponse(data)
 
 
@@ -152,9 +160,17 @@ def _dispatch(request, run, action):
         return _error("Query fields are not supported here", 400)
     if action == "capabilities":
         catalog = host.candidate_capabilities(run.owner, run)
+        proposal = design_proposal.describe(run)
+        # The direct endpoint is narrower than preflight/apply. Expose the
+        # validator's vocabulary, not a second list of permitted changes.
+        catalog["proposal_operations"] = (
+            dict(sorted(design_proposal.TARGETS.items()))
+            if proposal["supported"]
+            else {}
+        )
         catalog["operations"] = ["read", "set_theme", "set_table_width", "html_review"]
         catalog["choices"].pop("cover")
-        catalog["proposal"] = design_proposal.describe(run)
+        catalog["proposal"] = proposal
         catalog["html_review"] = {"supported": True, "requires_current_revision": True}
         catalog["limits"] = {
             "requests": MAX_REQUESTS,
@@ -206,7 +222,7 @@ def _dispatch(request, run, action):
             )
         else:
             run = host.update_candidate(run.owner, run.pk, command)
-    return _read(run, include_link_review=action == "read")
+    return _read(run, include_review=action == "read")
 
 
 @csrf_exempt

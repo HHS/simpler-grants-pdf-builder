@@ -106,6 +106,7 @@ from .document_processing import _application_call, capture_debug_soup
 from .endnotes import (
     analyze_endnotes,
     convert_bracketed_endnotes,
+    has_note_reference_evidence,
     is_endnotes_heading,
     remove_duplicate_native_note_custom_marks,
 )
@@ -1187,8 +1188,27 @@ END_NOTES_PLACEHOLDER_BODY = """<ol>
 </ol>"""
 
 
+def _is_end_notes_section(section):
+    return not section.is_introduction and section.name.strip().casefold() in (
+        "endnote",
+        "endnotes",
+    )
+
+
 def nofo_has_end_notes_section(nofo):
-    return nofo.sections.filter(html_id=END_NOTES_SECTION_HTML_ID).exists()
+    # Reserve the canonical anchor even if the section was renamed.
+    return any(
+        section.html_id == END_NOTES_SECTION_HTML_ID or _is_end_notes_section(section)
+        for section in nofo.sections.all()
+    )
+
+
+def can_delete_end_notes(section):
+    return (
+        _is_end_notes_section(section)
+        and get_subsection_action_availability(section.nofo)["can_delete_subsections"]
+        and not section.subsections.exists()
+    )
 
 
 def nofo_has_appendix_section(nofo):
@@ -1569,18 +1589,8 @@ def find_broken_links(nofo):
 FOOTNOTE_HEADING_TAGS = ("h2", "h3", "h4", "h5", "h6", "h7")
 
 
-def find_endnote_issues(nofo):
-    """Recheck saved content without modifying records or their link destinations.
-
-    Reconstruct the document's heading order on a disposable HTML tree. Location
-    metadata belongs only to this tree, so warnings follow subsequent edits without
-    a migration, persisted import diagnostics, or rewriting legacy content.
-
-    Runs at view time (see views.py), not at import - not itself one of the
-    IMPORT-NNN rules in documentation/IMPORT_RULES.md, but reuses IMPORT-050's
-    detection logic (endnotes.py::analyze_endnotes) and is documented in that
-    file's "Related, But Out of Scope" section since the two are tightly coupled.
-    """
+def _saved_endnote_document(nofo):
+    """Build a disposable HTML tree and location map from current editor content."""
     soup = BeautifulSoup("", "html.parser")
     locations = {}
 
@@ -1618,6 +1628,27 @@ def find_endnote_issues(nofo):
                 fragment.append(node.extract())
             append_fragment(fragment, section, subsection)
 
+    return soup, locations
+
+
+def has_saved_note_references(nofo):
+    soup, _ = _saved_endnote_document(nofo)
+    return has_note_reference_evidence(soup)
+
+
+def find_endnote_issues(nofo):
+    """Recheck saved content without modifying records or their link destinations.
+
+    Reconstruct the document's heading order on a disposable HTML tree. Location
+    metadata belongs only to this tree, so warnings follow subsequent edits without
+    a migration, persisted import diagnostics, or rewriting legacy content.
+
+    Runs at view time (see views.py), not at import - not itself one of the
+    IMPORT-NNN rules in documentation/IMPORT_RULES.md, but reuses IMPORT-050's
+    detection logic (endnotes.py::analyze_endnotes) and is documented in that
+    file's "Related, But Out of Scope" section since the two are tightly coupled.
+    """
+    soup, locations = _saved_endnote_document(nofo)
     results = []
     content_locations = set()
     for issue in analyze_endnotes(soup, check_content=True):

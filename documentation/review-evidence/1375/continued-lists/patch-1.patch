@@ -1,0 +1,351 @@
+diff --git a/documentation/EDITOR_TASKS.md b/documentation/EDITOR_TASKS.md
+index de17d33a..04bf6854 100644
+--- a/documentation/EDITOR_TASKS.md
++++ b/documentation/EDITOR_TASKS.md
+@@ -154,7 +154,11 @@ is needed, contact the SimplerNOFOs team.
+   stays bold with the sentence.
+ - Consecutive Word bullets at the same numbering level import as one list even
+   when their internal list IDs differ, avoiding extra gaps between bullet groups.
+-  Paragraphs still separate lists; numbered-list restarts remain separate.
++  Numbered-list restarts remain separate.
++- On import or reimport, Builder can join three or more single-item lists
++  numbered 1, 2, 3 and onward when the same labelled fields or bullet
++  introduction repeat. Check that each item includes its supporting paragraphs
++  and bullets and that general instructions follow the list.
+ - Import also repairs clear groups of typed `•` bullets (at least two items).
+   Following `o` lines become nested bullets when their parent bullet ends in a
+   colon. Standalone `o` lines, isolated bullets, existing lists, and table content
+diff --git a/documentation/IMPORT_RULES.md b/documentation/IMPORT_RULES.md
+index 36b7745c..d9416e90 100644
+--- a/documentation/IMPORT_RULES.md
++++ b/documentation/IMPORT_RULES.md
+@@ -7,6 +7,7 @@ This document catalogs every automatic content rule the NOFO Builder applies whe
+ **Not to be confused with import error *codes*.** The `IMPORT-NNN` IDs here are numbered rule identifiers for content transformations. The `IMPORT-NAME` strings a user sees when an import is blocked (`IMPORT-NO-SECTIONS`, `IMPORT-OPDIV-BLANK`, and so on) are a separate namespace, catalogued in [`IMPORT_ERROR_CODES.md`](IMPORT_ERROR_CODES.md). A rule here can be the *reason* an error code fires; they are not the same registry.
+
+ **Source files covered by this document:**
++- `nofos/nofos/continued_lists.py` — resumed decimal lists with repeated supporting blocks
+ - `nofos/nofos/typed_bullets.py` — literal bullet group repair during import
+ - `nofos/nofos/content_processing.py` — framework-independent normalization, section parsing and shared source recognition; existing helpers are reexported by `nofo.py`.
+ - `nofos/nofos/document_processing.py` — application error translation and DEBUG capture adapter; see [DOCUMENT_PROCESSING.md](DOCUMENT_PROCESSING.md).
+@@ -77,6 +78,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
+ | IMPORT-068 | repair | Footnotes/Endnotes | Isolated final native-note return-link paragraph → inline backlink after citation | `content_processing.py`, `endnotes.py` |
+ | IMPORT-064 | conversion | Footnotes/Endnotes | Explicit URL/www/DOI citation text → links inside recognized note targets only | `content_processing.py`, `endnotes.py` |
+ | IMPORT-074 | repair | Lists | Literal • / o bullet groups → semantic two-level lists | `typed_bullets.py`, `content_processing.py` |
++| IMPORT-084 | repair | Lists | Resumed decimal items with recurring fields or bullets → one list | `continued_lists.py` |
+ | IMPORT-018 | repair | Lists | Adjacent same-class lists merged; differing-class lists nested | `nofo.py` |
+ | IMPORT-019 | repair | Lists | Redundant `<li>`/`<ul>` wrapper levels unwrapped | `nofo.py` |
+ | IMPORT-020 | conversion | Lists | `<ol start="N≠1">` or list-in-table-cell → kept as raw HTML in Markdown | `nofo_markdown.py` |
+@@ -410,6 +412,13 @@ The example that prompted this document: detecting a footnote/endnote list and f
+ - **Source:** `typed_bullets.py::repair_typed_bullets`, called by `content_processing.py::process_nofo_html`
+ - **Status:** active
+
++### IMPORT-084 — Rejoin decimal items with recurring supporting blocks
++- **Type:** repair
++- **Trigger:** At least three top-level single-item decimal lists starting at 1 and resuming at 2, 3 and so on. Earlier items end with the same sequence of two or more distinct colon-labelled fields, or a shared colon-ended lead-in followed by a bullet list. Intervening prose can vary. The final item must match through that same endpoint.
++- **Action:** Move the original items and supporting blocks, including nested bullets, into one list. Leave subsequent prose outside. Skip incomplete patterns, gaps, restarts, reversed numbering, item values and non-decimal markers. Never cross headings or tables. IMPORT-020 keeps the paragraph-bearing tree as HTML.
++- **Source:** `continued_lists.py::repair_continued_lists`, called by `content_processing.py::process_nofo_html` after IMPORT-074
++- **Status:** active on shared Word and HTML import and reimport only. Existing saved content is unchanged.
++
+ ### IMPORT-018 — Adjacent list merging/nesting
+ - **Type:** repair
+ - **Trigger:** Two adjacent `<ul>`/`<ol>` siblings. If they share the same Mammoth-generated list class, they're siblings that should be one list; if classes differ, the second is meant to be nested under the first.
+diff --git a/nofos/nofos/content_processing.py b/nofos/nofos/content_processing.py
+index 22c2d9ee..f365d8fb 100644
+--- a/nofos/nofos/content_processing.py
++++ b/nofos/nofos/content_processing.py
+@@ -16,6 +16,7 @@ import cssutils
+ from bs4 import BeautifulSoup, Comment, NavigableString, Tag
+
+ from .content_text import clean_string
++from .continued_lists import repair_continued_lists
+ from .endnotes import (
+     convert_bracketed_endnotes,
+     has_note_reference_evidence,
+@@ -219,6 +220,7 @@ def process_nofo_html(soup, top_heading_level, *, debug_capture=None):
+     add_missing_alt_text_to_imgs(soup)
+     join_nested_lists(soup)
+     repair_typed_bullets(soup)  # IMPORT-074
++    repair_continued_lists(soup)  # IMPORT-084
+     add_strongs_to_soup(soup)
+     repair_acf_required_alignment_lists(soup)
+     repair_eligibility_organization_lists(soup)  # IMPORT-070
+diff --git a/nofos/nofos/continued_lists.py b/nofos/nofos/continued_lists.py
+new file mode 100644
+index 00000000..12833855
+--- /dev/null
++++ b/nofos/nofos/continued_lists.py
+@@ -0,0 +1,110 @@
++"""Recover decimal items whose supporting blocks became siblings on import."""
++
++from bs4 import NavigableString, Tag
++
++
++def _single_item(listing, ordinal):
++    if (
++        listing.get("type", "1") != "1"
++        or listing.get("start", "1") != str(ordinal)
++        or listing.has_attr("reversed")
++        or (ordinal > 1 and listing.has_attr("id"))
++    ):
++        return None
++    children = [
++        node for node in listing.children if isinstance(node, Tag) or node.strip()
++    ]
++    if len(children) != 1 or children[0].name != "li":
++        return None
++    item = children[0]
++    if (
++        item.has_attr("value")
++        or not item.get_text(strip=True)
++        or item.find(["ol", "ul", "table"])
++        or len(item.find_all("p")) > 1
++    ):
++        return None
++    return item
++
++
++def _support(blocks):
++    """Yield field names and their endpoints, counting whole bullet trees once."""
++    for index, block in enumerate(blocks):
++        if block.name != "p":
++            return
++        text = " ".join(block.get_text().split()).casefold()
++        label, colon, value = text.partition(":")
++        if not colon or not label.strip():
++            continue
++        if (
++            text.endswith(":")
++            and index + 1 < len(blocks)
++            and blocks[index + 1].name == "ul"
++        ):
++            bullets = blocks[index + 1]
++            if bullets.find("li", recursive=False) and not bullets.find(
++                ["ol", "table"]
++            ):
++                yield ("bullets", text), index + 2
++            return
++        if value.strip() and not value.startswith("//"):
++            yield ("field", label.strip()), index + 1
++
++
++def _repair_run(run):
++    if len(run) < 3:
++        return
++    # Only the earlier groups have a known end (the next numbered item).
++    # Require the same evidence in each, then stop at that endpoint in the last.
++    pattern = None
++    for _, _, blocks in run[:-1]:
++        fields = list(_support(blocks))
++        if not fields or fields[-1][1] != len(blocks):
++            return
++        keys = [key for key, _ in fields]
++        if pattern is None:
++            if len(keys) == 1 and keys[0][0] != "bullets":
++                return
++            if len(set(keys)) != len(keys):
++                return
++            pattern = keys
++        elif keys != pattern:
++            return
++
++    last_blocks = run[-1][2]
++    fields = _support(last_blocks)
++    for expected in pattern:
++        key, end = next(fields, (None, None))
++        if key != expected:
++            return
++    del last_blocks[end:]
++
++    root = run[0][0]
++    for listing, item, blocks in run:
++        if listing is not root:
++            root.append(item.extract())
++            listing.decompose()
++        for block in blocks:
++            item.append(block.extract())
++
++
++def repair_continued_lists(soup):
++    """Validate complete runs before moving anything. Never cross containers."""
++    run = []
++    for node in list(soup.body.children):
++        if type(node) is NavigableString and not node.strip():
++            continue
++        if node.name == "ol":
++            item = _single_item(node, len(run) + 1)
++            if item is None:
++                # A gap or restart invalidates the candidate, including its prefix.
++                run = []
++            else:
++                run.append((node, item, []))
++        elif node.name in ("p", "ul"):
++            if run:
++                run[-1][2].append(node)
++        else:
++            _repair_run(run)
++            run = []
++    _repair_run(run)
+diff --git a/nofos/nofos/tests_nofos/test_continued_lists.py b/nofos/nofos/tests_nofos/test_continued_lists.py
+new file mode 100644
+index 00000000..d21a29d3
+--- /dev/null
++++ b/nofos/nofos/tests_nofos/test_continued_lists.py
+@@ -0,0 +1,158 @@
++from bs4 import BeautifulSoup
++from django.contrib.auth import get_user_model
++from django.core.files.uploadedfile import SimpleUploadedFile
++from django.test import SimpleTestCase, TestCase, override_settings
++from django.urls import reverse
++from martor.templatetags.martortags import safe_markdown
++
++from nofos.content_processing import process_nofo_html
++from nofos.continued_lists import repair_continued_lists
++from nofos.models import Nofo
++from nofos.nofo import get_as_markdown
++from nofos.tests_nofos.test_word_lists import convert, docx, paragraph
++
++
++def fragments(*starts):
++    return "".join(
++        f'<ol start="{n}"><li><strong>Project {n}</strong></li></ol>'
++        f"<p>Owner: {n}</p>"
++        + "<p>Details.</p>" * n
++        + f'<p><em>Deadline:</em> <a href="https://example.org/{n}">Day {n}</a></p>'
++        for n in starts
++    )
++
++
++class ContinuedListsTests(SimpleTestCase):
++    def render(self, source):
++        soup, _ = process_nofo_html(BeautifulSoup(source, "html.parser"), "h1")
++        body = get_as_markdown(list(soup.body.children))
++        self.assertNotIn("data-nofo-source-list", body)
++        return BeautifulSoup(safe_markdown(body), "html.parser")
++
++    def test_fields_and_inline_formatting(self):
++        source = (
++            "<ol><li>Summary</li><li>Overview</li></ol><p>Projects</p>"
++            + fragments(1, 2, 3, 4)
++            + "<p>General instructions.</p><p>Contact: Team</p>"
++        )
++        rendered = self.render(source)
++        summary, projects = rendered.find_all("ol")
++        self.assertEqual(len(summary.find_all("li")), 2)
++        items = projects.find_all("li", recursive=False)
++        self.assertEqual(len(items), 4)
++        for n, item in enumerate(items, 1):
++            self.assertEqual(item.strong.text, f"Project {n}")
++            self.assertEqual(len(item.find_all("p")), n + 2)
++            self.assertEqual(item.em.text, "Deadline:")
++            self.assertEqual(item.a["href"], f"https://example.org/{n}")
++        self.assertEqual(projects.find_next_sibling().text, "General instructions.")
++
++    def test_nested_bullets(self):
++        rendered = self.render(
++            "".join(
++                f'<ol start="{n}"><li>{n}</li></ol><p>Bring these:</p>'
++                f"<ul><li>Forms<ul><li>Part {n}</li></ul></li></ul>"
++                for n in (1, 2, 3)
++            )
++            + "<p>After.</p>"
++        )
++        self.assertEqual(len(rendered.find_all("ol")), 1)
++        self.assertEqual(
++            [li.text for li in rendered.select("ol > li > ul > li > ul > li")],
++            ["Part 1", "Part 2", "Part 3"],
++        )
++        self.assertEqual(rendered.ol.find_next_sibling().text, "After.")
++
++    def test_intact_loose_list(self):
++        rendered = self.render(
++            "<ol><li><p>A</p><p>B</p></li><li><p>C</p><p>D</p></li></ol>"
++        )
++        self.assertEqual([p.text for p in rendered.select("ol > li > p")], list("ABCD"))
++
++    def test_do_not_partially_repair(self):
++        valid = fragments(1, 2, 3)
++        for source in (
++            fragments(1, 2),
++            fragments(1, 2, 3, 5),
++            fragments(1, 2, 3, 1),
++            valid.replace("Owner: 3", "Other: 3"),
++            valid.replace("Deadline:", "Date:", 1),
++            valid.replace("Owner:", "Owner"),
++            valid.replace('<ol start="2"', '<h2>Break</h2><ol start="2"'),
++            valid.replace('<ol start="2"', '<table></table><ol start="2"'),
++            valid.replace('<ol start="2"', '<ol type="a" start="2"'),
++            f"<table><tr><td>{valid}</td></tr></table>",
++        ):
++            with self.subTest(source=source):
++                soup = BeautifulSoup(f"<body>{source}</body>", "html.parser")
++                before = str(soup)
++                repair_continued_lists(soup)
++                self.assertEqual(str(soup), before)
++
++
++@override_settings(DEBUG=False)
++class ContinuedListUploadTests(TestCase):
++    def test_word_and_html_import_and_overwrite(self):
++        user = get_user_model().objects.create_user(
++            email="continued@example.com",
++            password="local-test-only",
++            group="bloom",
++            force_password_reset=False,
++        )
++        self.client.force_login(user)
++        styles = "".join(
++            f'<w:style w:type="paragraph" w:styleId="Heading{n}">'
++            f'<w:name w:val="heading {n}"/></w:style>'
++            for n in (1, 2)
++        )
++        source = docx(
++            paragraph("Opdiv: CDC", num=None)
++            + paragraph("Opportunity number: SYNTHETIC-DECIMAL", num=None)
++            + paragraph("Step 1: Review the opportunity", num=None, style="Heading1")
++            + paragraph("Activities", num=None, style="Heading2")
++            + "".join(
++                paragraph(f"Item {n}")
++                + paragraph(f"Region: {n}", num=None)
++                + paragraph(f"Members: {n}", num=None)
++                for n in range(3)
++            )
++            + paragraph("General instructions.", num=None),
++            styles=styles,
++        )
++        soup, _ = convert(source)
++        self.assertEqual(len(soup.find_all("ol")), 3)
++        for filename, data, mime in (
++            (
++                "example.docx",
++                source.getvalue(),
++                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
++            ),
++            ("example.html", str(soup).encode(), "text/html"),
++        ):
++            with self.subTest(filename=filename):
++                url = reverse("nofos:nofo_import")
++                for overwrite in (False, True):
++                    response = self.client.post(
++                        url,
++                        {
++                            "nofo-import": SimpleUploadedFile(
++                                filename, data, content_type=mime
++                            )
++                        },
++                    )
++                    self.assertEqual(response.status_code, 302)
++                    if not overwrite:
++                        document = Nofo.objects.latest("created")
++                        url = reverse(
++                            "nofos:nofo_import_overwrite", kwargs={"pk": document.pk}
++                        )
++                    body = (
++                        document.sections.get().subsections.get(name="Activities").body
++                    )
++                    self.assertNotIn("data-nofo-source-list", body)
++                    rendered = BeautifulSoup(safe_markdown(body), "html.parser")
++                    self.assertEqual(len(rendered.select("ol > li > p")), 6)
++                    self.assertEqual(len(rendered.find_all("ol")), 1)
++                    self.assertEqual(
++                        rendered.ol.find_next_sibling().text, "General instructions."
++                    )

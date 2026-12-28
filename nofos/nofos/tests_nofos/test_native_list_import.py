@@ -104,6 +104,91 @@ class NativeListImportTests(TestCase):
         self.assertContains(response, 'type="a"')
         self.assertEqual(self.assert_saved_tree(document), before)
 
+    def _render_resumed_lists(self, support):
+        styles = "".join(
+            f'<w:style w:type="paragraph" w:styleId="Heading{i}">'
+            f'<w:name w:val="heading {i}"/></w:style>'
+            for i in (1, 2)
+        )
+        metadata = ["Opdiv: CDC", "Opportunity number: SYNTHETIC-RESUMED"]
+        word = "".join(paragraph(text, num=None) for text in metadata)
+        html = "".join(f"<p>{text}</p>" for text in metadata)
+        for i, title in enumerate(("Step 1: Review the opportunity", "Activities"), 1):
+            word += paragraph(title, num=None, style=f"Heading{i}")
+            html += f"<h{i}>{title}</h{i}>"
+        for i in range(1, 4):
+            word += paragraph(f"Activity {i}")
+            html += f'<ol start="{i}"><li>Activity {i}</li></ol>'
+            for text in support(i):
+                word += paragraph(text, num=None)
+                html += f"<p>{text}</p>"
+        word += paragraph("After.", num=None)
+        html += "<p>After.</p>"
+        for filename, data in (
+            ("activities.docx", docx(word, styles=styles).getvalue()),
+            ("activities.html", html.encode()),
+        ):
+            url = reverse("nofos:nofo_import")
+            for overwrite in (False, True):
+                response = self.client.post(
+                    url,
+                    {
+                        "nofo-import": SimpleUploadedFile(
+                            filename,
+                            data,
+                            content_type=(
+                                "text/html"
+                                if filename.endswith("html")
+                                else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                            ),
+                        )
+                    },
+                )
+                self.assertEqual(response.status_code, 302)
+                if not overwrite:
+                    document = Nofo.objects.latest("created")
+                    url = reverse(
+                        "nofos:nofo_import_overwrite", kwargs={"pk": document.pk}
+                    )
+                body = document.sections.get().subsections.get(name="Activities").body
+                yield filename, overwrite, BeautifulSoup(
+                    safe_markdown(body), "html.parser"
+                )
+
+    def test_resumed_fields_survive_word_and_html_import_and_overwrite(self):
+        def support(i):
+            return (f"Timing: week {i}", f"Owner: team {i}")
+
+        for filename, overwrite, rendered in self._render_resumed_lists(support):
+            with self.subTest(filename=filename, overwrite=overwrite):
+                self.assertEqual(len(rendered.find_all("ol")), 1)
+                self.assertEqual(len(rendered.select("ol > li > p")), 6)
+                self.assertEqual(rendered.ol.find_next_sibling("p").text, "After.")
+
+    def test_clock_times_alone_do_not_establish_recurring_fields(self):
+        def support(i):
+            return ("9:00 am registration", "11:00 am training")
+
+        for filename, overwrite, rendered in self._render_resumed_lists(support):
+            with self.subTest(filename=filename, overwrite=overwrite):
+                self.assertEqual(len(rendered.find_all("ol")), 3)
+                self.assertFalse(rendered.select("li p"))
+
+    def test_clock_times_in_prose_and_field_values(self):
+        def support(i):
+            return ("Audience: Everyone", f"Join at {i}:30 p.m.", "Deadline: 9:00 am")
+
+        for filename, overwrite, rendered in self._render_resumed_lists(support):
+            with self.subTest(filename=filename, overwrite=overwrite):
+                self.assertEqual(len(rendered.find_all("ol")), 1)
+                items = rendered.select("ol > li")
+                self.assertEqual(len(items), 3)
+                for i, item in enumerate(items, 1):
+                    self.assertEqual(
+                        tuple(p.text for p in item.find_all("p")), support(i)
+                    )
+                self.assertEqual(rendered.ol.find_next_sibling("p").text, "After.")
+
     def test_adjacent_mixed_word_lists_survive_import_and_reimport(self):
         styles = (
             '<w:style w:type="paragraph" w:styleId="Heading1">'
