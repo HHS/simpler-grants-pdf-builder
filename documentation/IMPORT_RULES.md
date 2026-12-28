@@ -912,6 +912,7 @@ These are heuristic *suggestions* pre-filled into NOFO metadata fields (opportun
 These rules don't change the visible content, but they run automatically at import time and tag the imported data — worth documenting for the same reason as the content rules above.
 
 ### IMPORT-046 — Policy-language compliance tagging
+- **Context:** Titled callout boxes do not change heading ancestry. Each revision uses its own scope and parent context. A prior match points to the current slot for review. A fragment or placeholder match alone never authorizes omission.
 - **Type:** tagging
 - **Trigger:** Builder import with `config.HHS_NOFO_POLICY_EXPORT_ENABLED`. Clearance export repeats the same comparison in memory against current content and references; neither pass edits the author's text.
 - **Action:** Tag the subsection as `intact`, `may_be_altered`, `matches_prior_version`, `possible_rename` or `none`. A matched current slot counts as present even when flagged. No slot gets credit for an ambiguous match. Missing warnings apply only to required slots.

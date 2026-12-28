@@ -196,20 +196,23 @@ def detect_policy_language_status(
     spans = []
     for versions in candidate_slots.values():
         current = next((s for s in versions if s.is_current), versions[0])
-        if current.match_scope == "span_within_subsection":
-            spans.append(versions)
+        whole = []
+        for version in versions:
+            if version.match_scope == "span_within_subsection":
+                spans.append((version, current))
+            elif _heading(version.parent_heading) in ("", parent):
+                whole.append(version)
+        if not name or not whole:
             continue
         expected = _heading(current.parent_heading)
-        if not name or (expected and expected != parent):
-            continue
-
-        approved = _approved(current, name)
-        historical = any(_approved(s, name) for s in versions if not s.is_current)
+        approved = current in whole and _approved(current, name)
+        historical = any(_approved(s, name) for s in whole if not s.is_current)
         if not approved and not historical:
             # Require a configured parent and an exact fixed body. A common
             # fragment, wildcard or new child heading isn't evidence of a rename.
             if (
                 expected
+                and current in whole
                 and current.is_current
                 and body.prose
                 and any(
@@ -223,7 +226,7 @@ def detect_policy_language_status(
             continue
 
         aligned.append(current)
-        match = _check_slot_versions(versions, body.text)
+        match = _check_slot_versions(whole, body.text)
         if match:
             status, slot = match
             if status == "intact":
@@ -231,23 +234,27 @@ def detect_policy_language_status(
                     status = "possible_rename"
                 elif not body.prose or not body.links_match(slot):
                     status = "may_be_altered"
-            verified.append((status, slot))
+            verified.append((status, current))
 
     if len(verified) == 1:
         return verified[0]
-    if aligned:
-        return "may_be_altered", aligned[0] if len(aligned) == 1 else None
-    if len(renames) == 1:
-        return "possible_rename", renames[0]
-    if renames:
+    if verified or len(aligned) > 1:
         return "may_be_altered", None
-    for versions in spans:
-        match = _check_slot_versions(versions, body.text)
-        if match:
-            status, slot = match
-            if status == "intact" and (not body.prose or not body.links_match(slot)):
-                return "may_be_altered", slot
-            return match
+    if not aligned and renames:
+        if len(renames) == 1:
+            return "possible_rename", renames[0]
+        return "may_be_altered", None
+    for version, current in sorted(spans, key=lambda pair: not pair[0].is_current):
+        if aligned and current != aligned[0]:
+            continue
+        if _matches_any_variant(version, body.text):
+            if not version.is_current:
+                return "matches_prior_version", current
+            if not body.prose or not body.links_match(current):
+                return "may_be_altered", current
+            return "intact", current
+    if aligned:
+        return "may_be_altered", aligned[0]
     return "none", None
 
 
@@ -307,9 +314,8 @@ def get_policy_language_export_note(subsection):
             )
         return (
             f"Priority review: This section corresponds to HHS-locked "
-            f"Department Governance language ({name}) and does not match "
-            "the current canonical text on file. Please confirm this "
-            "section's wording before this NOFO proceeds."
+            f"Department Governance language ({name}). Please confirm the "
+            "wording, structure and links before this NOFO proceeds."
         )
 
     if status == "matches_prior_version":
@@ -320,9 +326,8 @@ def get_policy_language_export_note(subsection):
             "proceeds."
         )
     return (
-        f"Review: This section corresponds to {name} language and does not "
-        "match the current canonical text on file. Please confirm this "
-        "section's wording before this NOFO proceeds."
+        f"Review: This section corresponds to {name} language. Please confirm "
+        "the wording, structure and links before this NOFO proceeds."
     )
 
 
@@ -330,7 +335,8 @@ def tag_section(section_name, subsections, candidate_slots):
     """Walk the headings in document order, resetting context at each section."""
     ancestors = []
     for subsection in sorted(subsections, key=lambda s: s.order or 0):
-        if subsection.tag and subsection.name:
+        heading = subsection.tag and subsection.name and not subsection.callout_box
+        if heading:
             while ancestors and ancestors[-1].tag >= subsection.tag:
                 ancestors.pop()
         status, slot = detect_policy_language_status(
@@ -341,7 +347,7 @@ def tag_section(section_name, subsections, candidate_slots):
         )
         subsection.policy_language_status = status
         subsection.policy_language_slot = slot
-        if subsection.tag and subsection.name and not subsection.callout_box:
+        if heading:
             ancestors.append(subsection)
 
 
@@ -408,6 +414,21 @@ def get_missing_required_slots(nofo):
     return missing
 
 
+def can_omit_policy_language(subsection):
+    """Recognition of a fragment never authorizes removing surrounding text."""
+    if subsection.policy_language_status != "intact":
+        return False
+    slot = subsection.policy_language_slot
+    if not slot or slot.match_scope != "whole_subsection":
+        return False
+    text = _subsection_plain_text(subsection.body)
+    return any(
+        not PLACEHOLDER_PATTERN.search(v.canonical_text)
+        and _variant_matches(v.canonical_text, text, slot.match_scope)
+        for v in slot.variants.all()
+    )
+
+
 def get_policy_language_export_summary(nofo):
     """
     Nofo-level rollup for the clearance export's page-1 summary: how many
@@ -430,7 +451,7 @@ def get_policy_language_export_summary(nofo):
         subsections = sorted(section.subsections.all(), key=lambda s: s.order or 0)
         for subsection in subsections:
             status = subsection.policy_language_status
-            if status == "intact":
+            if can_omit_policy_language(subsection):
                 stripped_count += 1
             elif status in (
                 "may_be_altered",

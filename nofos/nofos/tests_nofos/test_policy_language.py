@@ -186,6 +186,25 @@ class WholePolicyMatchingTests(TestCase):
             ("may_be_altered", None),
         )
 
+    def test_only_the_matching_revision_controls_scope_and_location(self):
+        old = PolicyLanguageSlot.objects.create(
+            slot_key="CHECK",
+            name="Legacy",
+            slot_type="fixed",
+            is_current=False,
+            match_scope="span_within_subsection",
+        )
+        old.variants.create(canonical_text="Legacy text.")
+        self.check("Intro. Legacy text. Outro.", "matches_prior_version", "Other")
+        old.match_scope = "whole_subsection"
+        old.parent_heading = "Step 2"
+        old.save()
+        self.check("Legacy text.", "matches_prior_version", "Legacy", "Step 2")
+        self.slot.match_scope = "span_within_subsection"
+        self.slot.save()
+        self.check("Legacy text.", "none", "Other")
+        self.check("Legacy text.", "matches_prior_version", "Legacy", "Step 2")
+
     def test_historical_heading_is_not_an_alias(self):
         old = PolicyLanguageSlot.objects.create(
             slot_key="CHECK",
@@ -630,6 +649,7 @@ class PolicyLanguageExportSummaryTests(TestCase):
             slot_type="fixed",
             template_version="v1",
         )
+        matched_slot.variants.create(canonical_text="x")
 
         nofo = Nofo.objects.create(
             title="Summary test",

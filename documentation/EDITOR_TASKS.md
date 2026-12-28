@@ -122,6 +122,7 @@ is needed, contact the SimplerNOFOs team.
   parent with your policy office. Check flagged wording, list structure and
   link destinations against the approved source. Correct the NOFO if needed
   and regenerate the copy. A flag is a request for review, not proof of an error.
+  If only part of a subsection matches, the full text stays in the copy.
 
 
 - New CDC-, FDA-, OASH-, and ONC-group imports start with their agency theme and the **Text only** cover.

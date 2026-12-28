@@ -284,6 +284,32 @@ class NofoExportPolicyLanguageRenderingTests(TestCase):
     # --- Flag on, stripped export: the actual feature -----------------------
 
     @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_fragment_does_not_strip_program_text(self):
+        sub = self.nofo.sections.get().subsections.get(order=1)
+        sub.body = "Local introduction. Read the **guide**. Local instructions."
+        sub.save()
+        self.sam_slot.match_scope = "span_within_subsection"
+        self.sam_slot.save()
+        self.sam_slot.variants.update(canonical_text="Read the guide.")
+        response = self.client.get(self.export_url + "?policy_stripped=1")
+        self.assertContains(response, "Local instructions.")
+        self.assertEqual(response.context["clearance_summary"]["stripped_count"], 0)
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_titled_box_does_not_end_parent_context(self):
+        section = self.nofo.sections.get()
+        self.sam_slot.parent_heading = section.name
+        self.sam_slot.save()
+        section.subsections.exclude(order=1).delete()
+        section.subsections.update(order=3)
+        section.subsections.create(name="Parent", tag="h3", order=1)
+        section.subsections.create(
+            name="Reminder", tag="h3", order=2, callout_box=True, body="Note."
+        )
+        response = self.client.get(self.export_url + "?policy_stripped=1")
+        self.assertContains(response, self.sam_slot.variants.get().canonical_text)
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
     def test_repeated_heading_under_wrong_parent_remains_visible(self):
         self.altered_slot.parent_heading = "Parent A"
         self.altered_slot.save()
