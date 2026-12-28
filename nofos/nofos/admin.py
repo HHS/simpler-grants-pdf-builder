@@ -90,8 +90,16 @@ class SubsectionLinkInline(admin.StackedInline):
 
 # Admin classes
 class SubsectionAdmin(admin.ModelAdmin):
+    autocomplete_fields = ["section"]
     model = Subsection
     list_display = ["id", "name", "callout_box", "section"]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name == "section":
+            # Leave room for the section name after the NOFO UUID.
+            field.widget.attrs["data-width"] = "min(30rem, 68vw)"
+        return field
 
 
 class PolicyLanguageVariantInline(admin.TabularInline):
@@ -129,6 +137,8 @@ class PolicyLanguageSlotAdmin(admin.ModelAdmin):
 
 
 class SectionAdmin(admin.ModelAdmin):
+    search_fields = ["name", "nofo__number", "nofo__id"]
+    ordering = ["order", "id"]
     inlines = [SubsectionLinkInline]
     model = Section
     list_display = ["id", "nofo_number", "name"]
