@@ -1,6 +1,6 @@
 {% extends 'nofos/design_pilot_base.html' %}
 {% block pilot_content %}
-<h1 class="font-heading-xl text-bold">Review synthetic candidate</h1>
+<h1 class="font-heading-xl text-bold">Review design candidate</h1>
 {% if review_error %}
 <div class="usa-alert usa-alert--warning margin-y-2" role="alert">
   <div class="usa-alert__body">
@@ -19,10 +19,10 @@
 <p>Source SHA-256: <code style="overflow-wrap:anywhere">{{ run.source_sha256 }}</code></p>
 <p>Candidate: <code style="overflow-wrap:anywhere">{{ run.pk }}</code><br>Current revision: <code style="overflow-wrap:anywhere">{{ revision }}</code></p>
 <div class="usa-alert {% if report.acceptance %}usa-alert--success{% else %}usa-alert--info{% endif %} margin-y-2" role="status"><div class="usa-alert__body">
-<h2 class="usa-alert__heading text-bold">{% if seal %}Sealed for local handoff{% else %}{{ report.status }}{% endif %}</h2>
+<h2 class="usa-alert__heading text-bold">{% if seal %}Previously frozen design{% else %}{{ report.status }}{% endif %}</h2>
 <p class="usa-alert__text">Import processing is complete. This candidate is in private local staging, not a production NOFO. No model has run.</p>
 {% if seal %}
-<p class="usa-alert__text">The exact accepted snapshot is frozen. To make further changes, import a revised synthetic Word source as a new candidate.</p>
+<p class="usa-alert__text">The exact accepted snapshot is frozen. To make further changes, import a revised Word source as a new candidate.</p>
 {% elif report.acceptance %}
 <p class="usa-alert__text">Accepted by {{ report.acceptance.actor.email }} on {{ report.acceptance.created }} This records a local design decision only. Nothing was transferred or published.</p>
 {% else %}
@@ -44,27 +44,15 @@
 <button class="usa-button" type="submit" name="confirm" value="accept" aria-describedby="accept-design-scope">Accept design as complete</button>
 </form>
 {% endif %}
-{% if can_seal and not cover_asset_label or can_seal and not report.table_border %}
-<form method="post" action="{% url 'design_pilot:sealed_file' run.pk %}" class="margin-bottom-2">
-{% csrf_token %}
-<input type="hidden" name="expected_revision" value="{% if seal %}{{ seal.acceptance.revision }}{% else %}{{ revision }}{% endif %}">
-<p id="seal-design-scope">{% if seal %}Download the same frozen design file for the configured local receiving Builder.{% else %}Sealing freezes this accepted version and ends agent access. It does not send the file or create a destination draft.{% endif %}</p>
-<button class="usa-button" type="submit" name="confirm" value="seal" aria-describedby="seal-design-scope">{% if seal %}Download sealed design again{% else %}Seal and download accepted design{% endif %}</button>
-</form>
-{% endif %}
 {% if cover_asset_label %}
 <dl><dt>Bundled cover image</dt><dd>{{ cover_asset_label }}</dd>
 <dt>Cover image alt text</dt><dd>{{ run.nofo.cover_image_alt_text }}</dd></dl>
-{% if report.table_border %}
-<p>A bundled cover and a section table border cannot be handed off together. Remove the border or return to a text-only cover, then review the new version.</p>
-{% else %}
-<p>Review the image and its alt text. To hand it off, accept and seal this version; the image-free download cannot include it.</p>
-{% endif %}
+<p>Switch to a text cover before downloading settings for this design.</p>
 {% else %}
 <form method="post" action="{% url 'design_pilot:design_file' run.pk %}">
 {% csrf_token %}<input type="hidden" name="expected_revision" value="{{ revision }}">
-<p>Builder checks the current revision and downloads an image-free JSON file if it can preserve the supported design.</p>
-<button class="usa-button usa-button--outline" type="submit">Check and download design file</button>
+<p>Keep the original Word file with the download. The JSON contains design settings, not the Word content.</p>
+<button class="usa-button usa-button--outline" type="submit">Download design settings</button>
 </form>
 {% endif %}
 <h2 class="font-heading-lg text-bold margin-top-4">Findings and next steps</h2>
@@ -100,8 +88,23 @@
 </form>
 {% endif %}
 {% endif %}
+{% if report.layout_stylesheet %}
+<section aria-labelledby="layout-stylesheet-heading">
+<h3 id="layout-stylesheet-heading" class="font-heading-md text-bold">Layout stylesheet</h3>
+<p>Review these scoped rules in the current HTML. Local preview does not verify final PDF pagination.</p>
+<pre class="text-pre-wrap"><code>{{ report.layout_stylesheet.css }}</code></pre>
+{% if not seal %}
+<form method="post" action="{% url 'design_pilot:operation' run.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="operation" value="remove_layout_stylesheet">
+  <input type="hidden" name="expected_revision" value="{{ revision }}">
+  <button class="usa-button usa-button--outline" type="submit">Remove layout stylesheet</button>
+</form>
+{% endif %}
+</section>
+{% endif %}
 <h2 class="font-heading-lg text-bold margin-top-4">Imported content for review</h2>
-<p>Saved content is shown as read-only text. To correct wording, metadata or structure, return to the Word source and import a fresh synthetic copy. Theme and table-width controls below remain available.</p>
+<p>Saved content is shown as read-only text. To correct wording, metadata or structure, return to the Word source and import a revised copy. Theme and table-width controls below remain available.</p>
 <details class="margin-y-2"><summary>Saved metadata</summary>
 <dl>{% for label, value in review_metadata %}<dt class="text-bold">{{ label }}</dt><dd>{{ value|default:"Not set" }}</dd>{% endfor %}</dl>
 </details>

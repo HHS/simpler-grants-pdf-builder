@@ -22,8 +22,9 @@ writing and style questions, see the [SimplerNOFOs Style Guide](STYLE_GUIDE.md).
 ### What's NOFO Builder?
 
 NOFO Builder is a tool that transforms structured NOFO content into consistent,
-accessible, and branded outputs, like designed HTML pages and Section
-508-compliant PDFs, using the SimplerNOFOs design system.
+branded outputs, like designed HTML pages and PDFs built to support accessible
+publishing, using the SimplerNOFOs design system. Your agency's required review
+and approval process still determines whether a PDF is ready to publish.
 
 ### Where does NOFO Builder fit in the NOFO process?
 
@@ -171,6 +172,17 @@ design system.
 
 Make content and formatting changes in the source and generate a new PDF.
 
+### How can I reduce my NOFO PDF's file size?
+
+Check the file size of the final PDF before publishing, especially if it
+contains images, charts, maps, or screenshots. Aim for 5 MB or less when you
+can, so applicants with slower internet connections can download it more
+easily.
+
+If you compress a PDF, save a separate copy and compare it with the original.
+Confirm that text, charts, maps, and screenshots remain readable, then complete
+your agency's required accessibility and publishing review.
+
 ### I can't find my NOFO on the home page. Where is it?
 
 By default, the home page shows NOFOs that are in progress. If yours isn't
@@ -189,11 +201,52 @@ Markdown is a lightweight plain-text formatting language that uses simple
 symbols to show structure, such as `**bold**` for bold text, `#` for headings,
 and `*` for bullet points.
 
-NOFO Builder uses Markdown because it gives a structured, standard way to write
-headings, lists, tables, and links without managing fonts, spacing, or layout by
-hand. Because content is stored in a simpler, standard format, NOFO Builder can
-reliably turn it into consistent, accessible outputs and move it between Word,
-GrantSolutions, PDFs, and future systems with fewer formatting problems.
+NOFO Builder currently stores most subsection content as Markdown. It retains
+HTML when Markdown cannot represent the needed structure, such as tables with
+merged cells. That stored structure supports NOFO Builder's workflow: import a
+Word document, resolve its headings, lists, tables, links, and notes, then
+render the saved content as the web NOFO and designed PDF.
+
+This is not a claim that Markdown is the best authoring experience for every
+user. Research for NOFO Composer found that many administrative users expect a
+Word-like experience and recommended eventual rich-text editing.
+
+### Could NOFO Builder use a WYSIWYG editor instead?
+
+Yes. A rich-text editor could give authors a more familiar editing experience.
+The constraint is that it must preserve the content structure NOFO Builder
+needs; it is not enough to make the text look similar in the editor.
+
+NOFOs can include nested lists in table cells, multi-level headings, internal
+links, endnotes, and tables with merged cells. A rich-text editor must preserve
+those structures through Word import, editing, accessibility checks, and PDF
+and Word export. For example, changing a table so it looks similar while losing
+its header cells, or flattening a nested list in a table cell, can change how
+applicants and assistive technology understand a requirement.
+
+### What could a rich-text editor look like?
+
+This is one possible approach, not a planned feature. An author editing an
+eligibility table could see an ordinary editable grid rather than table markup.
+They could use a toolbar to make a cell a header or to add and indent bullets
+inside a cell. NOFO Builder would retain the table headers, nested-list
+structure, links, and other required information when the author saves.
+
+For simple content, NOFO Builder could save the result as Markdown. For content
+Markdown cannot express, such as a merged-cell table or a complex list, it
+could retain sanitized HTML instead. The author would use visual controls in
+either case; NOFO Builder would continue to use the saved structure for the web
+NOFO, PDF, and Word exports.
+
+Internal links could work visually too: an author could select link text and
+choose a target heading from a list. NOFO Builder would save the target's stable
+anchor rather than asking the author to type it by hand.
+
+A future rich-text editor should work with NOFO Builder's structured content
+model, or replace it with an equally well-defined model and migration path. The
+goal is not to require authors to write Markdown; it is to keep a reliable,
+structured representation of the NOFO while providing an authoring experience
+that fits their work.
 
 ### How do I add a heading in the text editor?
 
@@ -291,6 +344,31 @@ expected, and using `+` for second-level items makes the nesting easier to see.
 Use the **Preview** tab in the text editor to check your nesting before
 downloading the PDF.
 
+### How do I create a complex nested list?
+
+Use HTML when a list needs numbered items inside bullets, lettered or Roman
+numeral markers, or several different marker types. Keep the whole list in HTML
+instead of mixing Markdown and HTML list items. Put each nested `<ul>` or `<ol>`
+inside its parent `<li>`, and let the list markup create the markers rather than
+typing numbers or letters yourself.
+
+For example, a numbered sub-list inside a bulleted item looks like this:
+
+```html
+<ul>
+  <li>Parent item
+    <ol>
+      <li>First sub-item</li>
+      <li>Second sub-item</li>
+    </ol>
+  </li>
+  <li>Next parent item</li>
+</ul>
+```
+
+Preview the list and then check the downloaded PDF. Complex lists can render
+differently in the PDF than in the editor preview.
+
 ### How do I add a link to a website?
 
 Use either format:
@@ -329,6 +407,36 @@ Then link to the ID with a standard Markdown link:
 ```markdown
 [Read about program priorities](#your-custom-id)
 ```
+
+### How do I link to a specific page in a PDF?
+
+Add `#page=` followed by the page number to the end of the PDF URL. For example:
+
+```text
+https://example.gov/document.pdf#page=96
+```
+
+Support varies by browser and PDF viewer. Use descriptive link text that tells
+readers what they will find on that page, so they can still find the information
+if their viewer does not open the PDF at the requested page.
+
+### Can I use underscores for signature lines or fill-in-the-blank spaces?
+
+Avoid using a line of underscores by itself. Screen readers may skip it or
+announce it inconsistently, and it does not tell an applicant what to provide.
+Use descriptive text instead, such as:
+
+```markdown
+**Authorized representative**
+
+Name: [Enter full name]
+Signature: [Sign here]
+Date: [Enter date]
+```
+
+These are ordinary text placeholders, not fillable fields. If applicants must
+complete and sign a document electronically, provide an accessible form or
+signing service with appropriately labelled fields and clear instructions.
 
 To fix a broken internal link, see
 [TASK-LINK-FIX-BROKEN](EDITOR_TASKS.md#task-link-fix-broken).

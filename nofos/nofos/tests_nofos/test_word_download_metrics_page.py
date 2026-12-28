@@ -67,6 +67,13 @@ class WordDownloadMetricsPageTests(TestCase):
         back = self.soup(page).select_one(".back-link a")
         self.assertEqual(back.get_text(strip=True), "Back to usage & quality metrics")
         self.assertEqual(back["href"], reverse("nofos:builder_metrics") + "?group=hrsa")
+        heading = self.soup(page).h1
+        eyebrow = heading.find_previous_sibling("p")
+        self.assertEqual(eyebrow.get_text(strip=True), "Reports")
+        self.assertEqual(
+            eyebrow.find_previous_sibling("div").a.get_text(strip=True),
+            "Back to usage & quality metrics",
+        )
         self.assertContains(page, "No recorded attempts for these filters.")
         self.assertContains(page, "Retention: No automatic expiration")
         self.assertEqual(page["Cache-Control"], "private, no-store")
@@ -225,6 +232,44 @@ class WordDownloadMetricsPageTests(TestCase):
         )
         second = self.client.get(self.url, {"source": "readability_panel", "page": 2})
         self.assertEqual(len(second.context["metrics"]["recent_attempts"]), 1)
+
+
+@override_config(
+    WORD_DOWNLOAD_ATTEMPT_RECORDING_ENABLED=True,
+    HHS_NOFO_METRICS_ENABLED=True,
+)
+class ScopedWordDownloadMetricsTests(TestCase):
+    def setUp(self):
+        self.url = reverse("nofos:builder_metrics_word_downloads")
+        user = BloomUser.objects.create_user(
+            email="scoped-word-downloads@example.com",
+            password=None,
+            group="cdc",
+            force_password_reset=False,
+        )
+        user.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        self.client.force_login(user)
+
+    def test_scoped_viewers_cannot_open_or_find_word_download_reports(self):
+        attempt(source="nofo_export", metrics_group="cdc")
+        attempt(source="readability_checker", metrics_group="cdc")
+
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(
+            self.client.get(self.url, HTTP_ACCEPT="application/json").status_code, 403
+        )
+        dashboard = self.client.get(reverse("nofos:builder_metrics"))
+        self.assertNotIn("wordDownloads", dashboard.context["metrics_data"])
+        navigation = BeautifulSoup(dashboard.content, "html.parser").select_one(
+            "nav.metrics-other-pages"
+        )
+        self.assertEqual(
+            [link.get_text(strip=True) for link in navigation.find_all("a")],
+            ["Readability metrics"],
+        )
+        self.assertNotIn("|", navigation.get_text())
 
 
 @override_config(HHS_NOFO_METRICS_ENABLED=True)

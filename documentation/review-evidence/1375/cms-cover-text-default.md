@@ -1,5 +1,7 @@
 # CMS Word-import cover default — December 6, 2026
 
+[Evidence index](README.md)
+
 This scored pair is part of the [AI contribution evaluation pilot](../../AI_CONTRIBUTION_EVALUATION.md) for [#1375](https://github.com/HHS/simpler-grants-pdf-builder/issues/1375).
 
 ## Task and setup

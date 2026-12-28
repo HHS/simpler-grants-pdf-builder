@@ -48,6 +48,25 @@
           Use full-width tables for this section
         </label>
       </div>
+      {% if section.order == 1 %}
+      <div class="usa-checkbox margin-top-2">
+        <input class="usa-checkbox__input"
+               id="toggle-compact-callouts-checkbox"
+               name="toggle-compact-callouts"
+               type="checkbox"
+               value="compact"
+               data-url="{% url 'nofos:section_toggle_compact_callouts' section.nofo.id section.id %}"
+               data-csrf-token="{{ csrf_token }}"
+               {% if section.html_class and 'section--callouts-compact' in section.html_class %}checked{% endif %}
+               aria-describedby="toggle-compact-callouts-hint">
+        <label class="usa-checkbox__label" for="toggle-compact-callouts-checkbox">
+          Use compact text for Step 1 callout boxes
+        </label>
+        <div class="usa-hint" id="toggle-compact-callouts-hint">
+          Reduces callout text size to try to keep “Have questions?”, “Key facts,” and “Key dates” together on one page. Very long content may still continue onto a second page.
+        </div>
+      </div>
+      {% endif %}
     </div>
   </div>
 </div>
@@ -75,10 +94,13 @@
   </details>
 </div>
 
-<table class="usa-table usa-table--borderless width-full table--hide-edit-if-published table--section">
+<table class="usa-table usa-table--borderless width-full table--hide-edit-if-published table--section"{% if can_delete_end_notes %} aria-label="{{ section.name }}"{% endif %}>
   <caption>
-    <div>
+    <div{% if can_delete_end_notes %} class="flex-wrap"{% endif %}>
       <h2 class="margin-bottom-0" id="{{ section.html_id }}">{{ section.name }}</h2>
+      {% if can_delete_end_notes %}
+        <a class="text-secondary-dark margin-left-auto" href="{% url 'nofos:section_delete_end_notes' nofo.id section.id %}">Delete Endnotes section</a>
+      {% endif %}
     </div>
   </caption>
   <thead class="usa-sr-only">

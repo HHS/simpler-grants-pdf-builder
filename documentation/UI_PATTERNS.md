@@ -145,6 +145,25 @@ A no-JavaScript fallback that reloads the page follows this completion pattern.
 Its fixed alert cannot auto-dismiss without JavaScript; it remains visible in
 that fallback. This decision does not change other forms automatically.
 
+The external link checker uses the same bottom-of-screen confirmation as the
+subsection editor after a destination save. If status checking is enabled, the
+edited row shows **Checking…** until its result arrives or **Couldn’t check** if
+the check fails. Other rows keep their results while the page remains usable.
+
+### Section-option checkbox toggles
+
+The **Configure section** page uses asynchronous checkboxes for options that
+apply to an entire section, including full-width tables and compact Step 1
+callout text. After the server confirms the change, insert a
+`usa-alert--slim` alert directly after the **Section options** summary box and
+return focus to the checkbox. The alert dismisses after four seconds. On an
+error, restore the checkbox's previous state and show the corresponding error
+alert in the same location.
+
+Keep the endpoint's authorization and scope checks on the server. A control
+that only appears for a particular section must also have no effect when a
+request targets another section.
+
 ### Errors and verification
 
 Use the shared field component's red inline validation message, preserve the
@@ -163,6 +182,27 @@ status asynchronously; see
 and [nofo_readability_metrics.js](../nofos/bloom_nofos/static/js/nofos/nofo_readability_metrics.js).
 It is an existing implementation. This comparison-form change does not migrate
 that panel or other Builder forms.
+
+### External link editor messages
+
+Keep this copy with the save feedback pattern so future changes can compare
+wording and placement across components. If a row is collapsed when its save
+returns an error, its **Edit link** summary shows **Save error**. Opening the
+row reveals the full message and the entered URL. The examples distinguish a save
+failure from a status check failure because each calls for a different response.
+
+| State | Text shown | Placement |
+| --- | --- | --- |
+| Destination saved | **Link updated** / “The destination URL was saved.” | Green success banner fixed to the bottom of the screen. |
+| Empty destination or malformed URL | Browser-provided validation. In Chromium, an empty field shows “Please fill out this field.” | The browser focuses **Destination URL** and blocks submission. Exact wording varies by browser and language. |
+| Destination rejected by Builder | “Enter a full external URL starting with https:// or http://.” | Inline error above **Destination URL**. |
+| Missing or invalid link edit token | “Choose a link from the external links table.” | Inline save error when saving in place. |
+| Subsection changed since the editor opened | “This subsection changed while you were editing. Review the current link before trying again.” | Inline save error when saving in place. |
+| Link cannot be edited individually | “This link can’t be edited on its own here. Open the subsection to change it.” | Inline save error when saving in place. |
+| Save could not be confirmed | “Couldn’t confirm the save. Please try again.” | Inline save error. The confirmation may have been lost after the server saved the change. |
+| Saved destination is being checked | **Checking…** | Status cell for the edited row, when status checking is enabled. |
+| Status check returns a result | HTTP status code, for example **200** or **404**. | Status cell for the edited row. |
+| Status check could not finish | **Couldn’t check** | Status cell for the edited row. The destination was already saved. |
 
 ## File-upload errors
 
@@ -870,6 +910,14 @@ It supplies the existing blue back-arrow link, body-sized navigation text,
 spacing and page-title typography. Use a named destination rather than browser
 history so direct links behave consistently.
 
+**Reports** is the site-menu category for Usage & quality metrics and its
+subpages. On the report landing page, render it as the plain body-sized eyebrow
+directly above the H1. On a report subpage, pass `eyebrow="Reports"` to the
+shared heading include with `only`: it renders after the back-arrow link and
+before the H1. This mirrors the Readability Checker's contextual label without
+adding a redundant link. Do not add this eyebrow to the standalone Readability
+Checker; it is not a Reports page.
+
 The Readability Checker usage page links back to **Usage & quality metrics**.
 Below its heading, show one bold text navigation link, **Passive sentence
 comparisons**, using
@@ -878,15 +926,18 @@ The comparison page is a child page: its H1 is **Passive sentence comparisons**
 and its shared back-arrow reads **Back to Readability Checker usage**. It does
 not repeat the usage/comparison links as peer tabs.
 
-The Word downloads page (#1432) follows the same pattern. Usage & quality
-metrics links to it from the bold text row under its title (**Readability
-metrics | Readability Checker usage | Word downloads**) and from **Review Word
-downloads** on its Monthly trends card. Its back-arrow reads **Back to usage &
-quality metrics**. All three carry the selected OpDiv (`?group=`), and the
-main page's script updates the row link when the OpDiv filter changes. The
-Word downloads page has no related-links row of its own.
+The Word downloads page (#1432) follows the same pattern for Bloom metrics
+viewers. Usage & quality metrics links to it from the bold text row under its
+title (**Readability metrics | Readability Checker usage | Word downloads**) and
+from **Review Word downloads** on its Monthly trends card. Its back-arrow reads
+**Back to usage & quality metrics**. All three carry the selected OpDiv
+(`?group=`), and the main page's script updates the row link when the OpDiv
+filter changes. The Word downloads page, its card, and its navigation link are
+not available to non-Bloom metrics viewers. The page has no related-links row
+of its own.
 
-Pass the title, back_text and back_href to the shared include with **only**.
+Pass the title, back_text and back_href to the shared include with **only**;
+report subpages also pass `eyebrow="Reports"`.
 For example, resolve nofos:builder_metrics into metrics_href and use
 back_text="Back to usage &amp; quality metrics". Check the arrow, link focus,
 title spacing and wrapping on desktop and narrow layouts.
@@ -964,6 +1015,14 @@ The failure message is plain status text, not the red error styling that
 failures. That styling predates this pattern. Whether to use a slim error alert
 inside the panel is an open design question; decide it for the panel as a
 whole rather than for the retry button alone.
+
+## NOFO history user cells
+
+In [Latest Changes](../nofos/nofos/templates/nofos/nofo_history.html), keep
+the email in plain text and use inline emphasis for the removal or availability
+label. The words convey the status without relying on styling. Follow the
+[attribution rules](DOCUMENT_HISTORY.md#user-attribution-in-nofo-history)
+when updating this table.
 
 ## Saved readability tables
 

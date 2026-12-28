@@ -288,6 +288,7 @@ def _pdf_readability_form(request):
                 comparison_allowed = (
                     enabled()
                     and request.user.has_perm(PERMISSION)
+                    and request.user.group == "bloom"
                     and str(upload.name).lower().endswith(".docx")
                 )
                 fingerprint = None

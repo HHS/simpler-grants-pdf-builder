@@ -8,7 +8,13 @@ The `group` field is an enum — not a free text field. All group values are pre
 
 Users of a specific group can see all NOFOs assigned to that group, but cannot see NOFOs from any other group.
 
-The one exception is the Bloom group, whose users can see all NOFOs across all groups. The NOFO list on the index page defaults to Bloom NOFOs for Bloom users.
+The one exception is the Bloom group, whose users can see all NOFOs across all groups. For Bloom users, the NOFO list defaults to **All** groups. They can select **Bloom** or any other available group.
+
+The same boundary applies to portfolio reporting. A non-Bloom user granted the
+`nofos.view_builder_metrics` permission can open **Reports**, but its usage,
+import-quality, and saved-readability results are locked to that user's group.
+Bloom metrics viewers can select an OpDiv or all OpDivs. Word-download reporting,
+Readability Checker usage, and passive-sentence comparisons remain Bloom-only.
 
 ## User roles and group permissions
 

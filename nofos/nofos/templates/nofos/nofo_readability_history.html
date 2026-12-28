@@ -16,15 +16,14 @@
 </style>
 {% endblock %}
 {% block content %}
-{% if can_edit_nofo %}
-  {% url 'nofos:nofo_edit' nofo.id as back_href %}
-  {% include "includes/page_heading.html" with title="Saved readability snapshots" back_text="Back to NOFO" back_href=back_href only %}
+{% if back_text == "Back to saved readability metrics" %}
+  {% include "includes/page_heading.html" with title="Saved readability snapshots" back_text=back_text back_href=back_href|add:'?group='|add:back_group only %}
 {% else %}
-  {% url 'nofos:builder_metrics_readability_scores' as back_href %}
-  {% include "includes/page_heading.html" with title="Saved readability snapshots" back_text="Back to saved readability metrics" back_href=back_href only %}
+  {% include "includes/page_heading.html" with title="Saved readability snapshots" back_text=back_text back_href=back_href only %}
 {% endif %}
 <div class="usa-prose">
   <h2>{{ nofo|nofo_name }}</h2>
+  {% if can_edit_nofo %}<p><a href="{% url 'nofos:nofo_edit' nofo.id %}">View NOFO in Builder</a></p>{% endif %}
   {% if nofo.archived %}<p class="usa-tag bg-base-lighter text-ink">Archived NOFO</p>{% endif %}
   <p>These are saved review checkpoints, not every calculation. Builder saves one automatically when a NOFO is imported or re-imported, and when its PDF is downloaded. Each action saves once for the current NOFO; every other snapshot was saved by a person. Changes use the current metric targets. A change in the measuring setup is not compared.</p>
 </div>
@@ -46,9 +45,9 @@
 </div>
 {% if history_page.has_other_pages %}
 <nav class="readability-history-pagination margin-top-2" aria-label="Saved readability history pages">
-  {% if history_page.has_previous %}<a href="?page={{ history_page.previous_page_number }}">Previous</a>{% endif %}
+  {% if history_page.has_previous %}<a href="?group={{ back_group }}&amp;page={{ history_page.previous_page_number }}">Previous</a>{% endif %}
   Page {{ history_page.number }} of {{ history_page.paginator.num_pages }}
-  {% if history_page.has_next %}<a href="?page={{ history_page.next_page_number }}">Next</a>{% endif %}
+  {% if history_page.has_next %}<a href="?group={{ back_group }}&amp;page={{ history_page.next_page_number }}">Next</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

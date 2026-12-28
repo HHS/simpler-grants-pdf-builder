@@ -266,7 +266,8 @@ section.before-you-begin {
 }
 
 section.before-you-begin--era {
-  padding-top: 80px;
+  /* Keep the eRA registration content and keyboard callout on one portrait page. */
+  padding-top: 0;
 }
 
 /* Section title page */
@@ -331,6 +332,15 @@ section.before-you-begin--era {
   .callout-box--contents
   p,
 .section--content--right-col.section--content--right-col--tiny
+  .callout-box--contents {
+  font-size: 8.5pt;
+}
+
+.section--content--right-col.section--content--right-col--compact
+  .callout-box--questions
+  .callout-box--contents
+  p,
+.section--content--right-col.section--content--right-col--compact
   .callout-box--contents {
   font-size: 8.5pt;
 }

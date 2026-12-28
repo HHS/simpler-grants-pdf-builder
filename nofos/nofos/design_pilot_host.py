@@ -1,4 +1,4 @@
-"""Trusted local synthetic host. No agent credentials or production transport."""
+"""Isolated local candidate host. No production credentials or direct transfer."""
 
 import hashlib
 import json
@@ -19,6 +19,7 @@ from django.utils.crypto import salted_hmac
 from users.models import BloomUser
 
 from . import design_cover_asset as pilot_cover
+from . import design_layout_stylesheet as stylesheet
 from .design_candidate import (
     DesignCandidate,
     DesignRequestError,
@@ -27,23 +28,23 @@ from .design_candidate import (
 )
 from .design_candidate_choices import design_capabilities
 from .design_table_border import CSS_RULE, retain_rule
-from .document_processing import process_document_content
 from .forms import NofoThemeOptionsForm
+from .import_preparation import (
+    apply_import_section_defaults,
+    create_imported_nofo,
+    prepare_new_word_nofo,
+)
 from .metadata_provenance import check_trace, package_trace
 from .models import DesignPilotCandidate, DesignPilotDiscard
-from .nofo import (
-    add_headings_to_document,
-    add_page_breaks_to_headings,
-    create_nofo,
-    parse_uploaded_file_as_html_string,
-    suggest_all_nofo_fields,
-    suggest_nofo_opdiv,
-)
 from .nofo_document_context import get_nofo_document_context
+from .readability_upload_limits import MIB, WORD_UPLOAD_BYTES
 from .word_readability import word_html
 
 WIDTH_CLASS = "section--tables-full-width"
 WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+WORD_HINT = (
+    f"Choose one NOFO Word file (.docx), no larger than {WORD_UPLOAD_BYTES // MIB} MiB."
+)
 
 
 def section_width_classes(classes, enabled):
@@ -134,12 +135,19 @@ def _values(record, excluded=()):
 
 
 def content_snapshot(
-    nofo, *, baseline=None, subsection_design=None, table_border=None, cover_asset=None
+    nofo,
+    *,
+    baseline=None,
+    subsection_design=None,
+    table_border=None,
+    cover_asset=None,
+    layout=None,
 ):
     data = {"nofo": _values(nofo, ("theme", "cover")), "sections": []}
-    if table_border is not None:
-        if nofo.inline_css != table_border["css"]:
-            raise DesignRequestError("The table border changed outside this workflow")
+    applied_css = layout or table_border
+    if applied_css is not None:
+        if nofo.inline_css != applied_css["css"]:
+            raise DesignRequestError("The stylesheet changed outside this workflow")
         data["nofo"]["inline_css"] = baseline["nofo"]["inline_css"]
     if cover_asset is not None:
         if (
@@ -188,18 +196,20 @@ def snapshot(run):
     presentation = json.loads(run.presentation_json)
     subsection_design = presentation.get("subsection_design")
     table_border = presentation.get("table_top_border")
+    layout = presentation.get("layout_stylesheet")
     cover_asset = presentation.get("cover_asset")
     if (
         content_snapshot(
             run.nofo,
             baseline=(
                 json.loads(run.content_json)
-                if subsection_design or table_border or cover_asset
+                if subsection_design or table_border or cover_asset or layout
                 else None
             ),
             subsection_design=subsection_design,
             table_border=table_border,
             cover_asset=cover_asset,
+            layout=layout,
         )
         != run.content_json
     ):
@@ -232,15 +242,26 @@ def snapshot(run):
     return candidate
 
 
-def _safe_document(nofo):
+def _safe_document(nofo, *, layout=None):
     local_asset = (
         nofo.cover_image == pilot_cover.MARKER
         and nofo.cover == pilot_cover.IMAGE
         and pilot_cover.profile_allows("issuer")
     )
     # Never invoke S3 or external cover resolution for a pilot candidate.
+    if layout is not None:
+        css = stylesheet.compile_rules(
+            layout["rules"],
+            allowed_roots=stylesheet.roots(
+                s.html_id for s in nofo.sections.all() if not s.is_introduction
+            ),
+        )
+        if local_asset or css != layout["css"] or css != nofo.inline_css:
+            raise DesignRequestError(
+                "The layout stylesheet no longer matches the document."
+            )
     if (nofo.cover_image and not local_asset) or (
-        nofo.inline_css and not CSS_RULE.fullmatch(nofo.inline_css)
+        layout is None and nofo.inline_css and not CSS_RULE.fullmatch(nofo.inline_css)
     ):
         raise DesignRequestError(
             "External cover assets and custom CSS are unsupported in this local slice"
@@ -290,7 +311,9 @@ def _safe_document(nofo):
             or "@import" in str(node.get("style", "")).lower()
         ):
             del node["style"]
-    if nofo.inline_css:
+    if layout is not None:
+        stylesheet.retain_stylesheet(soup, css, layout["rules"])
+    elif nofo.inline_css:
         retain_rule(soup, nofo.inline_css)
     return str(soup)
 
@@ -342,7 +365,9 @@ def review_artifact(run):
         raise DesignRequestError(
             "Metadata trace failed its source/destination binding check"
         ) from None
-    html = _safe_document(run.nofo)
+    html = _safe_document(
+        run.nofo, layout=candidate.read()["presentation"].get("layout_stylesheet")
+    )
     return render_revision(run, candidate, html, _render_inputs()), html
 
 
@@ -371,7 +396,7 @@ def _reject_discarded_source(owner, digest):
         owner=owner, source_fingerprint=source_retry_fingerprint(owner, digest)
     ).exists():
         raise DesignRequestError(
-            "This source was already discarded. Use a revised synthetic Word file."
+            "This source was already discarded. Use a revised Word file."
         )
 
 
@@ -380,14 +405,12 @@ def import_candidate(user, upload):
     if (
         not upload
         or not upload.name.lower().endswith(".docx")
-        or upload.size > 1024 * 1024
+        or upload.size > WORD_UPLOAD_BYTES
     ):
-        raise ValidationError(
-            "Choose one synthetic NOFO Word file (.docx), no larger than 1 MB."
-        )
-    data = upload.read(1024 * 1024 + 1)
-    if len(data) > 1024 * 1024:
-        raise ValidationError("Choose a Word file no larger than 1 MB.")
+        raise ValidationError(WORD_HINT)
+    data = upload.read(WORD_UPLOAD_BYTES + 1)
+    if len(data) > WORD_UPLOAD_BYTES:
+        raise ValidationError(WORD_HINT)
     digest = hashlib.sha256(data).hexdigest()
     _reject_discarded_source(owner, digest)
     existing = DesignPilotCandidate.objects.filter(
@@ -412,41 +435,29 @@ def import_candidate(user, upload):
         raise ValidationError(
             "This file is not a supported NOFO Word document. Check the document format and headings."
         ) from None
-    warnings = []
-    html, count = parse_uploaded_file_as_html_string(
-        SimpleUploadedFile("synthetic.docx", data, content_type=WORD_TYPE),
-        omit_leading_title=True,
-        review_warnings=warnings,
-        list_review_warnings=warnings,
-        preserve_empty_paragraphs=True,
-    )
     metadata_trace = []
-    content = process_document_content(
-        html,
-        builder_import=True,
-        extract_scoped_tagline=True,
-        editable_intro="detect",
+    mammoth_warnings = []
+    prepared = prepare_new_word_nofo(
+        SimpleUploadedFile("candidate.docx", data, content_type=WORD_TYPE),
         metadata_trace=metadata_trace,
+        mammoth_warnings=mammoth_warnings,
     )
+    content = prepared.content
+    apply_import_section_defaults(content.sections)
     try:
         with transaction.atomic():
             owner = current_owner(user)
             _reject_discarded_source(owner, digest)
-            nofo = create_nofo(
-                "Synthetic design candidate",
-                content.sections,
-                suggest_nofo_opdiv(content.soup),
+            nofo = create_imported_nofo(
+                soup=content.soup,
+                sections=content.sections,
                 group=owner.group,
-            )
-            add_headings_to_document(nofo)
-            add_page_breaks_to_headings(nofo)
-            suggest_all_nofo_fields(
-                nofo,
-                content.soup,
-                first_time_import=True,
                 imported_tagline=content.imported_tagline,
+                word_import=True,
+                design_import=True,
             )
-            nofo.short_name = "Synthetic local design candidate"
+            if not nofo.short_name:
+                nofo.short_name = "Local design candidate"
             nofo.cover_image = ""
             nofo.cover = "nofo--cover-page--text"
             nofo.save()
@@ -457,16 +468,19 @@ def import_candidate(user, upload):
                 source_sha256=digest,
                 source_bytes=data,
                 source_name=Path(upload.name).name[:200],
-                conversion_html=html,
+                conversion_html=prepared.conversion_html,
                 metadata_trace_json=package_trace(
-                    digest, html, content.soup, metadata_trace, nofo
+                    digest,
+                    prepared.conversion_html,
+                    content.soup,
+                    metadata_trace,
+                    nofo,
                 ),
-                warnings=warnings
-                + (
-                    ["Review Word conversion warnings against the source."]
-                    if count
-                    else []
-                ),
+                warnings=[
+                    *prepared.review_warnings,
+                    *prepared.list_review_warnings,
+                    *mammoth_warnings,
+                ],
             )
             candidate = DesignCandidate.create(
                 str(run.pk),

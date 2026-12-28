@@ -180,6 +180,13 @@ values between the two thresholds prompt the editor to check the applicable
 NOFO type. The Reading Ease comparison is a Builder presentation target rather
 than a package enforcement rule.
 
+On **Saved readability metrics**, dashed lines mark the current targets on the
+monthly trend charts. The Flesch-Kincaid chart shows both upper limits because
+the applicable limit depends on the NOFO type. The passive sentences chart
+shows the configured percentage limit. Compare the monthly averages with these
+references for a portfolio-level view. Use the edit panel to assess an
+individual NOFO.
+
 Set `HHS_NOFO_METRIC_GOALS` to a JSON object keyed by metric ID to override the
 defaults for an environment. Set it to `{}` to hide all target and assessment
 language.

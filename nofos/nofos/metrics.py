@@ -301,12 +301,14 @@ def eligible_word_downloads():
     return WordDownloadAttempt.objects.exclude(metrics_included=False)
 
 
-def word_downloads_by_month(months, group="all"):
+def word_downloads_by_month(months, group="all", exclude_checker=False):
     """Successful Word downloads per month.
 
     None (shown as "No data") when nothing was recorded that month, since
     recording is off by default and missing rows don't establish zero usage.
     An OpDiv filter keeps only signed-in downloads by that group's users.
+    Scoped reports exclude Readability Checker downloads because they are not
+    attributable to a NOFO or OpDiv.
     """
     results = []
     for start, end in months:
@@ -315,6 +317,8 @@ def word_downloads_by_month(months, group="all"):
             group,
             "metrics_group",
         )
+        if exclude_checker:
+            attempts = attempts.exclude(source="readability_checker")
         if not attempts.exists():
             results.append(None)
             continue

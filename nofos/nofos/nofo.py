@@ -97,6 +97,7 @@ from .content_processing import (
     sanitize_imported_text,
     suggest_nofo_opdiv,
     suggest_nofo_opportunity_number,
+    suggest_nofo_related_opportunities,
     unwrap_empty_elements,
     unwrap_heading_containers,
     unwrap_nested_lists,
@@ -105,6 +106,7 @@ from .document_processing import _application_call, capture_debug_soup
 from .endnotes import (
     analyze_endnotes,
     convert_bracketed_endnotes,
+    has_note_reference_evidence,
     is_endnotes_heading,
     remove_duplicate_native_note_custom_marks,
 )
@@ -114,6 +116,7 @@ from .import_transforms import (
     omit_leading_word_title,
     transform_word_document,
 )
+from .link_destination import render_link_body
 from .models import (
     GROUP_DEFAULT_THEMES,
     PER_NOTICE_COVER_IMAGE_THEMES,
@@ -186,12 +189,15 @@ def parse_uploaded_file_as_html_string(
     remove_instruction_boxes=True,
     review_warnings=None,
     list_review_warnings=None,
+    mammoth_warnings=None,
     preserve_empty_paragraphs=False,
 ):
     """
     Given an uploaded file, return a tuple of (raw HTML string, mammoth warning
     count). warning_count is always 0 for HTML-file uploads, since those never
     go through mammoth.
+    An optional mammoth_warnings list receives the filtered warning messages
+    on successful Word conversion.
     Raise a ValidationError if invalid or missing.
     """
     if not uploaded_file:
@@ -259,7 +265,10 @@ def parse_uploaded_file_as_html_string(
         if config.WORD_IMPORT_STRICT_MODE and warnings:
             raise StrictFormattingError(warnings)
 
-        return list_plan.restore_html(doc_to_html_result.value), len(warnings)
+        html = list_plan.restore_html(doc_to_html_result.value)
+        if mammoth_warnings is not None:
+            mammoth_warnings.extend(warnings)
+        return html, len(warnings)
 
     else:
         raise ValidationError(
@@ -1088,53 +1097,55 @@ def is_dangling_link_anchor(tag):
     return _is_invalid_link_destination(href)
 
 
+def check_external_link_status(link):
+    logger = logging.getLogger(__name__)
+    if link.get("invalid_destination"):
+        # Nothing to request: there is no destination to resolve.
+        return link
+
+    try:
+        # First try HEAD request
+        response = requests.head(
+            link["url"], timeout=5, allow_redirects=True, headers=REQUEST_HEADERS
+        )
+
+        # If we get certain error codes that often work with GET, retry with GET
+        if response.status_code in [403, 405, 500, 501, 502, 503]:
+            try:
+                response = requests.get(
+                    link["url"],
+                    timeout=5,
+                    allow_redirects=True,
+                    headers=REQUEST_HEADERS,
+                )
+            except requests.RequestException:
+                # If GET also fails, use original HEAD response
+                pass
+
+        link["status"] = response.status_code
+        if len(response.history):
+            link["redirect_url"] = response.url
+    except requests.RequestException as e:
+        link["error"] = "Error: " + str(e)
+        # print out warning to console if not running tests
+        if not "test" in sys.argv:
+            logger.warning(
+                "Request failed for URL: {} - {}".format(link["url"], link["error"])
+            )
+
+    return link
+
+
 def _update_link_statuses(all_links):
     logging.basicConfig(
         level=logging.WARNING
     )  # You can adjust the level to DEBUG, ERROR, etc.
-    logger = logging.getLogger(__name__)
-
-    def check_link_status(link):
-        if link.get("invalid_destination"):
-            # Nothing to request: there is no destination to resolve.
-            return link
-
-        try:
-            # First try HEAD request
-            response = requests.head(
-                link["url"], timeout=5, allow_redirects=True, headers=REQUEST_HEADERS
-            )
-
-            # If we get certain error codes that often work with GET, retry with GET
-            if response.status_code in [403, 405, 500, 501, 502, 503]:
-                try:
-                    response = requests.get(
-                        link["url"],
-                        timeout=5,
-                        allow_redirects=True,
-                        headers=REQUEST_HEADERS,
-                    )
-                except requests.RequestException:
-                    # If GET also fails, use original HEAD response
-                    pass
-
-            link["status"] = response.status_code
-            if len(response.history):
-                link["redirect_url"] = response.url
-        except requests.RequestException as e:
-            link["error"] = "Error: " + str(e)
-            # print out warning to console if not running tests
-            if not "test" in sys.argv:
-                logger.warning(
-                    "Request failed for URL: {} - {}".format(link["url"], link["error"])
-                )
-
-        return link
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         # Submit all tasks and create a dictionary to track future to link mapping
         future_to_link = {
-            executor.submit(check_link_status, link): link for link in all_links
+            executor.submit(check_external_link_status, link): link
+            for link in all_links
         }
 
         for future in as_completed(future_to_link):
@@ -1177,8 +1188,27 @@ END_NOTES_PLACEHOLDER_BODY = """<ol>
 </ol>"""
 
 
+def _is_end_notes_section(section):
+    return not section.is_introduction and section.name.strip().casefold() in (
+        "endnote",
+        "endnotes",
+    )
+
+
 def nofo_has_end_notes_section(nofo):
-    return nofo.sections.filter(html_id=END_NOTES_SECTION_HTML_ID).exists()
+    # Reserve the canonical anchor even if the section was renamed.
+    return any(
+        section.html_id == END_NOTES_SECTION_HTML_ID or _is_end_notes_section(section)
+        for section in nofo.sections.all()
+    )
+
+
+def can_delete_end_notes(section):
+    return (
+        _is_end_notes_section(section)
+        and get_subsection_action_availability(section.nofo)["can_delete_subsections"]
+        and not section.subsections.exists()
+    )
 
 
 def nofo_has_appendix_section(nofo):
@@ -1403,7 +1433,15 @@ def find_external_link(url):
         return {"url": url, "error": error_string}
 
 
-def find_external_links(nofo, with_status=False):
+def is_external_link(anchor):
+    return has_external_destination(anchor.get("href"))
+
+
+def has_external_destination(url):
+    return bool(url) and url.startswith("http") and "nofo.rodeo" not in url
+
+
+def find_external_links(nofo, with_status=False, *, include_anchor_index=False):
     """
     Returns a list of external hyperlink references found within the markdown content of a NOFO.
 
@@ -1433,47 +1471,32 @@ def find_external_links(nofo, with_status=False):
         subsections = section.subsections.all().order_by("order")
 
         for subsection in subsections:
-            soup = BeautifulSoup(
-                markdown.markdown(subsection.body, extensions=["extra"]),
-                "html.parser",
-            )
-            links = soup.find_all("a")
-            for link in links:
+            soup = render_link_body(subsection.body)
+            for anchor_index, link in enumerate(soup.find_all("a")):
                 href = link.get("href")
                 # "" when the anchor has no href attribute at all, so the row
                 # reports the literal (missing) destination rather than a "#"
                 # placeholder that was never in the document.
                 url = href if href is not None else ""
 
-                if is_dangling_link_anchor(link):
-                    all_links.append(
-                        {
-                            "url": url,
-                            "link_text": link.get_text(),
-                            "domain": "",
-                            "section": section,
-                            "subsection": subsection,
-                            "status": "",
-                            "error": INVALID_LINK_ERROR,
-                            "redirect_url": "",
-                            "invalid_destination": True,
-                        }
-                    )
-                elif url.startswith("http"):
-                    if not "nofo.rodeo" in url:
-                        all_links.append(
-                            {
-                                "url": url,
-                                "link_text": link.get_text(),
-                                "domain": urlparse(url).hostname,
-                                "section": section,
-                                "subsection": subsection,
-                                "status": "",
-                                "error": "",
-                                "redirect_url": "",
-                                "invalid_destination": False,
-                            }
-                        )
+                invalid = is_dangling_link_anchor(link)
+                if not invalid and not has_external_destination(url):
+                    continue
+
+                entry = {
+                    "url": url,
+                    "link_text": link.get_text(),
+                    "domain": "" if invalid else urlparse(url).hostname,
+                    "section": section,
+                    "subsection": subsection,
+                    "status": "",
+                    "error": INVALID_LINK_ERROR if invalid else "",
+                    "redirect_url": "",
+                    "invalid_destination": invalid,
+                }
+                if include_anchor_index:
+                    entry["anchor_index"] = anchor_index
+                all_links.append(entry)
 
     if with_status:
         _update_link_statuses(all_links)
@@ -1566,18 +1589,8 @@ def find_broken_links(nofo):
 FOOTNOTE_HEADING_TAGS = ("h2", "h3", "h4", "h5", "h6", "h7")
 
 
-def find_endnote_issues(nofo):
-    """Recheck saved content without modifying records or their link destinations.
-
-    Reconstruct the document's heading order on a disposable HTML tree. Location
-    metadata belongs only to this tree, so warnings follow subsequent edits without
-    a migration, persisted import diagnostics, or rewriting legacy content.
-
-    Runs at view time (see views.py), not at import - not itself one of the
-    IMPORT-NNN rules in documentation/IMPORT_RULES.md, but reuses IMPORT-050's
-    detection logic (endnotes.py::analyze_endnotes) and is documented in that
-    file's "Related, But Out of Scope" section since the two are tightly coupled.
-    """
+def _saved_endnote_document(nofo):
+    """Build a disposable HTML tree and location map from current editor content."""
     soup = BeautifulSoup("", "html.parser")
     locations = {}
 
@@ -1615,6 +1628,27 @@ def find_endnote_issues(nofo):
                 fragment.append(node.extract())
             append_fragment(fragment, section, subsection)
 
+    return soup, locations
+
+
+def has_saved_note_references(nofo):
+    soup, _ = _saved_endnote_document(nofo)
+    return has_note_reference_evidence(soup)
+
+
+def find_endnote_issues(nofo):
+    """Recheck saved content without modifying records or their link destinations.
+
+    Reconstruct the document's heading order on a disposable HTML tree. Location
+    metadata belongs only to this tree, so warnings follow subsequent edits without
+    a migration, persisted import diagnostics, or rewriting legacy content.
+
+    Runs at view time (see views.py), not at import - not itself one of the
+    IMPORT-NNN rules in documentation/IMPORT_RULES.md, but reuses IMPORT-050's
+    detection logic (endnotes.py::analyze_endnotes) and is documented in that
+    file's "Related, But Out of Scope" section since the two are tightly coupled.
+    """
+    soup, locations = _saved_endnote_document(nofo)
     results = []
     content_locations = set()
     for issue in analyze_endnotes(soup, check_content=True):
@@ -1952,6 +1986,23 @@ def suggest_all_nofo_fields(
 
     nofo_number = suggest_nofo_opportunity_number(soup)  # guess the NOFO number
     nofo.number = nofo_number
+    suggested_related_opportunities = (
+        suggest_nofo_related_opportunities(soup) if word_import else None
+    )
+    if first_time_import:
+        # New records expose this optional field even when the imported cover
+        # page does not include related opportunities.
+        nofo.related_opportunities_enabled = True
+        nofo.related_opportunities = suggested_related_opportunities or ""
+    elif suggested_related_opportunities is not None:
+        # A matching Word re-import is the explicit migration path for legacy
+        # records, which otherwise keep this new field hidden.
+        nofo.related_opportunities_enabled = True
+        nofo.related_opportunities = suggested_related_opportunities
+    elif nofo.related_opportunities_enabled:
+        # Keep the field visible on newer records but clear a value no longer
+        # present in its re-imported source.
+        nofo.related_opportunities = ""
     # Only overwrite on a real suggestion: a disabled flag or an unrecognized
     # label both return "", and re-import must not erase an existing value.
     suggested_assistance_listing_number = suggest_nofo_assistance_listing_number(soup)

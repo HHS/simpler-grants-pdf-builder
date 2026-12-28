@@ -16,8 +16,8 @@ from users.models import BloomUser
 from nofos import design_pilot_host as host
 from nofos import design_pilot_tools as tools
 from nofos.design_candidate import DesignRequestError
-from nofos.design_pilot_export import export_design
-from nofos.design_proposal import TEXT_COVER, preflight
+from nofos.design_proposal import TARGETS, TEXT_COVER, preflight
+from nofos.design_replay import decode, export_candidate
 from nofos.design_table_border import retain_rule
 from nofos.models import DesignPilotAcceptance, Subsection
 from nofos.subsection_conflicts import version_token
@@ -118,8 +118,21 @@ class DesignProposalTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content[:200])
         return response.json()
 
+    def test_unavailable_proposals_do_not_advertise_operations(self):
+        with patch.object(
+            host, "require_unsealed", side_effect=DesignRequestError("sealed")
+        ):
+            capabilities = self.call("capabilities").json()
+        self.assertFalse(capabilities["proposal"]["supported"])
+        self.assertEqual(capabilities["proposal_operations"], {})
+
     def test_full_fixture_agent_preview_apply_and_editor_parity(self):
-        catalog = self.call("capabilities").json()["proposal"]
+        capabilities = self.call("capabilities").json()
+        self.assertEqual(capabilities["proposal_operations"], TARGETS)
+        self.assertEqual(
+            capabilities["proposal_operations"]["set_page_break"], "subsection_id"
+        )
+        catalog = capabilities["proposal"]
         self.assertIn(
             str(self.heading.pk),
             [t["subsection_id"] for t in catalog["page_break_targets"]],
@@ -217,15 +230,10 @@ class DesignProposalTests(TestCase):
         self.assertEqual(heading.html_class, self.heading.html_class)
         self.assertEqual(callout.callout_style, self.callout.callout_style)
         self.assertEqual(callout.body, self.callout.body)
-        handoff = json.loads(export_design(self.user, self.run.pk, revision))["nofo"]
-        self.assertEqual(handoff["theme"], self.run.nofo.theme)
-        self.assertTrue(
-            any(
-                sub["callout_style"] == "note"
-                for section in handoff["sections"]
-                for sub in section["subsections"]
-            )
-        )
+        changes = decode(export_candidate(self.user, self.run.pk, revision))["changes"]
+        operations = {change["operation"]: change["value"] for change in changes}
+        self.assertEqual(operations["set_theme"], self.run.nofo.theme)
+        self.assertEqual(operations["set_callout_style"], "note")
         for selector in (
             "section.section--tables-full-width table",
             ".note-callout",
@@ -291,8 +299,8 @@ class DesignProposalTests(TestCase):
         preview = self.preview()
         render = host._safe_document
 
-        def changed_after_save(nofo):
-            html = render(nofo)
+        def changed_after_save(nofo, **kwargs):
+            html = render(nofo, **kwargs)
             if nofo.sections.get(
                 pk=self.section.pk
             ).html_class == host.WIDTH_CLASS and not getattr(
@@ -312,7 +320,7 @@ class DesignProposalTests(TestCase):
         self.assertEqual(host.review_artifact(self.run)[0], self.base)
 
     def test_preview_fails_closed_on_an_attempted_database_write(self):
-        def attempted_write(_nofo):
+        def attempted_write(_nofo, **kwargs):
             with connection.cursor() as cursor:
                 cursor.execute(
                     "UPDATE nofos_nofo SET short_name = %s", ["should not save"]
@@ -355,6 +363,110 @@ class DesignProposalTests(TestCase):
             ],
         }
 
+    def test_stylesheet_is_scoped_and_owner_can_remove_it(self):
+        command = {
+            "version": 1,
+            "expected_revision": self.base,
+            "changes": [
+                {
+                    "operation": "set_layout_stylesheet",
+                    "value": [
+                        {
+                            "root": f"section--{self.section.html_id}",
+                            "target": "td",
+                            "declarations": {"white-space": "nowrap"},
+                        }
+                    ],
+                    "reason": "Keep the synthetic table values on one line.",
+                }
+            ],
+        }
+        css = f"#section--{self.section.html_id} td {{ white-space: nowrap; }}"
+        preview = self.preview(command)
+        self.assertIn(css, preview["html"])
+        self.assertEqual(
+            self.call(
+                "apply",
+                {"proposal": command, "preview_digest": preview["preview_digest"]},
+            ).status_code,
+            200,
+        )
+        self.run.refresh_from_db()
+        revision, _ = host.review_artifact(self.run)
+        self.assertEqual(self.run.nofo.inline_css, css)
+        url = reverse("design_pilot:operation", args=[self.run.pk])
+        self.client.force_login(self.user)
+        review_url = reverse("design_pilot:review", args=[self.run.pk])
+        review = self.client.get(review_url)
+        self.assertContains(review, "Remove layout stylesheet")
+        self.assertContains(review, "Download design settings")
+        self.assertNotContains(review, "Seal and download accepted design")
+        download = self.client.post(
+            reverse("design_pilot:design_file", args=[self.run.pk]),
+            {"expected_revision": revision},
+        )
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(
+            decode(download.content)["changes"][-1]["operation"],
+            "set_layout_stylesheet",
+        )
+        self.assertEqual(self.client.get("/nofos/design-handoff/").status_code, 404)
+        self.assertEqual(
+            self.client.post(
+                url,
+                {
+                    "operation": "remove_layout_stylesheet",
+                    "expected_revision": self.base,
+                },
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.client.post(
+                url,
+                {
+                    "operation": "remove_layout_stylesheet",
+                    "expected_revision": revision,
+                },
+            ).status_code,
+            302,
+        )
+        self.run.refresh_from_db()
+        self.assertIsNone(self.run.nofo.inline_css)
+        self.assertNotIn(css, host.review_artifact(self.run)[1])
+
+    def test_stylesheet_rejects_unknown_roots_missing_targets_and_unbounded_values(
+        self,
+    ):
+        rule = {
+            "root": f"section--{self.section.html_id}",
+            "target": "td",
+            "declarations": {"white-space": "nowrap"},
+        }
+        for patch in (
+            {"root": "section--not-in-this-document"},
+            {"target": ".toc--subsection-name"},
+            {"declarations": {"padding-inline-start": -3}},
+            {"declarations": {"display": "none"}},
+            {"declarations": {"background": "url(https://example.invalid)"}},
+        ):
+            with self.subTest(patch=patch):
+                command = {
+                    "version": 1,
+                    "expected_revision": self.base,
+                    "changes": [
+                        {
+                            "operation": "set_layout_stylesheet",
+                            "value": [{**rule, **patch}],
+                            "reason": "Check the document styling boundary.",
+                        }
+                    ],
+                }
+                self.assertEqual(self.call("preflight", command).status_code, 409)
+        self.run.refresh_from_db()
+        self.assertIsNone(self.run.nofo.inline_css)
+        self.assertEqual(host.review_artifact(self.run)[0], self.base)
+
     def test_table_border_is_scoped_and_review_owner_can_remove_it(self):
         command = self.border_command()
         css = f".section--{self.section.html_id} table {{ border-top: 4px solid #ae263e; }}"
@@ -377,10 +489,21 @@ class DesignProposalTests(TestCase):
         self.assertEqual(saved_html, preview["html"])
         self.assertEqual(self.run.content_json, baseline)
         self.assertEqual(
-            json.loads(export_design(self.user, self.run.pk, revision))["nofo"][
-                "inline_css"
-            ],
-            css,
+            decode(export_candidate(self.user, self.run.pk, revision))["changes"][-1],
+            {
+                "operation": "set_layout_stylesheet",
+                "value": [
+                    {
+                        "root": f"section--{self.section.html_id}",
+                        "target": "table",
+                        "declarations": {
+                            "border-top-width": 4,
+                            "border-top-style": "solid",
+                            "border-top-color": "#ae263e",
+                        },
+                    }
+                ],
+            },
         )
         form = {
             "operation": "remove_table_top_border",

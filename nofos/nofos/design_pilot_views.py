@@ -1,25 +1,24 @@
-"""Human-only UI for the isolated synthetic profile, not an agent transport."""
+"""Human-only UI for the isolated local profile, not an agent transport."""
 
 from functools import wraps
 
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError
-from django.http import Http404, HttpResponse, HttpResponseNotFound
+from django.http import HttpResponse, HttpResponseNotFound
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from . import design_cover_asset as pilot_cover
-from . import design_handoff_local as local
 from . import design_pilot_discard as candidate_discard
 from . import design_pilot_host as host
 from . import design_pilot_review as candidate_review
 from . import design_pilot_tools as tools
 from . import design_proposal
 from .design_candidate import DesignRequestError
-from .design_pilot_export import export_design, seal_design
+from .design_replay import export_candidate
 from .pdf_metadata import PDF_METADATA_FIELDS
 
 
@@ -111,23 +110,21 @@ def error(request, message, status=400, *, acknowledgment_reason=""):
 def index(request):
     message = ""
     if request.method == "POST":
-        if request.POST.get("synthetic") != "yes":
-            message = "Confirm that the file contains invented information only."
-        else:
-            try:
-                run = host.import_candidate(request.user, request.FILES.get("source"))
-                return redirect("design_pilot:review", candidate_id=run.pk)
-            except ValidationError as exc:
-                message = " ".join(exc.messages)
-            except DesignRequestError as exc:
-                message = str(exc)
-            except OperationalError:
-                message = "The local database is busy. Choose the file and try again."
+        try:
+            run = host.import_candidate(request.user, request.FILES.get("source"))
+            return redirect("design_pilot:review", candidate_id=run.pk)
+        except ValidationError as exc:
+            message = " ".join(exc.messages)
+        except DesignRequestError as exc:
+            message = str(exc)
+        except OperationalError:
+            message = "The local database is busy. Choose the file and try again."
     return render(
         request,
         "nofos/design_pilot_upload.html",
         {
             "upload_error": message,
+            "upload_hint": host.WORD_HINT,
             "discarded": request.session.pop("local_pilot_discarded", False),
         },
         status=400 if message else 200,
@@ -171,11 +168,6 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
                 draft_restored = True
     access_status = "none"
     seal = getattr(run, "seal", None)
-    try:
-        local.trust("issuer")
-        can_seal = bool(report["acceptance"]) or seal is not None
-    except (Http404, ValidationError):
-        can_seal = False
     if run.tool_token_digest:
         if not run.tool_expires_at or run.tool_expires_at <= timezone.now():
             access_status = "expired"
@@ -192,7 +184,6 @@ def _review_response(request, candidate_id, *, message="", draft=None, status=20
             "report": report,
             "review_error": message,
             "seal": seal,
-            "can_seal": can_seal,
             "cover_asset_label": (
                 pilot_cover.LABEL if run.nofo.cover_image == pilot_cover.MARKER else ""
             ),
@@ -298,19 +289,30 @@ def operation(request, candidate_id):
             return error(request, "Choose a table width.")
         command["value"] = command["value"] == "true"
     try:
-        if command.get("operation") == "remove_table_top_border":
-            if set(command) != {"operation", "section_id", "expected_revision"}:
+        if command.get("operation") in {
+            "remove_table_top_border",
+            "remove_layout_stylesheet",
+        }:
+            border = command["operation"] == "remove_table_top_border"
+            fields = {"operation", "expected_revision"}
+            if border:
+                fields.add("section_id")
+            if set(command) != fields:
                 raise DesignRequestError(
-                    "Return to the current candidate before removing the border."
+                    "Return to the current candidate before removing the design style."
                 )
             proposal = {
                 "version": design_proposal.VERSION,
                 "expected_revision": command["expected_revision"],
                 "changes": [
                     {
-                        "operation": "set_table_top_border",
-                        "section_id": command["section_id"],
-                        "value": None,
+                        "operation": (
+                            "set_table_top_border"
+                            if border
+                            else "set_layout_stylesheet"
+                        ),
+                        **({"section_id": command["section_id"]} if border else {}),
+                        "value": None if border else [],
                         "reason": "Removed by the reviewer.",
                     }
                 ],
@@ -358,7 +360,7 @@ def design_file(request, candidate_id):
     if len(revisions) != 1:
         return error(request, "Return to the current candidate before downloading.")
     try:
-        payload = export_design(request.user, candidate_id, revisions[0])
+        payload = export_candidate(request.user, candidate_id, revisions[0])
     except DesignRequestError as exc:
         return error(request, str(exc), 409)
     except ValidationError as exc:
@@ -370,38 +372,6 @@ def design_file(request, candidate_id):
         content_type="application/json",
         headers={
             "Content-Disposition": 'attachment; filename="builder-design.json"',
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
-
-
-@pilot_view
-@require_POST
-def sealed_file(request, candidate_id):
-    if (
-        len(request.body) > 4096
-        or set(request.POST) - {"csrfmiddlewaretoken", "expected_revision", "confirm"}
-        or len(request.POST.getlist("expected_revision")) != 1
-        or request.POST.getlist("confirm") != ["seal"]
-    ):
-        return error(request, "Explicitly seal the current design before downloading.")
-    try:
-        payload = seal_design(
-            request.user, candidate_id, request.POST["expected_revision"]
-        )
-    except (DesignRequestError, ValidationError) as exc:
-        message = exc.messages[0] if isinstance(exc, ValidationError) else str(exc)
-        return error(request, message, 409)
-    except OperationalError:
-        return error(
-            request, "Builder could not seal this design. Return to review.", 409
-        )
-    return HttpResponse(
-        payload,
-        content_type="application/json",
-        headers={
-            "Content-Disposition": 'attachment; filename="accepted-builder-design.json"',
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },

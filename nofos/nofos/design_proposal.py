@@ -10,6 +10,7 @@ from django.http import Http404
 from django.utils.crypto import constant_time_compare
 
 from . import design_cover_asset as pilot_cover
+from . import design_layout_stylesheet as stylesheet
 from . import design_pilot_host as host
 from . import design_table_border as table_border
 from .design_candidate import (
@@ -35,6 +36,7 @@ TARGETS = {
     "set_page_break": "subsection_id",
     "set_callout_style": "subsection_id",
     "set_table_top_border": "section_id",
+    "set_layout_stylesheet": None,
 }
 
 
@@ -86,6 +88,9 @@ def describe(run):
         "max_changes": MAX_CHANGES,
         "max_bytes": MAX_BYTES,
         "covers": [TEXT_COVER],
+        "layout_stylesheet": stylesheet.catalog(
+            stylesheet.roots(s.html_id for s in sections if not s.is_introduction)
+        ),
         "table_top_border": {
             "max_rules": 1,
             "width_px": [1, 2, 3, 4],
@@ -130,14 +135,18 @@ def _validate_request(command):
         or type(command["version"]) is not int
         or command["version"] != VERSION
         or not isinstance(command["expected_revision"], str)
-        or not isinstance(command["changes"], list)
-        or not 1 <= len(command["changes"]) <= MAX_CHANGES
     ):
         raise DesignRequestError(
             "Expected a version 1 proposal for the current revision."
         )
+    validate_changes(command["changes"])
+
+
+def validate_changes(changes):
+    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_CHANGES:
+        raise DesignRequestError("Choose between one and 12 design changes.")
     seen = set()
-    for change in command["changes"]:
+    for change in changes:
         if not isinstance(change, dict) or not isinstance(change.get("operation"), str):
             raise DesignRequestError("Every change must name a supported operation.")
         operation = change["operation"]
@@ -164,7 +173,7 @@ def _validate_request(command):
         seen.add(key)
 
 
-def _stage(run, current, detached, changes):
+def stage_design(user, current, detached, changes):
     updated = current
     sections = {str(s.pk): s for s in detached.sections.all()}
     subsections = {
@@ -201,7 +210,7 @@ def _stage(run, current, detached, changes):
         form = NofoThemeOptionsForm(
             data={"theme": requested_theme, "cover": requested_cover},
             instance=detached,
-            user=run.owner,
+            user=user,
             include_contents_layout=False,
         )
         try:
@@ -215,12 +224,44 @@ def _stage(run, current, detached, changes):
     for change in changes:
         operation = change["operation"]
         value = change["value"]
+        if operation == "set_layout_stylesheet":
+            state = updated.read()
+            design = state["presentation"]
+            if state["content"]["nofo"]["inline_css"] or design.get("table_top_border"):
+                raise DesignRequestError(
+                    "Remove the existing table border or custom CSS before setting a layout stylesheet."
+                )
+            before = design.pop("layout_stylesheet", None)
+            after = None
+            if value != []:
+                css = stylesheet.compile_rules(
+                    value,
+                    allowed_roots=stylesheet.roots(
+                        s.html_id for s in sections.values() if not s.is_introduction
+                    ),
+                )
+                after = {"rules": value, "css": css}
+                design["layout_stylesheet"] = after
+            updated = record_change(
+                updated,
+                design,
+                operation,
+                "document",
+                before["css"] if before else "",
+                after["css"] if after else "",
+                change["reason"],
+            )
+            continue
         if operation == "set_table_top_border":
             key = change["section_id"]
             if key not in sections:
                 raise DesignRequestError("Section is not in this candidate.")
             state = updated.read()
             design = state["presentation"]
+            if design.get("layout_stylesheet"):
+                raise DesignRequestError(
+                    "Use the layout stylesheet to design tables in this candidate."
+                )
             if state["content"]["nofo"]["inline_css"]:
                 raise DesignRequestError(
                     "An existing custom stylesheet cannot be replaced by a proposal."
@@ -236,6 +277,7 @@ def _stage(run, current, detached, changes):
                 after = {
                     "section_id": key,
                     "css": table_border.compile_rule(sections[key], value),
+                    "settings": value,
                 }
                 design["table_top_border"] = after
             updated = record_change(
@@ -250,6 +292,7 @@ def _stage(run, current, detached, changes):
             continue
         if operation in {"set_cover", "set_cover_asset"}:
             design = updated.read()["presentation"]
+            before_cover = design["cover"]
             before = design.pop("cover_asset", None)
             if operation == "set_cover_asset":
                 if not isinstance(value, dict) or set(value) != {"id", "alt_text"}:
@@ -267,7 +310,7 @@ def _stage(run, current, detached, changes):
                 design,
                 operation,
                 "cover",
-                before or pilot_cover.TEXT,
+                before or before_cover,
                 after or pilot_cover.TEXT,
                 change["reason"],
             )
@@ -277,7 +320,7 @@ def _stage(run, current, detached, changes):
                 updated,
                 {
                     **change,
-                    "candidate_id": str(run.pk),
+                    "candidate_id": current.candidate_id,
                     "expected_revision": updated.revision,
                 },
                 choices={"theme": [requested_theme], "cover": [requested_cover]},
@@ -323,6 +366,10 @@ def _stage(run, current, detached, changes):
 
     require_handoff_recovery_slot(updated)
     design = updated.read()["presentation"]
+    if design.get("layout_stylesheet") and design.get("cover_asset"):
+        raise DesignRequestError(
+            "Use a text-only cover with the layout stylesheet for signed handoff."
+        )
     for field, value in _document_design(updated, design).items():
         setattr(detached, field, value)
     for key, section in sections.items():
@@ -334,15 +381,15 @@ def _stage(run, current, detached, changes):
 
 def _document_design(candidate, design):
     asset = design.get("cover_asset")
-    border = design.get("table_top_border")
+    css = design.get("layout_stylesheet") or design.get("table_top_border")
     return {
         "theme": design["theme"],
         "cover": design["cover"],
         "cover_image": pilot_cover.MARKER if asset else "",
         "cover_image_alt_text": asset["alt_text"] if asset else "",
         "inline_css": (
-            border["css"]
-            if border
+            css["css"]
+            if css
             else json.loads(candidate.content_json)["nofo"]["inline_css"]
         ),
     }
@@ -384,8 +431,10 @@ def preflight(user, candidate_id, command):
         detached = Nofo.objects.prefetch_related("sections__subsections").get(
             pk=run.nofo_id
         )
-        proposed = _stage(run, current, detached, command["changes"])
-        html = host._safe_document(detached)
+        proposed = stage_design(user, current, detached, command["changes"])
+        html = host._safe_document(
+            detached, layout=proposed.read()["presentation"].get("layout_stylesheet")
+        )
         fresh = host.owned_candidate(user, candidate_id)
         if host.review_artifact(fresh)[0] != revision:
             raise DesignRequestError(
@@ -420,23 +469,37 @@ def apply(user, candidate_id, command, receipt):
     ):
         raise DesignRequestError("Candidate changed before saving; preview again.")
 
+    save_design_fields(run.nofo, current, proposed)
+    try:
+        saved = host.owned_candidate(user, candidate_id)
+    except Http404:
+        raise DesignRequestError("Candidate ownership changed before saving.") from None
+    if host.review_artifact(saved) != (checked.result_revision, checked.html):
+        raise DesignRequestError(
+            "The saved result differed from preflight; no changes were saved."
+        )
+    return saved
+
+
+def save_design_fields(nofo, current, proposed):
+    """Persist only staged design fields inside the caller's transaction."""
     design = proposed.read()["presentation"]
     previous = current.read()["presentation"]
     document_fields = {
         field: value
         for field, value in _document_design(proposed, design).items()
-        if getattr(run.nofo, field) != value
+        if getattr(nofo, field) != value
     }
     if document_fields:
         for field, value in document_fields.items():
-            setattr(run.nofo, field, value)
-        run.nofo.save(update_fields=list(document_fields))
+            setattr(nofo, field, value)
+        nofo.save(update_fields=list(document_fields))
     changed_sections = {
         key
         for key, value in design["section_table_width"].items()
         if previous["section_table_width"][key] != value
     }
-    for section in run.nofo.sections.all():
+    for section in nofo.sections.all():
         if str(section.pk) in changed_sections:
             section.html_class = host.section_width_classes(
                 section.html_class, design["section_table_width"][str(section.pk)]
@@ -456,12 +519,3 @@ def apply(user, candidate_id, command, receipt):
                 for field, value in fields.items():
                     setattr(sub, field, value)
                 sub.save(update_fields=list(fields))
-    try:
-        saved = host.owned_candidate(user, candidate_id)
-    except Http404:
-        raise DesignRequestError("Candidate ownership changed before saving.") from None
-    if host.review_artifact(saved) != (checked.result_revision, checked.html):
-        raise DesignRequestError(
-            "The saved result differed from preflight; no changes were saved."
-        )
-    return saved

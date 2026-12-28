@@ -1,12 +1,14 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+from bs4 import BeautifulSoup
 from constance.test import override_config
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 from users.models import BloomUser
 
 from nofos.models import Nofo, NofoReadabilityCheckpoint, NofoReadabilityScore
@@ -21,7 +23,10 @@ from nofos.readability_history_views import NofoReadabilityHistoryView
 class ReadabilityHistoryUiTests(TestCase):
     def setUp(self):
         self.user = BloomUser.objects.create_user(
-            email="history@example.com", password="synthetic", group="cdc"
+            email="history@example.com",
+            password="synthetic",
+            group="cdc",
+            force_password_reset=False,
         )
         self.nofo = Nofo.objects.create(
             title="History test", opdiv="CDC", group="cdc", status="draft"
@@ -107,9 +112,21 @@ class ReadabilityHistoryUiTests(TestCase):
         )
 
     @override_config(HHS_NOFO_METRICS_ENABLED=True)
-    def test_metrics_viewer_outside_group_is_read_only_and_can_read_archive(self):
+    def test_history_pagination_preserves_metrics_group(self):
+        for index in range(51):
+            self.checkpoint(index)
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        context, _ = self.get_context("?group=cdc")
+        html = render_to_string("nofos/nofo_readability_history.html", context)
+
+        self.assertIn("?group=cdc&amp;page=2", html)
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_metrics_viewer_can_read_same_group_archive_without_edit_access(self):
         viewer = BloomUser.objects.create_user(
-            email="viewer@example.com", password="synthetic", group="hrsa"
+            email="viewer@example.com", password="synthetic", group="cdc"
         )
         viewer.user_permissions.add(
             Permission.objects.get(codename="view_builder_metrics")
@@ -118,6 +135,19 @@ class ReadabilityHistoryUiTests(TestCase):
         self.nofo.save()
         context, _ = self.get_context(user=viewer)
         self.assertFalse(context["can_edit_nofo"])
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_metrics_viewer_cannot_read_other_group_history_or_fragments(self):
+        viewer = BloomUser.objects.create_user(
+            email="viewer@example.com", password="synthetic", group="hrsa"
+        )
+        viewer.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+
+        for query in ("", "?fragment=1", "?fragment=panel"):
+            with self.subTest(query=query), self.assertRaises(PermissionDenied):
+                self.get_context(query, user=viewer)
 
     @override_config(HHS_NOFO_METRICS_ENABLED=True)
     def test_other_group_denied(self):
@@ -193,3 +223,39 @@ class ReadabilityHistoryUiTests(TestCase):
             9,
         )
         self.assertIsNotNone(soup.select_one("table td details summary"))
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_metrics_viewer_history_returns_to_metrics_and_links_to_builder(self):
+        self.checkpoint(user=self.user)
+        self.user.user_permissions.add(
+            Permission.objects.get(codename="view_builder_metrics")
+        )
+        context, _ = self.get_context()
+
+        html = render_to_string("nofos/nofo_readability_history.html", context)
+        soup = BeautifulSoup(html, "html.parser")
+
+        self.assertEqual(
+            soup.select_one(".back-link").get_text(strip=True),
+            "Back to saved readability metrics",
+        )
+        self.assertIn("View NOFO in Builder", soup.get_text())
+
+    @override_config(HHS_NOFO_METRICS_ENABLED=True)
+    def test_editor_history_returns_to_an_accessible_nofo(self):
+        self.checkpoint(user=self.user)
+        context, _ = self.get_context()
+
+        html = render_to_string("nofos/nofo_readability_history.html", context)
+        soup = BeautifulSoup(html, "html.parser")
+
+        self.assertEqual(
+            soup.select_one(".back-link").get_text(strip=True), "Back to NOFO"
+        )
+        self.assertEqual(
+            soup.select_one(".back-link a")["href"],
+            reverse("nofos:nofo_edit", args=[self.nofo.pk]),
+        )
+        self.client.force_login(self.user)
+        destination = self.client.get(soup.select_one(".back-link a")["href"])
+        self.assertEqual(destination.status_code, 200)

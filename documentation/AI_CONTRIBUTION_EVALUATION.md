@@ -30,6 +30,48 @@ Record pass, fail, or unknown for each check, with evidence. The combined result
 
 ## Record the evidence
 
-Use the [pilot evidence record](review-evidence/1375/README.md). Keep the task, base commit, agent configuration, prompts, patches or run outcomes, common test results, review scores, and maintainer decision. Record whether the guide was opened before the first relevant edit when the event sequence is available. Mark it unknown otherwise. Publish short records using synthetic or public material. Keep raw transcripts and restricted content out of the public evidence.
+People and agents use the same [evidence index](review-evidence/1375/README.md)
+and one detailed record per task.
+
+1. Create `documentation/review-evidence/1375/<short-task-name>/README.md`
+   for a new task. Keep its patches, checks and screenshots alongside it.
+   Update an existing record in place when correcting or completing a task.
+2. Add one index row by run date, oldest first. For the same date, append
+   after the existing rows for that day. Use the run date even if the PR
+   opens later. Fill in the PR link when available. Update the progress date
+   and counts whenever the number of scored pairs changes.
+3. Use **Scored**, **Dry run**, **Enrollment pending** or **Excluded**.
+   Only scored pairs count. For paired outcomes use **Both passed**,
+   **Usual only**, **Pointer only**, **Neither passed** or **Unknown**.
+   For an excluded task, put the reason in the index and preserve any
+   results in the task record. Resolve enrollment before launching a scored
+   pair. If results are already known and enrollment was never decided,
+   exclude the replay. Keep every previously enrolled outcome, including
+   failures, even if the resulting PR needs more work.
+4. Check the links in both directions. Link the detailed record and #1375
+   in the implementation PR. Publish synthetic or public examples only.
+   Omit raw transcripts, credentials and restricted document content.
+
+### Record template
+
+Use these headings in the task record. For a single run or an exclusion,
+explain why it does not count and omit sections that do not apply.
+
+- **Task and date** — Link the index, #1375 and related PR. State enrollment
+  status, what should change and what must stay the same.
+- **Setup and planned checks** — Record the base SHA, model, permissions,
+  environment, fixtures, commands and expected results before the runs.
+- **Results and blind scores** — Link each original patch or describe its
+  outcome, including failed or empty runs. Show each result for the common
+  checks. Cite evidence for task correctness, guide accuracy and combined
+  scores. Separate follow-up checks from planned checks.
+- **Prompts and mapping** — After scoring, include both complete standalone
+  coding prompts and identify the matching patches. Record guide access
+  before the first relevant edit for each run, or mark it unknown.
+- **Decision and corrections** — Record the maintainer’s selection or mark
+  it pending. Explain any score corrections and retain the original judgment.
+  Distinguish later implementation fixes from the original paired results.
+
+### Report the pilot results
 
 Keep the proposed stopping point and decision rule in #1375 recorded before the first scored pair. Evaluate the results after 12 distinct scored pairs. Report both-pass, pointer-only, usual-only, and neither-pass pairs where both combined outcomes are known. Report pairs with unknown outcomes separately and report task correctness for each prompt. Use `pointer-only − usual-only` for net additional passes. The proposed threshold is at least three net additional combined passes with task correctness at least as high overall. If unknown outcomes could change the decision, report the result as inconclusive.

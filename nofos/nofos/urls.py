@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import design_handoff_views, views, word_comparisons
+from . import views, word_comparisons
 from .pdf_readability_metrics import PdfReadabilityMetricsView
 from .readability_history_views import NofoReadabilityHistoryView
 from .readability_overview import BuilderReadabilityScoresView
@@ -37,7 +37,6 @@ urlpatterns = [
     ),
     path("", views.NofosListView.as_view(), name="nofo_index"),
     path("import", views.NofosImportNewView.as_view(), name="nofo_import"),
-    path("design-handoff/", design_handoff_views.handoff, name="nofo_design_handoff"),
     path("<uuid:pk>/delete", views.NofosArchiveView.as_view(), name="nofo_archive"),
     path(
         "<uuid:pk>/history",
@@ -121,6 +120,11 @@ urlpatterns = [
         "<uuid:pk>/edit/number",
         views.NofoEditNumberView.as_view(),
         name="nofo_edit_number",
+    ),
+    path(
+        "<uuid:pk>/edit/related-opportunities",
+        views.NofoEditRelatedOpportunitiesView.as_view(),
+        name="nofo_edit_related_opportunities",
     ),
     path(
         "<uuid:pk>/edit/assistance-listing-number",
@@ -209,6 +213,11 @@ urlpatterns = [
         name="section_add_end_notes",
     ),
     path(
+        "<uuid:pk>/section/<uuid:section_pk>/delete-end-notes",
+        views.NofoDeleteEndNotesSectionView.as_view(),
+        name="section_delete_end_notes",
+    ),
+    path(
         "<uuid:pk>/section/add-appendix",
         views.NofoAddAppendixSectionView.as_view(),
         name="section_add_appendix",
@@ -227,6 +236,11 @@ urlpatterns = [
         "<uuid:pk>/section/<uuid:section_pk>/toggle-full-width-tables",
         views.SectionToggleTablesView.as_view(),
         name="section_toggle_tables",
+    ),
+    path(
+        "<uuid:pk>/section/<uuid:section_pk>/toggle-compact-callouts",
+        views.SectionToggleCompactCalloutsView.as_view(),
+        name="section_toggle_compact_callouts",
     ),
     path(
         "<uuid:pk>/section/<uuid:section_pk>/subsection/<uuid:subsection_pk>/edit",

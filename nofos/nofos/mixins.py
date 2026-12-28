@@ -65,6 +65,28 @@ class MetricsViewerRequiredMixin:
 
         return super().dispatch(request, *args, **kwargs)
 
+    @staticmethod
+    def metrics_group_for_request(request):
+        """Return the only OpDiv this viewer may report on."""
+        if request.user.group != "bloom":
+            return request.user.group
+        return request.GET.get("group", "all")
+
+    @staticmethod
+    def metrics_scope_is_locked(request):
+        return request.user.group != "bloom"
+
+
+class CentralMetricsViewerRequiredMixin(MetricsViewerRequiredMixin):
+    """Metrics with no OpDiv attribution remain available to Bloom only."""
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.has_perm("nofos.view_builder_metrics") or (
+            request.user.group != "bloom"
+        ):
+            raise PermissionDenied("You don’t have permission to view this page.")
+        return super().dispatch(request, *args, **kwargs)
+
 
 class PublishToSggRequiredMixin:
     """Restricts access to OpDiv Admins and Superusers, the only users allowed

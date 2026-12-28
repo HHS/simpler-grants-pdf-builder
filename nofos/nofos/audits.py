@@ -4,7 +4,10 @@ import uuid
 from collections import OrderedDict
 
 from constance import config
+from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db.models import Q
 from easyaudit.models import CRUDEvent
 
@@ -320,6 +323,58 @@ def get_audit_events_for_document(
             )
         )
     )
+
+
+def _deleted_user_email(payload, user_id):
+    """Accept only the deleted account's structured email, never its display string."""
+    try:
+        [snapshot] = json.loads(payload)
+        if (
+            snapshot["model"] != get_user_model()._meta.label_lower
+            or str(snapshot["pk"]) != user_id
+        ):
+            return None
+        email = snapshot["fields"]["email"]
+        if not isinstance(email, str):
+            return None
+        validate_email(email)
+        return email
+    except (ValueError, TypeError, KeyError, ValidationError, RecursionError):
+        return None
+
+
+def annotate_removed_users(rows):
+    """Resolve only the removed actors on this page in one batched lookup."""
+    removed = {}
+    for row in rows:
+        event = row["raw_event"]
+        if event.user_id is None and event.user_pk_as_string:
+            row["user_removed"] = True
+            removed.setdefault(event.user_pk_as_string, []).append(row)
+    if not removed:
+        return
+
+    # The deleted account is the object. The actor on this record may be an admin.
+    deletions = (
+        CRUDEvent.objects.filter(
+            content_type=ContentType.objects.get_for_model(get_user_model()),
+            event_type=CRUDEvent.DELETE,
+            object_id__in=removed.keys(),
+        )
+        .order_by()
+        .values_list("object_id", "datetime", "object_json_repr")
+    )
+    matches = {}
+    for user_id, deleted_at, payload in deletions:
+        # Multiple deletions for an ID make attribution ambiguous.
+        matches[user_id] = None if user_id in matches else (deleted_at, payload)
+    for user_id, match in matches.items():
+        if match:
+            deleted_at, payload = match
+            email = _deleted_user_email(payload, user_id)
+            for row in removed[user_id]:
+                if row["timestamp"] <= deleted_at:
+                    row["removed_user_email"] = email
 
 
 def audit_event_formatting_options(events, options=None):

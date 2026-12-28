@@ -16,14 +16,54 @@ The dashboard itself has no feature toggle or additional environment variable to
 enable. Only the recorded editing time card has a switch (see
 [Turning the card on and off](#turning-the-card-on-and-off)). Access
 is controlled by the `nofos.view_builder_metrics` permission. Active superusers
-have access automatically.
+have access automatically. Signed-in users with this permission see **Reports**
+in the site Menu, which opens this dashboard.
 
-The dashboard defaults to **All OpDivs**. Selecting an agency updates all six
-metrics without leaving the page. The selected agency is preserved in the URL,
-for example `/nofos/metrics?group=cdc`.
+Bloom users can select **All OpDivs** or an agency; the selected agency is
+preserved in the URL, for example `/nofos/metrics?group=cdc`. A non-Bloom
+metrics viewer is always limited to the group assigned to their account. Their
+visible OpDiv control is locked, and a query string cannot change that scope.
 
-Metrics viewers can see all available OpDiv results. The filter does not restrict
-a viewer to their own agency.
+Bloom metrics viewers can see all available OpDiv results. Other metrics viewers
+can see only their own agency's results.
+
+## Saved readability reporting
+
+**Saved readability metrics** is a related report at
+`/nofos/metrics/readability-scores`. It uses the same
+`nofos.view_builder_metrics` permission and OpDiv rules as the dashboard. The
+Menu's **Reports** link opens the dashboard; from there, open **Saved readability
+metrics**.
+
+The report shows only checkpoints saved in the current federal fiscal-year
+reporting period, beginning October 1. It does not infer a fiscal year from a
+NOFO opportunity number. It excludes Bloomworks and staging NOFOs. The summary
+uses the latest saved checkpoint per NOFO in that period and shows the count of
+NOFOs with results plus typical word count, Flesch-Kincaid grade level, and
+passive sentences. Monthly trend tables use the latest saved checkpoint per
+NOFO/month, so repeated saves in a month do not overweight a NOFO.
+The change shown for each NOFO compares its latest save with the immediately
+preceding save, even if that save was in the prior fiscal year.
+
+Select a row to open **Saved readability snapshots** for that NOFO. For a
+reporting-capable viewer, the return link goes back to saved readability metrics
+and, for a central viewer, preserves the selected OpDiv. A separate **View NOFO
+in Builder** link appears only when the ordinary NOFO access rules permit it.
+
+An editor can also open saved snapshots from the NOFO's own **Readability
+metrics** panel without reporting permission. In that flow, the snapshot page
+keeps **Back to NOFO** rather than linking to a report they cannot open. This is
+a navigation choice, not an additional permission: it preserves the existing
+editor path and avoids sending that editor to a 403 page.
+
+As with the other reports, a non-Bloom metrics viewer sees a visible but locked
+OpDiv control. A Bloom viewer can select All OpDivs or an agency. The report
+filters saved checkpoints by the NOFO's current group; moving a NOFO changes the
+reporting group for all of its checkpoints. The detailed preservation note on
+the page explains this behavior.
+
+Before-and-after local evidence with synthetic NOFOs is in the [#1442 review
+record](review-evidence/1442/README.md).
 
 ## Seeing which import errors are behind the error rate
 
@@ -466,7 +506,7 @@ With a retention window set, delete older rows with
 
 ### Word downloads page
 
-Metrics viewers open it from **Word downloads** in the link row under the
+Bloom metrics viewers open it from **Word downloads** in the link row under the
 Usage & quality metrics title, or from **Review Word downloads** on the Word
 downloads card in Monthly trends (successful downloads per month). Both links
 and the page's **Back to usage & quality metrics** link keep the OpDiv filter.
@@ -487,5 +527,6 @@ form and pagination, so switching back to another source restores it. The
 by-source table's selected row and the Checker signed-in/public counts use the
 same filters as the totals above them. Bloomworks and staging
 downloads are excluded everywhere, as on the dashboard. Add
-`Accept: application/json` for the same figures as JSON. Screenshots:
+`Accept: application/json` for the same figures as JSON. This page and its
+dashboard card are unavailable to non-Bloom metrics viewers. Screenshots:
 [review evidence for #1432](review-evidence/1432/README.md).

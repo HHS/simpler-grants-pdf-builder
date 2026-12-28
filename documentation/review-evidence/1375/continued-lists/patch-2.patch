@@ -1,0 +1,337 @@
+diff --git a/documentation/IMPORT_RULES.md b/documentation/IMPORT_RULES.md
+index 36b7745c..4a221bbe 100644
+--- a/documentation/IMPORT_RULES.md
++++ b/documentation/IMPORT_RULES.md
+@@ -76,6 +76,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
+ | IMPORT-053 | repair | Footnotes/Endnotes | Duplicated Word custom note mark beside native link → duplicate removed | `nofo.py`, `endnotes.py` |
+ | IMPORT-068 | repair | Footnotes/Endnotes | Isolated final native-note return-link paragraph → inline backlink after citation | `content_processing.py`, `endnotes.py` |
+ | IMPORT-064 | conversion | Footnotes/Endnotes | Explicit URL/www/DOI citation text → links inside recognized note targets only | `content_processing.py`, `endnotes.py` |
++| IMPORT-084 | repair | Lists | Resumed decimal items with recurring support → one semantic list | `resumed_lists.py` |
+ | IMPORT-074 | repair | Lists | Literal • / o bullet groups → semantic two-level lists | `typed_bullets.py`, `content_processing.py` |
+ | IMPORT-018 | repair | Lists | Adjacent same-class lists merged; differing-class lists nested | `nofo.py` |
+ | IMPORT-019 | repair | Lists | Redundant `<li>`/`<ul>` wrapper levels unwrapped | `nofo.py` |
+@@ -402,6 +403,13 @@ The example that prompted this document: detecting a footnote/endnote list and f
+
+ ## List Structure Repair
+
++### IMPORT-084 — Resumed decimal items with recurring support
++
++- **Trigger:** At least three body-level single-item decimal lists numbered 1, 2, 3 and onward. Each item has the same ordered sequence of two or more distinct colon-labelled fields with values, optionally separated by varying prose, or the same colon-ended lead followed by a bullet list.
++- **Action:** Check the complete sequence before moving the original items and support into the first list. Earlier groups must end at the last field or bullet tree. Stop there on the final item, leaving later prose outside. Preserve inline markup and nested bullets through IMPORT-020. Skip gaps, restarts, mismatches and nested candidates. Never cross headings or tables.
++- **Source:** `resumed_lists.py::repair_resumed_lists`, called by `content_processing.py::process_nofo_html` after IMPORT-074.
++- **Status:** active in shared Word/HTML import and re-import. Existing saved records are unchanged.
++
+ ### IMPORT-074 — Literal bullet groups
+
+ - **Type:** repair
+diff --git a/nofos/nofos/content_processing.py b/nofos/nofos/content_processing.py
+index 22c2d9ee..05c78535 100644
+--- a/nofos/nofos/content_processing.py
++++ b/nofos/nofos/content_processing.py
+@@ -27,6 +27,7 @@ from .endnotes import (
+ )
+ from .nofo_markdown import MISSING_ALT_TEXT_ATTR, PRESERVE_BOOKMARK_TARGET_ATTR, md
+ from .note_paragraphs import NOTE_CALLOUT_MARKER, normalize_note_labels
++from .resumed_lists import repair_resumed_lists
+ from .typed_bullets import repair_typed_bullets
+
+
+@@ -219,6 +220,7 @@ def process_nofo_html(soup, top_heading_level, *, debug_capture=None):
+     add_missing_alt_text_to_imgs(soup)
+     join_nested_lists(soup)
+     repair_typed_bullets(soup)  # IMPORT-074
++    repair_resumed_lists(soup)  # IMPORT-084
+     add_strongs_to_soup(soup)
+     repair_acf_required_alignment_lists(soup)
+     repair_eligibility_organization_lists(soup)  # IMPORT-070
+diff --git a/nofos/nofos/resumed_lists.py b/nofos/nofos/resumed_lists.py
+new file mode 100644
+index 00000000..b45950f8
+--- /dev/null
++++ b/nofos/nofos/resumed_lists.py
+@@ -0,0 +1,135 @@
++"""IMPORT-084: recover decimal items separated by repeated supporting blocks."""
++
++from dataclasses import dataclass, field
++
++from bs4 import NavigableString, Tag
++
++
++@dataclass
++class _Fragment:
++    listing: Tag
++    item: Tag
++    support: list[Tag] = field(default_factory=list)
++
++
++def _blocks(nodes):
++    for node in nodes:
++        if type(node) is NavigableString and not node.strip():
++            continue
++        yield node
++
++
++def _single_item(listing):
++    if (
++        listing.get("type", "1") != "1"
++        or listing.has_attr("reversed")
++        or listing.has_attr("id")
++    ):
++        return None
++    children = list(_blocks(listing.children))
++    if len(children) != 1:
++        return None
++    item = children[0]
++    if (
++        item.name != "li"
++        or item.has_attr("value")
++        or item.get("id", "").startswith(("footnote", "endnote"))
++        or not item.get_text(strip=True)
++        or item.find(["ol", "ul", "table"])
++        or len(item.find_all("p")) > 1
++    ):
++        return None
++    return item
++
++
++def _text(block):
++    return " ".join(block.get_text().split()).casefold()
++
++
++def _field(block):
++    label, colon, value = _text(block).partition(":")
++    if colon and label and value.strip() and not value.startswith("//"):
++        return label.strip()
++
++
++def _support_length(blocks, lead, fields):
++    """Match only through the last expected field, even on the unbounded item."""
++    if not blocks:
++        return 0
++    if lead:
++        if (
++            len(blocks) >= 2
++            and blocks[0].name == "p"
++            and _text(blocks[0]) == lead
++            and blocks[1].name == "ul"
++            and blocks[1].find("li", recursive=False)
++            and not blocks[1].find(["ol", "table"])
++        ):
++            return 2
++        return 0
++
++    matched = 0
++    for index, block in enumerate(blocks):
++        if block.name != "p":
++            return 0
++        field = _field(block)
++        if field is None:
++            if index == 0:
++                return 0
++            continue
++        if field != fields[matched]:
++            return 0
++        matched += 1
++        if matched == len(fields):
++            return index + 1
++    return 0
++
++
++def _repair_run(run):
++    if len(run) < 3:
++        return
++    sample = run[0].support
++    lead = None
++    fields = []
++    if not sample or sample[0].name != "p":
++        return
++    if len(sample) == 2 and sample[1].name == "ul" and _text(sample[0]).endswith(":"):
++        lead = _text(sample[0])
++    else:
++        fields = [label for block in sample if (label := _field(block))]
++        if len(fields) < 2 or len(set(fields)) != len(fields):
++            return
++
++    # All earlier groups have a known endpoint. Validate the entire run
++    # before moving any nodes so a mismatch cannot leave a partial repair.
++    for fragment in run:
++        length = _support_length(fragment.support, lead, fields)
++        if not length:
++            return
++        if fragment is run[-1]:
++            fragment.support = fragment.support[:length]
++        elif length != len(fragment.support):
++            return
++
++    for fragment in run:
++        fragment.item.extend(fragment.support)
++        if fragment is not run[0]:
++            run[0].listing.append(fragment.item.extract())
++            fragment.listing.decompose()
++
++
++def repair_resumed_lists(soup):
++    """Only consider sibling lists in the document body, never nested content."""
++    run = []
++    for block in _blocks(list(soup.body.children)):
++        if block.name == "ol" and (item := _single_item(block)):
++            if block.get("start", "1") != str(len(run) + 1):
++                run = []
++                continue
++            run.append(_Fragment(block, item))
++        elif run and block.name in ("p", "ul"):
++            run[-1].support.append(block)
++        else:
++            _repair_run(run)
++            run = []
++    _repair_run(run)
+diff --git a/nofos/nofos/tests_nofos/test_native_list_import.py b/nofos/nofos/tests_nofos/test_native_list_import.py
+index c673214f..fbf6a978 100644
+--- a/nofos/nofos/tests_nofos/test_native_list_import.py
++++ b/nofos/nofos/tests_nofos/test_native_list_import.py
+@@ -104,6 +104,61 @@ class NativeListImportTests(TestCase):
+         self.assertContains(response, 'type="a"')
+         self.assertEqual(self.assert_saved_tree(document), before)
+
++    def test_resumed_fields_survive_word_and_html_import_and_overwrite(self):
++        styles = "".join(
++            f'<w:style w:type="paragraph" w:styleId="Heading{i}">'
++            f'<w:name w:val="heading {i}"/></w:style>'
++            for i in (1, 2)
++        )
++        metadata = ["Opdiv: CDC", "Opportunity number: SYNTHETIC-RESUMED"]
++        word = "".join(paragraph(text, num=None) for text in metadata)
++        html = "".join(f"<p>{text}</p>" for text in metadata)
++        for i, title in enumerate(("Step 1: Review the opportunity", "Activities"), 1):
++            word += paragraph(title, num=None, style=f"Heading{i}")
++            html += f"<h{i}>{title}</h{i}>"
++        for i in range(1, 4):
++            word += paragraph(f"Activity {i}")
++            html += f'<ol start="{i}"><li>Activity {i}</li></ol>'
++            for text in (f"Timing: week {i}", f"Owner: team {i}"):
++                word += paragraph(text, num=None)
++                html += f"<p>{text}</p>"
++        word += paragraph("After.", num=None)
++        html += "<p>After.</p>"
++        for filename, data in (
++            ("activities.docx", docx(word, styles=styles).getvalue()),
++            ("activities.html", html.encode()),
++        ):
++            with self.subTest(filename=filename):
++                url = reverse("nofos:nofo_import")
++                for overwrite in (False, True):
++                    response = self.client.post(
++                        url,
++                        {
++                            "nofo-import": SimpleUploadedFile(
++                                filename,
++                                data,
++                                content_type=(
++                                    "text/html"
++                                    if filename.endswith("html")
++                                    else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
++                                ),
++                            )
++                        },
++                    )
++                    self.assertEqual(response.status_code, 302)
++                    if not overwrite:
++                        document = Nofo.objects.latest("created")
++                        url = reverse(
++                            "nofos:nofo_import_overwrite", kwargs={"pk": document.pk}
++                        )
++                    body = (
++                        document.sections.get().subsections.get(name="Activities").body
++                    )
++                    rendered = BeautifulSoup(safe_markdown(body), "html.parser")
++                    self.assertEqual(len(rendered.find_all("ol")), 1)
++                    self.assertEqual(len(rendered.select("ol > li > p")), 6)
++                    self.assertEqual(rendered.ol.find_next_sibling("p").text, "After.")
++
+     def test_adjacent_mixed_word_lists_survive_import_and_reimport(self):
+         styles = (
+             '<w:style w:type="paragraph" w:styleId="Heading1">'
+diff --git a/nofos/nofos/tests_nofos/test_resumed_lists.py b/nofos/nofos/tests_nofos/test_resumed_lists.py
+new file mode 100644
+index 00000000..e96e8859
+--- /dev/null
++++ b/nofos/nofos/tests_nofos/test_resumed_lists.py
+@@ -0,0 +1,78 @@
++from bs4 import BeautifulSoup
++from django.test import SimpleTestCase
++from martor.templatetags.martortags import safe_markdown
++
++from nofos.content_processing import process_nofo_html
++from nofos.nofo_markdown import md
++from nofos.tests_nofos.test_word_lists import convert, docx, paragraph
++
++
++def fragments(support, numbers=(1, 2, 3)):
++    return "".join(
++        f'<ol start="{i}"><li><strong>Title {i}</strong></li></ol>\n{support}'
++        for i in numbers
++    )
++
++
++class ResumedListTests(SimpleTestCase):
++    def render(self, html):
++        soup, _ = process_nofo_html(BeautifulSoup(html, "html.parser"), "h1")
++        body = md(str(soup))
++        self.assertNotIn("data-nofo-source-list", body)
++        return BeautifulSoup(safe_markdown(body), "html.parser")
++
++    def test_native_word_fields_and_variable_prose(self):
++        source = "".join(
++            paragraph(f"Title {i}")
++            + paragraph(f"Audience: group {i}", num=None)
++            + paragraph("More details.", num=None) * i
++            + paragraph(f"Deadline: day {i}", num=None)
++            for i in range(4)
++        )
++        soup, _ = convert(docx(source + paragraph("Contact us.", num=None)))
++        result = self.render(str(soup))
++        self.assertEqual(len(result.find_all("ol")), 1)
++        self.assertEqual(
++            [len(item.find_all("p")) for item in result.ol.find_all("li")], [2, 3, 4, 5]
++        )
++        self.assertEqual(result.ol.find_next_sibling("p").text, "Contact us.")
++
++    def test_nested_bullets_and_summary(self):
++        summary = "<ol><li>Overview</li><li>Summary</li></ol>"
++        support = '<p><em>Include:</em></p><ul><li>Details<ul><li><a href="https://example.org/">Guide</a></li></ul></li></ul>'
++        result = self.render(summary + fragments(support) + "<p>After.</p>")
++        overview, details = result.find_all("ol")
++        self.assertEqual(len(overview.find_all("li")), 2)
++        self.assertEqual(len(details.select("li > ul > li > ul > li > a")), 3)
++        self.assertEqual(details.a["href"], "https://example.org/")
++        self.assertEqual(details.em.text, "Include:")
++        self.assertEqual(details.strong.text, "Title 1")
++        self.assertEqual(details.find_next_sibling("p").text, "After.")
++
++    def test_existing_loose_items(self):
++        source = "<ol><li><p>First</p><p>Details</p></li><li>Second</li></ol>"
++        result = self.render(source)
++        self.assertEqual(
++            [p.text for p in result.ol.li.find_all("p")], ["First", "Details"]
++        )
++        self.assertEqual(len(result.ol.find_all("li")), 2)
++
++    def test_ambiguous_runs_are_unchanged(self):
++        support = "<p>When: today</p><p>Where: here</p>"
++        source = fragments(support)
++        for html in (
++            fragments(support, (1, 2)),
++            fragments(support, (1, 2, 4)),
++            fragments(support, (1, 2, 3, 1)),
++            fragments("<p>Just prose.</p>"),
++            source.replace("Where:", "Other:", 1),
++            source.replace('start="2"', 'start="2" type="a"'),
++            source.replace(support, support + "<h2>Boundary</h2>", 1),
++            source.replace(
++                support, support + "<table><tr><td>Data</td></tr></table>", 1
++            ),
++            f"<table><tr><td>{source}</td></tr></table>",
++        ):
++            with self.subTest(html=html):
++                soup, _ = process_nofo_html(BeautifulSoup(html, "html.parser"), "h1")
++                self.assertEqual(len(soup.find_all("ol")), html.count("<ol"))

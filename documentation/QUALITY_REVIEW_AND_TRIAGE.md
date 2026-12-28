@@ -68,15 +68,96 @@ for current channels, access and reporting limits.
 
 ## 2. Review NOFO output: design and accessibility
 
-Compare the source, intermediate representation and final output where relevant.
-For a PDF-producing workflow, this includes inspecting the generated PDF.
-Identify the version and portions examined. Look for:
+### Follow the applicant's path
 
-- Content lost or changed during conversion.
-- Heading structure and navigation.
-- Lists, tables, links and images.
-- Page layout, spacing and visual consistency.
-- Accessibility concerns covered by the applicable standards.
+Identify the version, output format and portions examined. For a full review,
+scan the entire NOFO before focusing on individual pages. Start at the cover
+and use the contents and section openers to find the opportunity, eligibility
+criteria and deadlines. Then follow the instructions for preparing and
+submitting an application. Where do you have to backtrack to understand what
+to do, when to do it or whether an exception applies?
+
+### Inspect the layout and structure
+
+Compare the source, intermediate output and final document for lost or changed
+content. For a PDF workflow, inspect the generated PDF, including page turns.
+Use these questions to guide the review.
+
+| Review area | What to check |
+| --- | --- |
+| Headings and navigation | Do heading levels, contents entries and navigation labels agree? Do links take applicants to the promised destination? |
+| Visual hierarchy and spacing | Can you tell where each topic starts and which instructions belong together? Compare similar sections for inconsistent spacing or emphasis. |
+| Tables | Can you follow a row across columns and identify the right header after a page break? Check for clipping and wrapping that makes entries hard to match. |
+| Lists | Can you distinguish a new requirement from a substep or the continuation of the previous item? |
+| Callouts and notes | Can you tell which requirement a warning or exception qualifies? Check whether the relationship holds in reading order. |
+| Images | Are labels legible at the displayed size? Check that text alternatives convey the information applicants need. |
+| Page breaks | Inspect both sides of each break. Does it separate a heading from its content or a requirement from its exception? Allow space for intentional section openers. |
+
+### Word structure checks
+
+Compare Word with the imported outline, HTML and available print evidence.
+For each difference, identify what an applicant could miss. Use these checks
+when preparing a [separate Word copy](../.agents/skills/design-nofo/SKILL.md#correct-a-word-copy)
+or reviewing an import. A source repair affects only the copy. If the source
+is already correct and Builder loses information, record an import finding.
+
+| Look for | How to decide and verify |
+| --- | --- |
+| Missing or misleading headings | Compare standalone labels with sibling sections, the Word outline and contents. Restore a heading for a clear section opener or checklist category. Return a full instruction styled as a heading to body text when its parent is clear. Verify navigation, heading order and internal links. Length or boldface alone is insufficient. |
+| Flat bullets or typed labels | Compare marker, indentation, list level and following paragraphs. A lead-in ending in a colon is a clue. Confirm the children belong to that item and the next peer resumes at the right level. For an unambiguous sequence such as a. and b., use native numbering only if it reproduces each label exactly once and keeps all continuation paragraphs with their item. Protect references to those labels. |
+| Multiple groups in one table | When each group has its own title, repeated headers and independent rows, split at the group boundary and reuse each title as its caption. Preserve header associations, cell order, notes, asterisks and anchors. Verify every row under its own headers. Leave shared or spanning data and references to a single table for review if splitting would require rewriting them. |
+| Parent scores and child criteria | Compare the scoring summary with the detailed outline. Where both establish a group, indent only the child labels, keep values aligned and verify wrapping. A matching sum alone cannot establish membership. If indentation disappears on import, report it. |
+| Joined text and spacing | Check multi-paragraph cells for joined sentences, callouts for a distinct existing label and contacts for a readable name, phone and email. Keep separate contacts distinct. Use line breaks within one contact block and preserve email links. |
+| Writer material and placeholders | Search applicant-facing output for instruction boxes, template prompts and visible formatting tokens. Identify the affected section and ask the writer to resolve any remaining material. Keep surrounding applicant requirements intact. |
+
+#### When Word formatting and meaning disagree
+
+Word styles describe how the author formatted the file. Check whether the
+import preserves what the applicant needs to do. Compare these examples
+with similar passages throughout the agreed scope.
+
+- **Lists.** “Identify both partners” followed by two indented organizations
+  and then “Name a project lead” gives a parent, two children and a new peer.
+  Word can restart numbering for every item or use different symbols and
+  indents at the same list level. Inspect the effective numbering definitions
+  and paragraph overrides. Verify the two children are inside the parent’s
+  list item in HTML and the next task is outside it. Indented prose with
+  numbering turned off may be a continuation. A colon or indent alone is
+  insufficient reason to add bullets.
+- **Fragments.** Read across a paragraph boundary before capitalizing or
+  adding punctuation. A detached “(for example, a letter of support).”
+  can finish the previous instruction. Join a clear continuation only within
+  the same item or cell, preserving links, emphasis and distinct paragraphs.
+  Recheck the full sentence in reading order after import.
+- **Tables.** Distinguish a repeating header property from a copied header
+  row interrupting a sentence. Compare the same column above and below it.
+  Flag any repair that would delete source text or move requirements between
+  cells. If two activities share a row, check the detailed requirements for
+  an explicit mapping. When ownership remains unclear, ask which outcomes
+  apply to each activity, including any shared ones. Preserve reporting marks.
+- **Links.** Compare the whole visible reference, including its final digits,
+  with Word and the destination. A working link can still display the wrong
+  section number. Flag a mismatch for the writer without changing policy text.
+
+Flag apparent inconsistencies for the writer when the same information is
+presented twice. Match the same part, units and period before comparing.
+For example, the summary and detail can both total 40 if one assigns 10
+points to outcomes and 5 to alignment while the detail gives outcomes 15
+and omits alignment. Compare stated funding totals with the sum of the
+listed parts, distinguishing annual from full-period amounts. Quote the
+two locations and values and explain what needs confirmation. Leave all
+figures and requirements intact. This check cannot establish policy compliance.
+
+### Identify opportunities to improve the design
+
+Even when a layout meets the applicable standards, look for places where
+applicants could lose their place or miss an instruction. For example, a
+checklist may fit within the margins, yet long form names wrap across so many
+lines that it is hard to match each form to its due date. Identify the location,
+the task affected and what would make it easier before
+[choosing a response](#review-triage).
+
+### Describe the limits of the review
 
 Identify the applicable design/accessibility standards and the checks needed
 for the output format. A selected checklist does not replace official guidance
@@ -127,6 +208,19 @@ uncertainty rather than treating the report as disproved.
 | Supported content or behavior fails | Record a suspected defect with reproduction evidence. |
 | A legitimate need is not supported | Assess a feature request. |
 | The intended content or requirement is uncertain | Refer the question to the responsible content or policy owner. |
+
+For a design finding, choose a response based on what the evidence shows.
+
+- If the source is missing a heading or the import lost it, flag where the
+  structure needs repair. Changing the text size alone leaves the heading
+  missing from navigation.
+- If the layout makes a task harder, identify a supported adjustment. For
+  the checklist example, preview a wider form name column if authorized,
+  or recommend that the editor try it. Preserve the current layout unless
+  the change benefits applicants or addresses an explicit request.
+- If the same problem recurs across documents, investigate the shared
+  template or styling. If a fix would change a requirement, refer it to the
+  content owner.
 
 A finding may need more than one response: help the person now and record a
 broader improvement. Do not assume that a problem inside an edited subsection
@@ -227,6 +321,20 @@ tool does not provide suitable fields or labels.
 After a change, check the original example and relevant shared behavior. Record
 the version/environment, output and checks actually performed. A merged change
 does not establish that the deployed environment has the fix.
+
+For a layout change, compare the original and revised versions in the same
+output format under the same viewing conditions.
+
+1. Repeat the applicant's task. In the checklist example, are form names
+   easier to match to dates? Check that the dates still fit in their column.
+2. Check nearby content, similar elements affected by the change and later
+   pages where content moved. Confirm that wording, order and relationships
+   are intact. Repeat affected accessibility checks, such as checking table
+   header associations and reading order.
+3. Keep an improvement only if it solves the problem without creating a
+   worse one elsewhere. Otherwise revise or discard the trial and record
+   any unresolved issue. If only HTML was available, leave pagination and
+   PDF accessibility checks open for review in the generated PDF.
 
 Update affected instructions and notify users who need to act or are waiting
 for an answer. Routine observations need not interrupt users, but significant

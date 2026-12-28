@@ -144,7 +144,7 @@ class LinkClassificationViewTests(TestCase):
         page_text = BeautifulSoup(response.content, "html.parser").get_text(
             " ", strip=True
         )
-        self.assertIn("no destination", page_text)
+        self.assertIn("3 links are missing a destination", page_text)
         self.assertIn("Not checked", page_text)
 
     def test_check_links_page_has_no_invalid_banner_without_about_blank(self):
@@ -418,3 +418,178 @@ class LinkClassificationViewTests(TestCase):
         self.assertEqual(len(panel.details.find_all("p")), 1)
         self.assertEqual(panel.details.ol.find_next_sibling().name, "p")
         self.assertIn("then select Edit", panel.details.p.get_text())
+
+    def test_editing_duplicate_destination_updates_only_selected_occurrence(self):
+        subsection = self.section.subsections.get()
+        subsection.body = f"[First]({GOOGLE_DOCS_URL}) and [Second]({GOOGLE_DOCS_URL})"
+        subsection.save()
+        response = self.client.get(self.check_links_url)
+        first, second = response.context["links"]
+        self.assertNotEqual(first["edit_token"], second["edit_token"])
+
+        replacement = "https://example.com/new?a=1&b=2"
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": second["edit_token"], "destination": replacement},
+        )
+        self.assertRedirects(
+            response,
+            f"{self.check_links_url}#{second['row_id']}",
+            fetch_redirect_response=False,
+        )
+        response = self.client.get(self.check_links_url)
+        self.assertContains(response, "Link updated")
+        self.assertEqual(
+            [link["url"] for link in response.context["links"]],
+            [GOOGLE_DOCS_URL, replacement],
+        )
+
+    @patch("nofos.views.check_external_link_status")
+    @patch("nofos.nofo._update_link_statuses")
+    def test_background_save_checks_only_the_saved_destination(
+        self, check_all, check_one
+    ):
+        subsection = self.section.subsections.get()
+        subsection.body = f"[First]({GOOGLE_DOCS_URL}) and [Second]({GOOGLE_DOCS_URL})"
+        subsection.save()
+        first, second = self.client.get(self.check_links_url).context["links"]
+        url = f"{self.check_links_url}?with_status=True"
+
+        response = self.client.post(
+            url,
+            {
+                "occurrence": first["edit_token"],
+                "destination": "https://example.com/new",
+            },
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        saved = response.json()
+        check_all.assert_not_called()
+        check_one.assert_not_called()
+        subsection.refresh_from_db()
+        self.assertIn("https://example.com/new", subsection.body)
+        self.assertIn(f"[Second]({GOOGLE_DOCS_URL})", subsection.body)
+
+        # A second link from the same subsection can be edited without a page reload.
+        second_response = self.client.post(
+            self.check_links_url,
+            {
+                "occurrence": saved["tokens"][second["row_id"]],
+                "destination": "https://example.com/second",
+            },
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(second_response.status_code, 200)
+        self.assertIsNone(second_response.json()["check_token"])
+
+        check_one.return_value = {"status": 404, "redirect_url": ""}
+        result = self.client.post(
+            url,
+            {"action": "check", "check_token": saved["check_token"]},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(result.json(), {"status": 404, "redirected": False})
+        check_all.assert_not_called()
+        check_one.assert_called_once_with(
+            {"url": "https://example.com/new", "status": None, "redirect_url": ""}
+        )
+
+    @patch("nofos.views.check_external_link_status")
+    def test_single_check_requires_a_signed_save_token(self, check_one):
+        result = self.client.post(
+            self.check_links_url,
+            {"action": "check", "check_token": "invalid"},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(result.status_code, 400)
+        check_one.assert_not_called()
+
+    def test_missing_destinations_have_no_inline_editor(self):
+        response = self.client.get(self.check_links_url)
+        missing = response.context["invalid_destination_links"]
+        self.assertTrue(missing)
+        self.assertTrue(all("edit_token" not in link for link in missing))
+
+    def test_validation_error_does_not_reopen_a_different_link_after_insertion(self):
+        original = self.client.get(self.check_links_url).context["links"][0]
+        subsection = self.section.subsections.get()
+        subsection.body = "[Inserted](https://example.com/inserted) " + subsection.body
+        subsection.save()
+
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": original["edit_token"], "destination": "invalid"},
+        )
+        self.assertContains(response, "This subsection changed", status_code=400)
+        self.assertIsNone(response.context["failed_link_row"])
+        self.assertNotContains(response, 'value="invalid"', status_code=400)
+
+        retry = self.client.post(
+            self.check_links_url,
+            {
+                "occurrence": original["edit_token"],
+                "destination": "https://example.com/new",
+            },
+        )
+        self.assertContains(retry, "This subsection changed", status_code=400)
+        self.assertEqual(self.section.subsections.get().body, subsection.body)
+
+    def test_validation_error_preserves_token_and_input_for_the_same_link(self):
+        original = self.client.get(self.check_links_url).context["links"][0]
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": original["edit_token"], "destination": "invalid"},
+        )
+        self.assertContains(response, "Enter a full external URL", status_code=400)
+        self.assertEqual(response.context["failed_link_row"], original["row_id"])
+        self.assertEqual(
+            response.context["links"][0]["edit_token"], original["edit_token"]
+        )
+        self.assertContains(response, 'value="invalid"', status_code=400)
+
+    def test_stale_link_editor_preserves_newer_subsection_content(self):
+        link = self.client.get(self.check_links_url).context["links"][0]
+        subsection = self.section.subsections.get()
+        subsection.body = "New content"
+        subsection.save()
+
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": link["edit_token"], "destination": "https://example.com"},
+        )
+        self.assertContains(response, "This subsection changed", status_code=400)
+        subsection.refresh_from_db()
+        self.assertEqual(subsection.body, "New content")
+
+    def test_shared_markdown_reference_requires_subsection_editor(self):
+        subsection = self.section.subsections.get()
+        original = (
+            "[First][shared] and [Second][shared]\n\n[shared]: https://example.com"
+        )
+        subsection.body = original
+        subsection.save()
+        link = self.client.get(self.check_links_url).context["links"][0]
+
+        response = self.client.post(
+            self.check_links_url,
+            {
+                "occurrence": link["edit_token"],
+                "destination": "https://example.com/new",
+            },
+        )
+        self.assertContains(response, "Open the subsection", status_code=400)
+        subsection.refresh_from_db()
+        self.assertEqual(subsection.body, original)
+
+    def test_published_nofo_rejects_existing_edit_token(self):
+        link = self.client.get(self.check_links_url).context["links"][0]
+        Nofo.objects.filter(pk=self.nofo.pk).update(status="published")
+
+        response = self.client.post(
+            self.check_links_url,
+            {"occurrence": link["edit_token"], "destination": "https://example.com"},
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get(self.check_links_url)
+        self.assertNotContains(response, 'name="occurrence"')

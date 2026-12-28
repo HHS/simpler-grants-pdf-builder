@@ -15,7 +15,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.generic import TemplateView
 
-from .mixins import MetricsViewerRequiredMixin
+from .mixins import CentralMetricsViewerRequiredMixin
 from .models import PdfReadabilityAttempt
 from .pdf_readability import PDF_READABILITY_OUTCOMES
 
@@ -84,7 +84,7 @@ def retention_days(source="public"):
     return getattr(settings, name, None)
 
 
-class PdfReadabilityMetricsView(MetricsViewerRequiredMixin, TemplateView):
+class PdfReadabilityMetricsView(CentralMetricsViewerRequiredMixin, TemplateView):
     template_name = "nofos/builder_metrics_readability_pilot.html"
 
     def get(self, request, *args, **kwargs):

@@ -1,9 +1,12 @@
+import hashlib
 import io
 import json
 import logging
 import time
 import uuid
+from contextlib import nullcontext
 from datetime import datetime
+from urllib.parse import urlparse
 
 from bloom_nofos.error_helpers import (
     MistaggedHeadingError,
@@ -25,9 +28,12 @@ from constance import config
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth import get_user_model
+from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.core.paginator import Paginator
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Q, prefetch_related_objects
 from django.forms.models import model_to_dict
@@ -52,7 +58,9 @@ from martor.utils import markdownify
 
 from nofos.nofo_compare import extract_new_diff, extract_old_diff
 
+from . import design_link, design_replay
 from .audits import (
+    annotate_removed_users,
     audit_event_formatting_options,
     deduplicate_audit_events_by_day_and_object,
     format_audit_event,
@@ -61,10 +69,8 @@ from .audits import (
     get_audit_events_page,
     safe_get_changed_fields,
 )
-from .document_processing import (
-    get_sections_and_subsections_from_soup,
-    process_document_content,
-)
+from .design_candidate import DesignRequestError
+from .document_processing import get_sections_and_subsections_from_soup
 from .email_link_warnings import find_email_link_warnings
 from .forms import (
     NIH_ALLOWED_CHOICES,
@@ -83,6 +89,7 @@ from .forms import (
     NofoMetadataForm,
     NofoNumberForm,
     NofoOpDivForm,
+    NofoRelatedOpportunitiesForm,
     NofoSearchForm,
     NofoShortNameForm,
     NofoStatusForm,
@@ -94,6 +101,13 @@ from .forms import (
     SubsectionCreateForm,
     SubsectionEditForm,
 )
+from .import_preparation import (
+    apply_import_section_defaults,
+    create_imported_nofo,
+    prepare_new_word_nofo,
+    prepare_upload,
+)
+from .link_destination import body_revision, render_link_body, replace_link_destination
 from .metrics import (
     METRICS_SINCE,
     active_users_by_month,
@@ -131,14 +145,13 @@ from .nofo import (
     END_NOTES_SECTION_HTML_ID,
     END_NOTES_SECTION_NAME,
     WORD_DOCUMENT_CONTENT_TYPE,
-    add_final_subsection_to_step_3,
     add_headings_to_document,
-    add_line_breaks_to_key_dates_values,
     add_page_breaks_to_headings,
     builder_import_content,
+    can_delete_end_notes,
+    check_external_link_status,
     count_page_breaks_nofo,
     count_page_breaks_subsection,
-    create_nofo,
     extract_page_break_context,
     find_broken_links,
     find_endnote_issues,
@@ -152,13 +165,15 @@ from .nofo import (
     get_side_nav_links,
     get_subsection_action_availability,
     get_theme_warning_opdiv,
+    has_external_destination,
+    has_saved_note_references,
+    is_external_link,
     is_hrsa_nofo_import,
     modifications_update_announcement_text,
     nofo_has_appendix_section,
     nofo_has_end_notes_section,
     normalize_fy27_key_facts_spacing,
     overwrite_nofo,
-    parse_uploaded_file_as_html_string,
     preserve_subsection_metadata,
     remove_cover_image_from_s3,
     remove_page_breaks_from_subsection,
@@ -166,9 +181,7 @@ from .nofo import (
     resolve_section_heading_level,
     restore_subsection_metadata,
     suggest_all_nofo_fields,
-    suggest_nofo_opdiv,
     suggest_nofo_opportunity_number,
-    suggest_nofo_title,
     upload_cover_image_to_s3,
 )
 from .nofo_document_context import get_document_cover_image, get_nofo_document_context
@@ -353,8 +366,7 @@ class NofosListView(ListView):
         # group filter
         user_group = self.request.user.group
         if user_group == "bloom":
-            # default group param for bloom users is "bloom"
-            self.group = self.request.GET.get("group", "bloom")
+            self.group = self.request.GET.get("group", "all")
             if self.group not in dict(self.group_choices):
                 self.group = "bloom"
             if self.group != "all":
@@ -626,6 +638,47 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
     model = Nofo
     template_name = "nofos/nofo_edit.html"
 
+    def pending_link(self, nofo):
+        pending = self.request.session.get("design_link")
+        if (
+            pending
+            and pending["draft"] == str(nofo.pk)
+            and pending["operator"] == str(self.request.user.pk)
+            and nofo.group == self.request.user.group
+            and nofo.status == "draft"
+            and not nofo.archived
+            and not nofo.successor_id
+            and NofosImportNewView.design_import_allowed(self.request.user)
+        ):
+            return pending
+
+    def post(self, request, pk):
+        try:
+            with transaction.atomic():
+                nofo = get_object_or_404(Nofo.objects.select_for_update(), pk=pk)
+                pending = self.pending_link(nofo)
+                if not pending or request.POST.get("review") != pending["nonce"]:
+                    raise PermissionDenied
+                if request.POST.get("decision") == "repair":
+                    design_link.apply_confirmed(nofo, pending)
+                elif request.POST.get("decision") != "skip":
+                    return HttpResponseBadRequest("Choose whether to repair the link.")
+        except DesignRequestError as error:
+            messages.error(request, str(error))
+        else:
+            if request.POST["decision"] == "repair":
+                logging.getLogger("django.request").info(
+                    "Internal link repair recheck passed: draft=%s subsection=%s operator=%s",
+                    pk,
+                    pending["source"],
+                    request.user.pk,
+                )
+                messages.success(
+                    request, "Link updated and rechecked. Verify it in View HTML."
+                )
+        request.session.pop("design_link", None)
+        return redirect("nofos:nofo_edit", pk=pk)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["readability_metrics_enabled"] = config.HHS_NOFO_METRICS_ENABLED
@@ -641,6 +694,17 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
             config.HHS_NOFO_ASSISTANCE_LISTING_ENABLED
         )
         context["broken_links"] = find_broken_links(self.object)
+        if pending := self.pending_link(self.object):
+            try:
+                repair = design_link.review(
+                    self.object, pending["suggestion"], problems=context["broken_links"]
+                )
+            except DesignRequestError:
+                repair = None
+            if repair and design_link.binding(repair) == pending["binding"]:
+                context["design_link"] = {"repair": repair, "nonce": pending["nonce"]}
+            else:
+                self.request.session.pop("design_link", None)
         context["email_link_warnings"] = find_email_link_warnings(self.object)
         context["link_warning_count"] = len(context["broken_links"]) + len(
             context["email_link_warnings"]
@@ -944,44 +1008,44 @@ class BaseNofoImportView(View):
         word_import = (
             getattr(uploaded_file, "content_type", "") == WORD_DOCUMENT_CONTENT_TYPE
         )
-        try:
-            # 2. Parse string to HTML
-            review_warnings = []
-            list_review_warnings = []
-            file_content, warning_count = parse_uploaded_file_as_html_string(
-                uploaded_file,
-                omit_leading_title=self.track_import_metrics,
-                remove_instruction_boxes=self.remove_word_instruction_boxes,
-                review_warnings=review_warnings,
-                list_review_warnings=list_review_warnings,
-                preserve_empty_paragraphs=self.extract_scoped_tagline,
-            )
+
+        def report_conversion_warnings(review_warnings, list_review_warnings):
             for warning in review_warnings:
                 messages.warning(request, warning, extra_tags="word-import-review")
             for warning in list_review_warnings:
                 messages.warning(request, warning, extra_tags="word-list-review")
 
-            # 3–4. Shared content processing, independent of the uploaded file.
-            content = process_document_content(
-                file_content,
-                section_parser=self.get_sections_and_subsections_from_soup,
-                builder_import=isinstance(
-                    self, (NofosImportNewView, NofosImportOverwriteView)
-                ),
-                extract_scoped_tagline=self.extract_scoped_tagline,
-                editable_intro=(
-                    "required"
-                    if self.is_reimport
-                    and getattr(
-                        getattr(self, "nofo", None), "has_imported_introduction", False
-                    )
-                    else (
-                        "detect"
-                        if isinstance(self, NofosImportNewView) and word_import
+        try:
+            # 2–4. Shared upload conversion and section preparation.
+            if isinstance(self, NofosImportNewView) and word_import:
+                prepared = prepare_new_word_nofo(
+                    uploaded_file,
+                    section_parser=self.get_sections_and_subsections_from_soup,
+                    report_conversion_warnings=report_conversion_warnings,
+                )
+            else:
+                prepared = prepare_upload(
+                    uploaded_file,
+                    omit_leading_title=self.track_import_metrics,
+                    remove_instruction_boxes=self.remove_word_instruction_boxes,
+                    section_parser=self.get_sections_and_subsections_from_soup,
+                    builder_import=isinstance(
+                        self, (NofosImportNewView, NofosImportOverwriteView)
+                    ),
+                    extract_scoped_tagline=self.extract_scoped_tagline,
+                    editable_intro=(
+                        "required"
+                        if self.is_reimport
+                        and getattr(
+                            getattr(self, "nofo", None),
+                            "has_imported_introduction",
+                            False,
+                        )
                         else "generated"
-                    )
-                ),
-            )
+                    ),
+                    report_conversion_warnings=report_conversion_warnings,
+                )
+            content = prepared.content
             soup = content.soup
             sections = content.sections
             imported_tagline = content.imported_tagline
@@ -1070,8 +1134,7 @@ class BaseNofoImportView(View):
 
         filename = uploaded_file.name.strip()
 
-        add_final_subsection_to_step_3(sections)
-        add_line_breaks_to_key_dates_values(sections)
+        apply_import_section_defaults(sections)
 
         # 6. Hand off to child for nofo creation
         return self.handle_nofo_create(
@@ -1080,7 +1143,7 @@ class BaseNofoImportView(View):
             sections,
             filename,
             *args,
-            warning_count=warning_count,
+            warning_count=prepared.warning_count,
             imported_tagline=imported_tagline,
             word_import=word_import,
             **kwargs,
@@ -1130,56 +1193,115 @@ class NofosImportNewView(BaseNofoImportView):
         context = super().get_context_data(request)
         checker_enabled, _ = checker_access(request)
         context["show_readability_checker"] = checker_enabled
+        context["show_design_settings"] = self.design_import_allowed(request.user)
         return context
+
+    @staticmethod
+    def design_import_allowed(user):
+        return (
+            config.HHS_NOFO_DESIGN_REPLAY_ENABLED
+            and user.is_active
+            and user.has_perm("nofos.import_design_handoff")
+        )
+
+    def design_import_error(self, request, filename, detail):
+        code = "IMPORT-DESIGN-SETTINGS"
+        log_import_attempt(request, filename=filename, error_code=code)
+        return render_import_error(
+            request,
+            code,
+            retry_url=self.get_retry_url(),
+            error_details=[{"label": "Design settings", "value": detail}],
+        )
+
+    def post(self, request, *args, **kwargs):
+        designs = request.FILES.getlist("nofo-design")
+        if not designs:
+            return super().post(request, *args, **kwargs)
+        if not self.design_import_allowed(request.user):
+            raise PermissionDenied
+        words = request.FILES.getlist("nofo-import")
+        filename = words[0].name if len(words) == 1 else ""
+        try:
+            if (
+                len(words) != 1
+                or not filename.lower().endswith(".docx")
+                or words[0].content_type != WORD_DOCUMENT_CONTENT_TYPE
+                or len(designs) != 1
+                or not designs[0].name.lower().endswith(".json")
+            ):
+                raise DesignRequestError(
+                    "Choose the original Word file and one design settings file."
+                )
+            design = design_replay.decode(designs[0].read(design_replay.MAX_BYTES + 1))
+            digest = hashlib.sha256()
+            for chunk in words[0].chunks():
+                digest.update(chunk)
+            words[0].seek(0)
+            source_sha256 = digest.hexdigest()
+            if source_sha256 != design["source_sha256"]:
+                raise DesignRequestError(
+                    "Choose the original Word file used for this design."
+                )
+        except DesignRequestError as exc:
+            return self.design_import_error(request, filename, str(exc))
+        return super().post(
+            request, *args, design_upload=(source_sha256, design), **kwargs
+        )
 
     def handle_nofo_create(self, request, soup, sections, filename, *args, **kwargs):
         """
         Create a new NOFO with the parsed data.
         """
         warning_count = kwargs.get("warning_count", 0)
-        if kwargs.get("word_import", False):
-            normalize_fy27_key_facts_spacing(soup, sections)
+        design_upload = kwargs.get("design_upload")
         try:
-            nofo_title = suggest_nofo_title(soup)
-            opdiv = suggest_nofo_opdiv(soup)
+            with transaction.atomic() if design_upload else nullcontext():
+                user = request.user
+                if design_upload:
+                    user = get_user_model().objects.select_for_update().get(pk=user.pk)
+                    if (
+                        user.group != request.user.group
+                        or not self.design_import_allowed(user)
+                    ):
+                        raise PermissionDenied
+                nofo = create_imported_nofo(
+                    soup=soup,
+                    sections=sections,
+                    group=user.group,
+                    imported_tagline=kwargs.get("imported_tagline"),
+                    word_import=kwargs.get("word_import", False),
+                    design_import=bool(design_upload),
+                )
+                nofo.filename = filename
+                nofo.designer = (user.full_name or "").strip()
+                nofo.save()
+                if design_upload:
+                    design_replay.apply_to_import(user, nofo, *design_upload)
+                    repair = None
+                    if "link_suggestion" in design_upload[1]:
+                        try:
+                            repair = design_link.review(
+                                nofo, design_upload[1]["link_suggestion"]
+                            )
+                        except DesignRequestError:
+                            raise DesignRequestError(
+                                "The suggested link could not be verified. Export the design "
+                                "without the suggestion and import again. Then use Check links."
+                            ) from None
 
-            nofo = create_nofo(
-                nofo_title,
-                sections,
-                opdiv,
-                group=request.user.group,
-                hrsa_import=is_hrsa_nofo_import(soup),
-            )
-            imported_tagline = add_headings_to_document(
-                nofo, extra_link_text=kwargs.get("imported_tagline")
-            )
-            add_page_breaks_to_headings(nofo)
-            # group must be set before suggest_all_nofo_fields() so it can key
-            # group-specific defaults (e.g. the NIH "before you begin" page) off it
-            nofo.group = request.user.group
-            suggest_all_nofo_fields(
-                nofo,
-                soup,
-                first_time_import=True,
-                imported_tagline=imported_tagline,
-                word_import=kwargs.get("word_import", False),
-            )
-            nofo.filename = filename
-            nofo.designer = (request.user.full_name or "").strip()
-            nofo.save()
-
-            create_nofo_audit_event(
-                event_type="nofo_import", document=nofo, user=request.user
-            )
-            log_import_attempt(
-                request,
-                filename=filename,
-                nofo=nofo,
-                warning_count=warning_count,
-            )
-            save_automatic_checkpoint(
-                request, nofo, NofoReadabilityCheckpoint.TRIGGER_IMPORT
-            )
+                create_nofo_audit_event(
+                    event_type="nofo_import", document=nofo, user=user
+                )
+                log_import_attempt(
+                    request,
+                    filename=filename,
+                    nofo=nofo,
+                    warning_count=warning_count,
+                )
+                save_automatic_checkpoint(
+                    request, nofo, NofoReadabilityCheckpoint.TRIGGER_IMPORT
+                )
 
             source_opdiv = get_theme_warning_opdiv(nofo.opdiv)
             if (
@@ -1196,8 +1318,27 @@ class NofosImportNewView(BaseNofoImportView):
                     extra_tags="import-opdiv-mismatch",
                 )
 
+            if design_upload:
+                if repair:
+                    request.session["design_link"] = {
+                        "draft": str(nofo.pk),
+                        "operator": str(user.pk),
+                        "nonce": uuid.uuid4().hex,
+                        "source": repair["source"],
+                        "suggestion": repair["suggestion"],
+                        "binding": design_link.binding(repair),
+                    }
+                messages.success(
+                    request,
+                    "Design applied to the new draft. Check the title and opportunity number.",
+                )
+                return redirect("nofos:nofo_edit", pk=nofo.id)
             return redirect("nofos:nofo_import_title", pk=nofo.id)
 
+        except PermissionDenied:
+            raise
+        except DesignRequestError as e:
+            return self.design_import_error(request, filename, str(e))
         except MistaggedHeadingError as e:
             log_exception(
                 request,
@@ -1854,6 +1995,17 @@ class NofoEditNumberView(BaseNofoEditView):
         return response
 
 
+class NofoEditRelatedOpportunitiesView(BaseNofoEditView):
+    form_class = NofoRelatedOpportunitiesForm
+    template_name = "nofos/nofo_edit_related_opportunities.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if not self.object.related_opportunities_enabled:
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+
 class NofoEditAssistanceListingNumberView(BaseNofoEditView):
     form_class = NofoAssistanceListingNumberForm
     template_name = "nofos/nofo_edit_assistance_listing_number.html"
@@ -2175,6 +2327,7 @@ class NofoHistoryView(
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         self.nofo = self.document
+        annotate_removed_users(context["audit_events"])
 
         # find previous versions, if any
         context["ancestor_nofos"] = Nofo.objects.filter(successor=self.object).order_by(
@@ -2577,15 +2730,173 @@ class CheckNOFOLinksDetailView(GroupAccessObjectMixin, DetailView):
     model = Nofo
     template_name = "nofos/nofo_check_links.html"
 
+    edit_token_salt = "nofo-link-destination"
+    check_token_salt = "nofo-link-status"
+    stale_link_message = "This subsection changed while you were editing. Review the current link before trying again."
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         with_status = cast_to_boolean(self.request.GET.get("with_status", ""))
-        context["links"] = find_external_links(self.object, with_status)
+        availability = get_subsection_action_availability(self.object)
+        can_edit = availability["can_edit_subsections"]
+        links = find_external_links(
+            self.object, with_status, include_anchor_index=can_edit
+        )
+        if can_edit:
+            revisions = {}
+            for link in links:
+                if link["invalid_destination"]:
+                    continue
+                subsection = link["subsection"]
+                if subsection.pk not in revisions:
+                    revisions[subsection.pk] = body_revision(subsection.body)
+                index = link["anchor_index"]
+                link["row_id"] = f"link-{subsection.pk}-{index}"
+                link["revision"] = revisions[subsection.pk]
+                link["edit_token"] = self.edit_token(
+                    subsection.pk, index, link["revision"]
+                )
+
+        if failed_row := context.get("failed_link_row"):
+            failed_link = next(
+                (link for link in links if link.get("row_id") == failed_row), None
+            )
+            if (
+                failed_link is not None
+                and revisions[failed_link["subsection"].pk]
+                == context["failed_revision"]
+            ):
+                failed_link["edit_token"] = context["failed_token"]
+            else:
+                context["failed_link_row"] = None
+                context["link_edit_error"] = self.stale_link_message
+
+        context.update(availability)
+        context["links"] = links
         context["invalid_destination_links"] = [
-            link for link in context["links"] if link.get("invalid_destination")
+            link for link in links if link["invalid_destination"]
         ]
         context["with_status"] = with_status
         return context
+
+    def edit_token(self, subsection_id, index, revision):
+        return signing.dumps(
+            [str(subsection_id), index, revision], salt=self.edit_token_salt
+        )
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if request.POST.get("action") == "check":
+            return self.check_saved_destination(request.POST.get("check_token", ""))
+        occurrence = request.POST.get("occurrence", "")
+        try:
+            subsection_id, index, revision = signing.loads(
+                occurrence, salt=self.edit_token_salt
+            )
+        except signing.BadSignature:
+            return self.link_edit_error("Choose a link from the external links table.")
+
+        row_id = f"link-{subsection_id}-{index}"
+        url = request.POST.get("destination", "").strip()
+        try:
+            URLValidator(schemes=["http", "https"])(url)
+            if not has_external_destination(url):
+                raise ValidationError("Enter an external URL.")
+        except ValidationError:
+            return self.link_edit_error(
+                "Enter a full external URL starting with https:// or http://.",
+                failed_link_row=row_id,
+                attempted_destination=url,
+                failed_revision=revision,
+                failed_token=occurrence,
+            )
+
+        try:
+            updated_body = self.save_destination(subsection_id, index, revision, url)
+        except ValidationError as error:
+            return self.link_edit_error(error.messages[0])
+
+        with_status = cast_to_boolean(request.GET.get("with_status", ""))
+        if request.headers.get("Accept") == "application/json":
+            new_revision = body_revision(updated_body)
+            tokens = {
+                f"link-{subsection_id}-{anchor_index}": self.edit_token(
+                    subsection_id, anchor_index, new_revision
+                )
+                for anchor_index, anchor in enumerate(
+                    render_link_body(updated_body).find_all("a")
+                )
+                if is_external_link(anchor)
+            }
+            check_token = None
+            if with_status:
+                check_token = signing.dumps(
+                    [str(self.object.pk), url], salt=self.check_token_salt
+                )
+            return JsonResponse(
+                {
+                    "url": url,
+                    "domain": urlparse(url).hostname,
+                    "revision": new_revision,
+                    "tokens": tokens,
+                    "check_token": check_token,
+                }
+            )
+
+        messages.success(request, "The destination URL was saved.")
+        status_query = "?with_status=True" if with_status else ""
+        return redirect(f"{request.path}{status_query}#{row_id}")
+
+    def link_edit_error(self, error, **context):
+        if self.request.headers.get("Accept") == "application/json":
+            return JsonResponse({"error": error}, status=400)
+        return self.render_to_response(
+            self.get_context_data(link_edit_error=error, **context), status=400
+        )
+
+    def check_saved_destination(self, token):
+        if not get_subsection_action_availability(self.object)["can_edit_subsections"]:
+            raise PermissionDenied
+        try:
+            nofo_id, url = signing.loads(token, salt=self.check_token_salt, max_age=300)
+        except signing.BadSignature:
+            return JsonResponse({"error": "This link check has expired."}, status=400)
+        if nofo_id != str(self.object.pk):
+            raise PermissionDenied
+
+        link = check_external_link_status(
+            {"url": url, "status": None, "redirect_url": ""}
+        )
+        return JsonResponse(
+            {"status": link["status"], "redirected": bool(link["redirect_url"])}
+        )
+
+    @transaction.atomic
+    def save_destination(self, subsection_id, index, revision, url):
+        subsection = get_object_or_404(
+            Subsection.objects.select_for_update(of=("self",)),
+            pk=subsection_id,
+            section__nofo=self.object,
+        )
+        nofo = Nofo.objects.select_for_update().get(pk=self.object.pk)
+        if not has_group_permission_func(self.request.user, nofo):
+            raise PermissionDenied
+        if not get_subsection_action_availability(nofo)["can_edit_subsections"]:
+            raise PermissionDenied
+        if body_revision(subsection.body) != revision:
+            raise ValidationError(self.stale_link_message)
+
+        updated = replace_link_destination(
+            subsection.body, index, url, is_external_link
+        )
+        if updated is None:
+            raise ValidationError(
+                "This link can’t be edited on its own here. Open the subsection to change it."
+            )
+        if updated != subsection.body:
+            subsection.body = updated
+            subsection.save(update_fields=["body"])
+        return updated
 
 
 class PrintNofoAsPDFView(GroupAccessObjectMixin, DetailView):
@@ -2894,6 +3205,45 @@ class NofoAddAppendixSectionView(
         )
 
 
+class NofoDeleteEndNotesSectionView(GroupAccessObjectMixin, View):
+    def get_section(self, lock=False):
+        nofos = Nofo.objects.select_for_update() if lock else Nofo.objects.all()
+        nofo = get_object_or_404(nofos, pk=self.kwargs["pk"])
+        sections = nofo.sections.select_for_update() if lock else nofo.sections.all()
+        section = get_object_or_404(sections, pk=self.kwargs["section_pk"])
+        if not can_delete_end_notes(section):
+            raise Http404
+        return section
+
+    def get(self, request, **kwargs):
+        section = self.get_section()
+        return render(
+            request,
+            "nofos/section_confirm_delete_end_notes.html",
+            {
+                "section": section,
+                "nofo": section.nofo,
+                "cancel_url": section.get_absolute_url(),
+                "possible_references": has_saved_note_references(section.nofo),
+            },
+        )
+
+    @transaction.atomic
+    def post(self, request, **kwargs):
+        # Recheck after locking in case another editor added content or changed status.
+        section = self.get_section(lock=True)
+        nofo = section.nofo
+        order = section.order
+        section.delete()
+        # Close the gap in ascending order to preserve unique (nofo, order).
+        for following in nofo.sections.filter(order__gt=order).order_by("order"):
+            Section.objects.filter(pk=following.pk).update(order=following.order - 1)
+        nofo.touch_updated()
+        request.session["success_heading"] = "Endnotes section deleted"
+        messages.success(request, "You can add it again from NOFO actions.")
+        return redirect("nofos:nofo_edit", pk=nofo.pk)
+
+
 class NofoSectionDetailView(GroupAccessObjectMixin, DetailView):
     model = Section
     template_name = "nofos/section_detail.html"
@@ -2912,6 +3262,7 @@ class NofoSectionDetailView(GroupAccessObjectMixin, DetailView):
         context = super().get_context_data(**kwargs)
         context["section"] = self.object
         context["nofo"] = self.nofo
+        context["can_delete_end_notes"] = can_delete_end_notes(self.object)
         context.update(get_subsection_action_availability(self.nofo))
         context["error_heading"] = self.request.session.pop("error_heading", "Error")
         context["success_heading"] = self.request.session.pop("success_heading", "")
@@ -2966,6 +3317,40 @@ class SectionToggleTablesView(
             classes.append(full_width_class)
             message = f"Tables in '{self.section.name}' are now expanded to full width"
             new_state = "full-width"
+
+        self.section.html_class = " ".join(classes)
+        self.section.save()
+
+        return JsonResponse({"success": True, "message": message, "state": new_state})
+
+
+class SectionToggleCompactCalloutsView(SectionToggleTablesView):
+    """Toggle compact text for the Step 1 portrait callout group."""
+
+    compact_callouts_class = "section--callouts-compact"
+
+    def post(self, request, pk, section_pk):
+        if self.section.order != 1:
+            return JsonResponse(
+                {
+                    "success": False,
+                    "message": "Compact callout text is available only for Step 1.",
+                },
+                status=400,
+            )
+
+        classes = (self.section.html_class or "").split()
+
+        if self.compact_callouts_class in classes:
+            classes = [
+                style for style in classes if style != self.compact_callouts_class
+            ]
+            message = "Step 1 callout boxes are now using the default text size"
+            new_state = "default"
+        else:
+            classes.append(self.compact_callouts_class)
+            message = "Step 1 callout boxes are now using compact text"
+            new_state = "compact"
 
         self.section.html_class = " ".join(classes)
         self.section.save()
@@ -3361,7 +3746,7 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
     metrics_since = METRICS_SINCE
 
     def get(self, request, *args, **kwargs):
-        self.selected_group = request.GET.get("group", "all")
+        self.selected_group = self.metrics_group_for_request(request)
         if self.selected_group not in {"all", *dict(opdiv_choices())}:
             return HttpResponseBadRequest("Choose a valid OpDiv group.")
         context = self.get_context_data(**kwargs)
@@ -3383,6 +3768,13 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
         group = self.selected_group
         context["opdiv_choices"] = opdiv_choices()
         context["selected_group"] = group
+        context["metrics_scope_locked"] = self.metrics_scope_is_locked(self.request)
+        context["selected_group_label"] = (
+            "All OpDivs" if group == "all" else group.upper()
+        )
+        context["central_metrics_available"] = not self.metrics_scope_is_locked(
+            self.request
+        )
         label = "All OpDivs" if group == "all" else group.upper()
         context["metrics_data"] = {
             "group": group,
@@ -3407,11 +3799,16 @@ class BuilderMetricsView(MetricsViewerRequiredMixin, TemplateView):
                 if config.BUILDER_METRICS_ACTIVE_TIME_ENABLED
                 else None
             ),
-            "wordDownloads": word_downloads_by_month(months, group),
-            "wordDownloadsUrl": "{}?group={}".format(
-                reverse("nofos:builder_metrics_word_downloads"), group
-            ),
         }
+        if context["central_metrics_available"]:
+            context["metrics_data"].update(
+                {
+                    "wordDownloads": word_downloads_by_month(months, group),
+                    "wordDownloadsUrl": "{}?group={}".format(
+                        reverse("nofos:builder_metrics_word_downloads"), group
+                    ),
+                }
+            )
         return context
 
 
@@ -3436,7 +3833,7 @@ class BuilderMetricsImportErrorsView(MetricsViewerRequiredMixin, TemplateView):
     attempts_per_page = 50
 
     def get(self, request, *args, **kwargs):
-        self.selected_group = request.GET.get("group", "all")
+        self.selected_group = self.metrics_group_for_request(request)
         if self.selected_group not in {"all", *dict(opdiv_choices())}:
             return HttpResponseBadRequest("Choose a valid OpDiv group.")
 
@@ -3467,9 +3864,16 @@ class BuilderMetricsImportErrorsView(MetricsViewerRequiredMixin, TemplateView):
             recent_import_errors(months, group), self.attempts_per_page
         ).get_page(self.request.GET.get("page"))
         for attempt in page:
-            # Metrics viewers see every OpDiv's numbers, but opening a NOFO still
-            # goes through the normal group check - so only link where the link
-            # would actually work.
+            # The row remains in the historical OpDiv totals, but a scoped
+            # viewer must not learn a reassigned NOFO's current metadata.
+            if (
+                self.metrics_scope_is_locked(self.request)
+                and attempt.nofo
+                and attempt.nofo.group != group
+            ):
+                attempt.nofo = None
+            # Opening a NOFO still goes through the normal group check, so only
+            # link where the viewer can open that document.
             attempt.viewer_can_open_nofo = bool(
                 attempt.nofo
                 and has_group_permission_func(self.request.user, attempt.nofo)
@@ -3479,6 +3883,10 @@ class BuilderMetricsImportErrorsView(MetricsViewerRequiredMixin, TemplateView):
             {
                 "opdiv_choices": opdiv_choices(),
                 "selected_group": group,
+                "metrics_scope_locked": self.metrics_scope_is_locked(self.request),
+                "selected_group_label": (
+                    "All OpDivs" if group == "all" else group.upper()
+                ),
                 "group_label": "All OpDivs" if group == "all" else group.upper(),
                 "since_month": months[0][0],
                 "error_summary": summary,

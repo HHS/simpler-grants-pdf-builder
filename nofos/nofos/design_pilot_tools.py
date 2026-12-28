@@ -15,9 +15,12 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from . import design_pilot_host as host
-from . import design_proposal
+from . import design_proposal, design_replay
 from .design_candidate import DesignRequestError
+from .design_pilot_review import structure_findings
 from .models import DesignPilotCandidate
+from .nofo import find_broken_links
+from .templatetags.utils import filter_breadcrumb_sections, get_breadcrumb_text
 
 LIFETIME = timedelta(minutes=20)
 MAX_REQUESTS = 100
@@ -104,7 +107,7 @@ def _invalid_constant(_value):
     raise ValueError("Nonfinite value")
 
 
-def _read(run):
+def _read(run, *, include_review=False):
     revision, _ = host.review_artifact(run)
     data = host.snapshot(run).read()
     # The public transport uses the host's render-bound revision, never the
@@ -113,7 +116,38 @@ def _read(run):
     data["source_name"] = run.source_name
     data["warnings"] = run.warnings
     data["review_url"] = reverse("design_pilot:review", args=[run.pk])
+    if include_review:
+        data["broken_internal_links"] = _broken_internal_links(run)
+        data["structure_findings"] = structure_findings(run, include_links=False)
+        sections = run.nofo.sections.order_by("order")
+        data["navigation"] = [
+            {"section": section.name, "label": get_breadcrumb_text(section.name)}
+            for section in filter_breadcrumb_sections(sections)
+        ]
     return JsonResponse(data)
+
+
+def _broken_internal_links(run):
+    """Expose existing diagnostics, not suggestions or permission to edit."""
+    try:
+        issues = find_broken_links(run.nofo)
+    except (ValueError, KeyError, IndexError, TypeError):
+        # Match the human review's unavailable diagnostic, not a false pass.
+        return None
+    return [
+        {
+            "section_id": str(issue["section"].pk),
+            "subsection_id": str(issue["subsection"].pk),
+            "subsection_name": issue["subsection"].name,
+            "subsection_html_id": issue["subsection"].html_id,
+            "link_text": issue["link_text"],
+            "destination": issue["link_href"],
+        }
+        for issue in issues
+        # The legacy checker also reports file paths and relative URLs.
+        # Limit agent triage to explicit same-document fragments.
+        if issue["link_href"].startswith("#") and len(issue["link_href"]) > 1
+    ]
 
 
 def _dispatch(request, run, action):
@@ -126,9 +160,17 @@ def _dispatch(request, run, action):
         return _error("Query fields are not supported here", 400)
     if action == "capabilities":
         catalog = host.candidate_capabilities(run.owner, run)
+        proposal = design_proposal.describe(run)
+        # The direct endpoint is narrower than preflight/apply. Expose the
+        # validator's vocabulary, not a second list of permitted changes.
+        catalog["proposal_operations"] = (
+            dict(sorted(design_proposal.TARGETS.items()))
+            if proposal["supported"]
+            else {}
+        )
         catalog["operations"] = ["read", "set_theme", "set_table_width", "html_review"]
         catalog["choices"].pop("cover")
-        catalog["proposal"] = design_proposal.describe(run)
+        catalog["proposal"] = proposal
         catalog["html_review"] = {"supported": True, "requires_current_revision": True}
         catalog["limits"] = {
             "requests": MAX_REQUESTS,
@@ -161,7 +203,14 @@ def _dispatch(request, run, action):
             return _error("Use a JSON object with unique fields and finite values", 400)
         if action == "preflight":
             preview = design_proposal.preflight(run.owner, run.pk, command)
-            return JsonResponse(preview.response())
+            result = preview.response()
+            try:
+                design_replay.encode(preview.proposed)
+            except DesignRequestError as e:
+                result["design_export"] = {"ready": False, "error": str(e)}
+            else:
+                result["design_export"] = {"ready": True}
+            return JsonResponse(result)
         if action == "apply":
             if not isinstance(command, dict) or set(command) != {
                 "proposal",
@@ -173,7 +222,7 @@ def _dispatch(request, run, action):
             )
         else:
             run = host.update_candidate(run.owner, run.pk, command)
-    return _read(run)
+    return _read(run, include_review=action == "read")
 
 
 @csrf_exempt

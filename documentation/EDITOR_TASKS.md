@@ -32,10 +32,11 @@ distinguish document corrections, learning needs and product improvements.
 - Steps describe the current UI only. If a label on screen doesn't match this
   page, trust the screen and report the mismatch.
 
-On the NOFO list, Bloom group members can use **NOFO Group** to choose a group
-or **All**. The list defaults to **Bloom**, and changing the group keeps the
-selected NOFO status. The Staging environment option is available outside
-production. Other users see their own group's NOFOs.
+For Bloom group members, **NOFO Group** defaults to **All** on the NOFO list,
+including when you return through **All NOFOs** in the editor. Choose **Bloom**
+or another group to narrow the list without changing the selected status.
+The Staging environment option is available outside production. Other users
+see only their own group's NOFOs.
 
 ### For agents and tools referencing these tasks
 
@@ -63,6 +64,10 @@ When you use a task in a suggestion, report, or comment:
 | Note callout | A callout with the **Note** style: one short caveat for applicants, with no heading and a bold lead-in such as “Note for applicants:”. See [TASK-NOTE-CALLOUT](#task-note-callout). | Light box with a left rule in the theme colour |
 | Subsection content | Written in **Markdown** in a text editor. Simple tables and lists are Markdown; merged-cell tables and lists requiring source marker semantics are stored as HTML. See [Word list editing](WORD_LIST_IMPORT.md). | Body text, lists, tables |
 | Page break | A per-subsection setting that starts it on a new page. | New page before the heading |
+
+For why NOFO Builder uses Markdown and preserved HTML, and how a future
+rich-text editor could work, see [Text editor and
+Markdown](NOFO_BUILDER_FAQ.md#text-editor-and-markdown).
 
 ### Before you start: NOFO status
 
@@ -123,6 +128,10 @@ is needed, contact the SimplerNOFOs team.
 - When the imported OpDiv identifies CMS, Builder suggests **CMS (Light)** under
   **NOFO theme options** on a new import, even if the opportunity number is blank
   or a placeholder.
+- If a SAMHSA cover has no OpDiv label or Metadata block, Builder can read
+  the full division name immediately above NOFO Name, Short Title and
+  NOFO Number (or Opportunity Number) before Step 1. Check the suggested
+  division after import. This does not set the access group.
 - When the NOFO belongs to the SAMHSA OpDiv group or the Word document's
   **OpDiv** identifies SAMHSA, Builder selects **BYB page with eRA** under
   **Before you begin**. Reimport sets this option even if you previously
@@ -150,7 +159,11 @@ is needed, contact the SimplerNOFOs team.
   stays bold with the sentence.
 - Consecutive Word bullets at the same numbering level import as one list even
   when their internal list IDs differ, avoiding extra gaps between bullet groups.
-  Paragraphs still separate lists; numbered-list restarts remain separate.
+  Numbered-list restarts remain separate.
+- On import or reimport, Builder can join three or more single-item lists
+  numbered 1, 2, 3 and onward when the same labelled fields or bullet
+  introduction repeat. Check that each item includes its supporting paragraphs
+  and bullets and that general instructions follow the list.
 - Import also repairs clear groups of typed `•` bullets (at least two items).
   Following `o` lines become nested bullets when their parent bullet ends in a
   colon. Standalone `o` lines, isolated bullets, existing lists, and table content
@@ -174,9 +187,12 @@ is needed, contact the SimplerNOFOs team.
   a subsection with no substantive content left is omitted. The **Tagline**
   field under **Basic information** is still filled in from the document.
 - Builder standardizes paragraph-opening labels such as **PLEASE NOTE:** or
-  **N.B.** to bold **Note:** on import or reimport, including in tables. The
-  text after the label is preserved. Use the subsection's **Edit** action to
-  revise the label or note, and preview the PDF when a note follows a table.
+  **N.B.** to bold **Note:** on import or reimport, including in tables. A
+  top-level paragraph entirely enclosed in parentheses, such as
+  `(**NOTE:** Keep a signed copy.)`, also becomes a note callout. Text around
+  an embedded parenthesized note stays ordinary prose. Use the subsection's
+  **Edit** action to revise the label or note, and preview the PDF when a note
+  follows a table.
 - For an existing NOFO, reimport replaces sections and subsections and can lose
   manual edits. It is not a way to apply import repairs to saved edits in place.
   Reimport preserves saved theme, cover and introductory ownership choices.
@@ -298,6 +314,27 @@ Do not refresh away the preserved work or assume that opening the review saved i
 - You can also delete from the section page: select **Configure section**,
   then select **Delete subsection** in the subsection's row.
 
+<a id="task-endnotes-delete"></a>
+
+### TASK-ENDNOTES-DELETE — Delete an empty Endnotes section
+
+**Before you start:** The NOFO must be in Draft and must not be archived.
+The section heading must be **Endnote** or **Endnotes**. Even a blank
+subsection counts as a subsection. Review any remaining subsections before
+[deleting one](#task-subsection-delete).
+
+**Steps**
+
+1. Select **Configure section** next to the Endnotes heading.
+2. Select **Delete Endnotes section** beside the heading above **Add subsection**.
+3. If you see **Possible endnote references found**, check whether the NOFO
+   needs citations. You can go back to add them. Deleting the section leaves
+   any references in the text.
+4. Select **Yes, delete it** to return to the NOFO edit page.
+
+**Endnotes section deleted** confirms the change. To add a new section later,
+select **NOFO actions** → **Add Endnotes**.
+
 <a id="task-subsection-add"></a>
 
 ### TASK-SUBSECTION-ADD — Add a new subsection
@@ -377,8 +414,10 @@ document is organized.
 - The current UI offers Heading 7, but the supplied design/style guidance
   limits structural headings to H1–H6. Do not recommend H7 as an accessibility fix.
 - The selector offers Heading 2 through Heading 7 for headed subsections.
-  Ordinary section names are Heading 2 and can't be changed here. Opening
-  introductory prose is headingless and has no heading-level selector.
+  On the edit page, compare the **H2** label beside the section’s copy link
+  button with the level shown in each subsection row. For example, a heading
+  directly under the section is **H3**. You can’t change the section’s level
+  here. Opening introductory prose is headingless and has no heading-level selector.
 - Headings inside the content editor (lines starting with `#`) are separate
   from the **Heading level** setting. Check those too.
 
@@ -410,6 +449,9 @@ starts with a bold lead-in. Word imports create one for each standalone
 paragraph that starts with a note label, such as `Note:`,
 `Note for applicants:` or `Note (competing supplement applicants):`. See
 [IMPORT-080](IMPORT_RULES.md#import-080--applicant-note-labels-and-note-callouts).
+The same import treatment applies to a complete top-level parenthesized note,
+such as `(**NOTE:** Keep a signed copy.)`; it does not apply to a note embedded
+in another sentence.
 
 **Steps**
 
@@ -671,6 +713,32 @@ You can make every table in a section use the full page width.
 
 ---
 
+<a id="task-callout-compact"></a>
+
+### TASK-CALLOUT-COMPACT — Try to keep Step 1 callout boxes together
+
+In portrait output, Step 1 has the “Have questions?”, “Key facts,” and “Key
+dates” callout boxes in the right column. If longer Key facts or Key dates
+content moves one of those boxes to the next page, you can use compact text to
+try to keep the group together.
+
+**Steps**
+
+1. On the NOFO edit page, find **Step 1: Review the Opportunity** and select
+   **Configure section**.
+2. Under **Section options**, check **Use compact text for Step 1 callout
+   boxes**. It saves automatically and briefly confirms the change on the page.
+3. Use **Preview PDF** to check the final page layout.
+
+**Notes**
+
+- This option is available only for Step 1 and affects all three right-column
+  callout boxes together.
+- It reduces their text size. It can help fit moderately long content, but does
+  not guarantee that unlimited content will fit on one page.
+
+---
+
 ## Page layout
 
 <a id="task-pagebreak-add"></a>
@@ -727,6 +795,16 @@ You can make every table in a section use the full page width.
    Return to the broken link and replace its entire destination with the
    copied ID (which already starts with `#`); do not add another `#`.
 5. Select **Save subsection**.
+6. Return to **Check links**, confirm the warning cleared, and follow the repaired
+   link to verify it opens the intended heading.
+
+After importing Word with design settings, you may see **Review a suggested
+link repair** above **Before publishing**. Compare the link text, current
+destination and proposed heading with the source. Select **Repair this link**
+only if the heading is right. Builder checks again before saving and rechecks
+the saved link. Follow it in **View HTML** to confirm where it goes.
+**Leave unchanged** dismisses the suggestion without clearing the warning.
+If the suggestion expires or the draft changes, use the manual steps above.
 
 <a id="task-link-fix-email"></a>
 
@@ -758,15 +836,30 @@ the list only contains email issues.
 
 1. On the NOFO edit page, select **Check external links** when it appears
    (the button is shown only when external links are present).
-2. Fix any failing links using the content editor ([TASK-SUBSECTION-EDIT](#task-subsection-edit)).
+2. Select **Get link statuses** to check the destinations. Open a URL to
+   verify it manually if the checker reports a problem.
+3. In the affected row, expand **Edit link**. Enter the full address in
+   **Destination URL** and select **Save**. Each save updates the link in that row
+   only. **Link updated** confirms the save. If you already requested statuses,
+   that row shows **Checking…** while Builder checks the new URL. Other rows
+   keep their results, and you can keep working. If the subsection changed
+   since you opened the checker, review the current link before trying again.
+4. Use the link in the **Location** column to open the subsection if you need
+   to change the link text, remove the link, or edit a destination that the
+   checker cannot update on its own. See [Edit a subsection](#task-subsection-edit).
 
-**Missing destinations:** the **Check missing link destinations** tab under
-**Before publishing, address the following** lists each affected link and its
-subsection. Open that subsection, add the intended destination inside the link's
-parentheses (for example, `[See eligibility](#eligibility)`), then select
-**Save subsection**. If ordinary text is intended, remove the link markup instead.
-Clearing only the destination leaves a warning; these are separate from broken
-internal links and are not requested over the network.
+**Where missing destinations appear**
+
+| Location | What you’ll see |
+| --- | --- |
+| NOFO edit page, under **Before publishing, address the following** | A **Check missing link destinations** tab with a count. Its warning lists the affected links and lets you jump to each subsection. |
+| NOFO edit page, in the subsection | The link text is highlighted with the tooltip **Link with no destination**. |
+| **Check external links** page, above the table | A warning counts the links with missing destinations. Editors can use the **Location** column to open the affected subsection. |
+| **Check external links** page, in each affected row | The **Domain** column shows **No destination** and the **Status** column shows **Not checked**. |
+
+Use the subsection editor to add an external URL or an internal destination
+(for example, `[See eligibility](#eligibility)`) or remove the link markup if
+ordinary text is intended.
 
 <a id="task-endnote-review"></a>
 
@@ -923,12 +1016,21 @@ Author, subject, and keywords are required by the NOFO metadata guidance.
 
 <a id="task-basic-info"></a>
 
-### TASK-BASIC-INFO — Change the title, number, deadline, agency, or tagline
+### TASK-BASIC-INFO — Change the title, number, related opportunity numbers, deadline, agency, or tagline
 
 New-template Tagline headings are imported into this existing field, not a
 Tagline subsection. Builder also removes a leading standalone `Tagline:`
 paragraph from an untitled Step 1 subsection while preserving following content.
 See [tagline import and re-import behavior](TAGLINE_IMPORT.md).
+
+**Related opportunity numbers** is optional. When it has text, it appears below
+the opportunity number on the cover; when blank, neither the value nor its label
+appears. For source Word documents, place related opportunities directly below
+the Opportunity Number field. Use one normal paragraph per opportunity when
+possible; an explicit Word soft line break is also preserved. Commas remain part
+of the text and do not separate values. New NOFOs can edit this field even when
+the source does not provide it. Existing NOFOs gain it only after a matching Word
+re-import. See [IMPORT-083](IMPORT_RULES.md#import-083--related-opportunities-from-an-unlabeled-word-cover-page-block).
 
 **Steps**
 
@@ -968,6 +1070,11 @@ structured field instead.
 1. On the NOFO edit page, select **See all updates** beside **Last updated**.
 2. Review the latest events. Select **Load More Events** for the next batch.
 3. Follow an available comparison link to inspect a subsection's changes.
+
+In the **User** column, an email followed by *(User removed)* is the address
+on file when the account was deleted. *User removed* alone means the address
+couldn’t be recovered. *User unavailable* means the entry lacks enough
+information to identify the user or confirm removal.
 
 An administrator enables the indexed history reader separately after deployment,
 backfill and a successful completeness check: in **Django admin → Constance →
@@ -1113,69 +1220,117 @@ did not generate or verify PDFs.
 
 ### TASK-DESIGN-HANDOFF — Import a reviewed design file
 
-An administrator must enable the pilot and grant your account the design
-handoff permission. Use synthetic files unless real-document operation has
-been separately approved.
+An administrator must enable the pilot and grant the design handoff permission.
+Keep the [design settings](design-pilot/DESIGN_HANDOFF.md) with the exact Word
+file used for export. If the agent supplied a corrected copy, use that copy.
+Otherwise use the original. Review without resaving the file.
 
-1. Open **Import NOFO**, then choose **Import a Builder design file**.
-2. Choose the type of Builder design JSON shown in the upload instructions,
-   then select **Continue**. In an ordinary Builder configured for trusted
-   imports, choose the sealed image-free file and sign in to the configured
-   destination group. An unsigned design download will not work in that mode.
-   Builder checks the file without creating a draft.
-3. On **Confirm design import**, check the title, opportunity number, and
-   destination group. The destination is your current group, not a value from
-   the file. Open **Design settings and content** if you need to check the
-   Assistance Listing number or other details. Content and custom CSS are
-   shown as text, not as a visual preview.
-4. Select **Create editable draft** to confirm. The result opens in the
-   ordinary Builder editor; nothing is published. Reconfirming the same handoff
-   for the same group opens the existing NOFO without overwriting it, if it
-   is still available.
+1. Open **Import NOFO**.
+2. Under **Select NOFO file**, choose the matching Word file. Under
+   **Design settings (optional)**, choose the Builder JSON.
+3. Select **Import**. The editable draft opens in your current Builder group.
+   Check the title and opportunity number in the editor. This import goes
+   straight to the draft instead of asking you to confirm them on separate
+   screens. When available, the opportunity number fills **Short name** once.
+   You can change the short name without changing the public title or number.
+   Review import warnings against Word, resolve **Before publishing**
+   items and check the final PDF where configured. Nothing is published.
 
-If the confirmation expires or its settings no longer match your account, upload
-the file again. An unsupported file is rejected rather than partially
-imported. See the [handoff guide](design-pilot/DESIGN_HANDOFF.md) for the current
-format and limits.
+If Builder can't match the files, no draft is created. Check that the Word file
+and JSON came from the same run and neither was resaved. If necessary,
+rerun the design using the receiving release shown in the error details.
+If the builds match, check the Word import options and group defaults.
+To import without the design, choose only the Word file.
 
-## Synthetic local design pilot
+<a id="design-post-import-review"></a>
 
-These tasks apply only to the isolated synthetic profile, not a deployed Builder
-or an ordinary NOFO. They were checked in local Chrome on October 20, 2026.
+### Review the imported design before publication
+
+1. **Compare with Word.** Use the matching source and handoff notes. Check
+   heading order, nested requirements, table headers, notes and reporting
+   marks. Resolve unclear relationships with the writer before reassigning
+   an outcome or changing a requirement.
+2. **Finish subsection edits.** Correct confirmed formatting issues in the
+   editable draft. Check similar subsections for the same problem. After
+   heading changes, use [Check links](#task-link-fix-broken) and follow
+   links from the checklist to the intended instructions.
+3. **Preview the current PDF** where configured. Check Contents, step openers,
+   table continuations, scoring rows and notes. If only HTML is available,
+   record which [PDF checks](#task-preview) remain.
+4. **Adjust page flow last.** [Add](#task-pagebreak-add) or
+   [remove](#task-pagebreak-remove) a subsection break only where it helps.
+   Save, preview again and check later pages for new gaps or splits. Repeat
+   after further edits. See [when to adjust page breaks](DESIGN_STANDARDS.md#when-to-adjust-page-breaks).
+
+<a id="synthetic-local-design-pilot"></a>
+
+## Local design pilot
+
+These tasks apply only to the isolated local profile, not a deployed Builder
+or an ordinary NOFO.
 See [local host setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md).
+
+### TASK-DESIGN-PILOT-FROM-WORD: Ask an agent to design a Word document
+
+In an up-to-date Builder checkout with development dependencies installed,
+open Codex or Claude Code, attach a permitted Word document (up to 15 MiB), and ask:
+**“Design my NOFO.”** You can add layout preferences, but don't need to start
+with any. Use the [practice file](../nofos/nofos/fixtures/design_pilot/full_fy27_review.docx)
+for a first try.
+
+Without a brief, the agent reviews the document before choosing changes.
+It can return unchanged settings if it finds no clear improvement.
+With [offline print review](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#optional-offline-print-proof)
+configured, the agent can check local pagination before and after edits.
+Otherwise it continues with HTML. Always review the final PDF in Builder.
+The agent can restore clear formatting in a separate Word copy and check
+that the changes survive a fresh import. Review the change summary and
+any questions about wording or conflicting values. Keep the matching
+Word file with the settings. Ask for “settings only” to skip Word edits.
+If blocked, the agent reports why and can leave a local preview.
+That preview is not a file you can import.
+[Import both files as an editable draft](#task-design-handoff--import-a-reviewed-design-file)
+in a Builder with design settings enabled. Nothing is uploaded by the
+agent. You can also open the optional local HTML preview and use the local
+login note if asked to sign in. The preview ends when the local server stops;
+the exported file stays where it was saved. The preview is not a PDF proof.
+See [chat-first setup and limitations](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#start-from-word-in-codex-or-claude-code).
 
 <a id="task-design-pilot-import"></a>
 
-### TASK-DESIGN-PILOT-IMPORT: Import an invented Word document
+### TASK-DESIGN-PILOT-IMPORT: Import a Word document for design
 
 **Starting point:** `/design-pilot/` on the separately configured localhost
 instance. The profile must be started with a private scratch database and no
-provider credentials. Sign in with its ordinary synthetic test account.
-This route is unavailable under normal settings. Do not upload real documents.
+provider credentials. Sign in with its local account.
+This route is unavailable under normal settings. Use only documents permitted
+for this workspace and any connected agent client.
 
 **Steps**
 
-1. Under **Synthetic NOFO Word document**, choose one invented `.docx` file,
-   no larger than 1 MB.
-2. Select **This file contains invented information only.**
-3. Select **Import candidate**.
-4. If an error appears, follow its guidance, choose the corrected file and
+1. Under **NOFO Word document**, choose one `.docx` file,
+   no larger than 15 MiB.
+2. Select **Import candidate**.
+3. If an error appears, follow its guidance, choose the corrected file and
    submit again. A retry of the same source checks the existing candidate’s
    integrity and reopens it if valid. If invalid, the upload shows recovery
    guidance without replacing the candidate.
-5. On **Review synthetic candidate**, check the source name, conversion
+4. On **Review design candidate**, check the source name, conversion
    warnings and saved design-change count.
 
-New candidates inherit Builder's standard page breaks before **Eligibility**
-and **Program description** in Step 1 and **Application checklist** in Step 5
-when those headings are present. These defaults do not count as saved design
-changes. Retrying an existing candidate does not add new defaults to it.
+New candidates use the ordinary Word import rules for content and headings,
+including Builder's automatic text and spacing in Steps 1 and 3. They inherit
+standard page breaks before **Eligibility** and **Program description** in Step 1
+and **Application checklist** in Step 5 when those headings are present.
+These defaults do not count as saved design changes. Retrying an existing
+candidate does not apply new import defaults to it. The local candidate keeps
+its text cover.
 
 <a id="task-design-pilot-review"></a>
 
 ### TASK-DESIGN-PILOT-REVIEW: Change presentation and optionally view HTML
 
-**Starting point:** **Review synthetic candidate** after the local import.
+**Starting point:** **Review design candidate** after the local import.
 
 **Steps**
 
@@ -1204,10 +1359,15 @@ When a **Section table border** appears, check the rule and the target table
 in current HTML. If you don't want the rule, select **Remove section table
 border** and reopen current HTML. Removing the rule restores the original
 styles and requires a new review if the previous design was accepted.
-If the design also has a bundled cover image, remove the border or return to
-a text-only cover before handing it off. Builder does not drop either silently.
+If the design has a bundled cover image, return to a text-only cover before
+downloading the settings. The settings file does not carry cover images.
 
-To finish the synthetic design, compare the original Word file with **Imported
+When a **Layout stylesheet** appears, check the rules and the rendered result
+in current HTML. Select **Remove layout stylesheet** to restore the default
+styles if it is not wanted, then review the new revision. Design downloads
+carry the structured rules and Builder rebuilds the stylesheet when importing.
+
+To record a separate local acceptance (optional for import), compare the original Word file with **Imported
 content for review** and **Saved metadata**. Record the two completed comparisons
 under **Findings and next steps**. These are records of checks you performed,
 not acknowledgments of missing evidence. Correct failed checks in the source
@@ -1218,26 +1378,10 @@ or changed checks invalidate it, review the current version, record the two
 comparisons again, and accept again.
 Opening HTML or generating a PDF is not required.
 
-To hand off the current synthetic design, select **Check and download design
-file** on the review page. Builder checks the file before downloading. If someone
-has changed the candidate, reopen its current review page first. Downloading
-does not approve or transfer the design. Use [Import a reviewed design
-file](#task-design-handoff--import-a-reviewed-design-file) in a separate local
-Builder instance to create a draft.
-
-For an accepted-only local trial, use **Seal and download accepted design**
-instead. It freezes the accepted source version and ends candidate-only agent
-access. Carry that file to the configured receiving Builder and confirm its
-contents and destination group there. The receiving Builder will not accept an
-ordinary check-and-download file in this mode. On the source, **Download sealed
-design again** returns the same file; on the receiver, confirming it again opens
-the same draft. Nothing is published.
-
-If the candidate uses the bundled synthetic cover, inspect the image in current
-HTML and check its alt text on the review page before accepting it. Use the
-sealed local handoff rather than the image-free download. At the receiver,
-check the cover and alt text in **Design settings and content** before creating
-the editable draft. An absent or mismatched local image blocks confirmation.
+You can select **Download design settings** without accepting. If someone has changed
+the candidate, reopen its current review page first. Keep this download with
+the original Word file. Downloading does not approve, transfer, or publish
+the design.
 
 If the error says the candidate's content changed outside the pilot, ask the
 developer running it to follow [targeted recovery](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#recover-a-candidate-after-an-outside-content-edit).
@@ -1261,10 +1405,10 @@ database or the source documents it contains.
 
 <a id="task-design-pilot-access"></a>
 
-### TASK-DESIGN-PILOT-ACCESS: Manage access to one synthetic candidate
+### TASK-DESIGN-PILOT-ACCESS: Manage access to one design candidate
 
-**Starting point:** **Review synthetic candidate** on the isolated local pilot,
-signed in as that candidate's owner. Use invented information only. This action
+**Starting point:** **Review design candidate** on the isolated local pilot,
+signed in as that candidate's owner. This action
 does not configure or start an agent runtime.
 
 **Steps**
@@ -1287,16 +1431,16 @@ disabled when access is no longer active. The server enforces expiry and request
 limits on every client request even while an older review page remains open.
 
 Access ends after 20 minutes or 100 admitted requests. The client can read this
-candidate and request theme/table-width changes only. It cannot accept, transfer,
+candidate and request the presentation changes listed in its capabilities. It cannot accept, transfer,
 publish or discard a design. See the [interface protocol and limits](design-pilot/DESIGN_CANDIDATE_INTERFACE.md).
 
 <a id="task-design-pilot-findings"></a>
 
-### TASK-DESIGN-PILOT-FINDINGS: Review findings on a synthetic candidate
+### TASK-DESIGN-PILOT-FINDINGS: Review findings on a design candidate
 
-**Starting point:** **Review synthetic candidate** in the isolated local pilot,
-signed in as the candidate owner. Invented information only. Acceptance, rejection
-and deletion are not available in this slice.
+**Starting point:** **Review design candidate** in the isolated local pilot,
+signed in as the candidate owner. Reviewing a finding is not acceptance,
+rejection or deletion.
 
 **Steps**
 
@@ -1313,7 +1457,7 @@ and deletion are not available in this slice.
    **Acknowledge warning**. Confirm the recorded person, time and reason.
 4. For blocking findings, follow their next step. Acknowledgment cannot clear
    them. Correct missing information, wording or structure in the source and
-   import a fresh synthetic copy; never guess the intended value.
+   import a revised copy; never guess the intended value.
 5. Use the existing theme/table-width controls for presentation corrections.
    Changes invalidate old review evidence. Optionally select **View current HTML
    (opens a new tab)**; **PDF unavailable** is expected and not a blocker.

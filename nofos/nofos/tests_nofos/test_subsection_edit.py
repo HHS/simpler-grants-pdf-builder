@@ -446,6 +446,17 @@ class SubsectionCalloutRenderingTests(TestCase):
         )
         self.assertContains(response, "callout-box page-break-before")
 
+    def test_compact_callouts_use_the_compact_right_column_class(self):
+        self.section.html_class = "section--callouts-compact"
+        self.section.save(update_fields=["html_class"])
+
+        response = self.rendered_nofo()
+
+        self.assertContains(
+            response,
+            "section--content--right-col section--content--right-col--compact",
+        )
+
     def test_recognized_step_one_callout_renders_once_inline_in_landscape(self):
         self.nofo.theme = "landscape-cdc-blue"
         self.nofo.save()

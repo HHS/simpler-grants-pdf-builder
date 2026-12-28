@@ -49,3 +49,29 @@ is provided by the real base stylesheet and Prince's pagination.
 ![Increased separation within a page](mid-page.png)
 
 ![Automatic page break without added heading margin](page-start.png)
+
+## Follow-up check for the first H3 after body text
+
+On December 14, 2026, we compared upstream `0d1b34db` with
+`codex/first-h3-spacing` as a follow-up to [#1034](https://github.com/HHS/simpler-grants-pdf-builder/pull/1034).
+
+A manual design and quality review of recent NOFOs surfaced tight spacing
+above “Agency Priorities.” The reviewer conducted this check independently of any OpDiv assignment.
+The original mid-page fixture already had an earlier H3, so it missed the
+first-of-type exception. The final example now covers an H5 and a paragraph
+followed by the first H3 and its H4.
+
+In a synthetic ACF portrait example using Chromium print styles, the gap
+between the paragraph and H3 boxes grew from 5px to 28px. The H4 kept its
+12px top margin. The first direct H3 also gets 28px after a list, table,
+or callout. An opening H3, a first H3 immediately after an H2, and nested
+first H3s kept their zero top margins. This follow-up did not rerun Prince
+or the production PDF service.
+
+### Before
+
+![First H3 close to the statutory citation](first-h3-before.png)
+
+### After
+
+![First H3 separated from the statutory citation](first-h3-after.png)

@@ -38,7 +38,7 @@
     rather than a bare ampersand - same as the dashboard's own heading.
     ({# #} is single-line only; spanning lines with it prints the text.)
   {% endcomment %}
-  {% include "includes/page_heading.html" with title="Import errors" back_text="Back to usage &amp; quality metrics" back_href=metrics_href only %}
+  {% include "includes/page_heading.html" with eyebrow="Reports" title="Import errors" back_text="Back to usage &amp; quality metrics" back_href=metrics_href only %}
 
   <div class="usa-prose margin-top-2">
     <p>
@@ -48,7 +48,7 @@
     </p>
   </div>
 
-  {% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group hint="Selecting an OpDiv updates all import errors on this page." only %}
+  {% include "nofos/includes/metrics_opdiv_filter.html" with opdiv_choices=opdiv_choices selected_group=selected_group selected_group_label=selected_group_label metrics_scope_locked=metrics_scope_locked hint="Selecting an OpDiv updates all import errors on this page." only %}
 
   <div id="metrics-errors-results" class="margin-top-4">
     {% include "nofos/includes/builder_metrics_import_errors_results.html" %}

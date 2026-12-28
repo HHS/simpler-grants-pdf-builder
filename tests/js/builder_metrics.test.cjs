@@ -8,11 +8,13 @@ const template = readFileSync(join(__dirname,
   '../../nofos/nofos/templates/nofos/builder_metrics.html'), 'utf8');
 const source = template.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function render(values, disclosures = [], events = {}, extra = {}, elements = {}) {
+function render(values, disclosures = [], events = {}, extra = {}, elements = {}, absentMetrics = []) {
   const cards = [];
   const raw = { months: values.map((_, i) => `Month ${i + 1}`), ...extra };
   for (const key of ['totalUsers', 'activeUsers', 'nofosCreated',
-    'timeToPdfHours', 'errorRatePct', 'avgWarnings', 'wordDownloads']) raw[key] = values;
+    'timeToPdfHours', 'errorRatePct', 'avgWarnings', 'wordDownloads']) {
+    if (!absentMetrics.includes(key)) raw[key] = values;
+  }
   const document = {
     getElementById(id) {
       if (id === 'metrics-data') return { textContent: JSON.stringify(raw) };
@@ -118,6 +120,13 @@ test('the Word downloads card links to its page only when given a URL', () => {
   for (const card of render([1, 2])) {
     assert.doesNotMatch(card, /Review Word downloads/);
   }
+});
+
+test('a scoped dashboard omits the unavailable Word downloads metric', () => {
+  const cards = render([1, 2], [], {}, {}, {}, ['wordDownloads']);
+
+  assert.equal(cards.length, 6);
+  assert.ok(cards.every(card => !card.includes('Word downloads')));
 });
 
 test('the related-links Word downloads link follows the selected OpDiv', () => {

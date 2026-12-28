@@ -64,6 +64,10 @@ class CandidateToolTests(TestCase):
     def test_read_capabilities_and_revision_checked_operation(self):
         data = self.call().json()
         self.assertEqual(data["candidate_id"], str(self.run.pk))
+        self.assertIn(
+            {"section": "Step 1: Review the Opportunity", "label": "Review"},
+            data["navigation"],
+        )
         self.assertEqual(data["revision"], host.review_artifact(self.run)[0])
         catalog = self.call("capabilities").json()
         self.assertEqual(
@@ -75,6 +79,7 @@ class CandidateToolTests(TestCase):
         command = self.command(self.run)
         response = self.call("operation", method="post", body=json.dumps(command))
         self.assertEqual(response.status_code, 200)
+        self.assertNotIn("navigation", response.json())
         self.assertNotEqual(response.json()["revision"], data["revision"])
         self.assertEqual(
             self.call("operation", method="post", body=json.dumps(command)).status_code,
@@ -94,6 +99,90 @@ class CandidateToolTests(TestCase):
         self.assertNotIn(self.token.encode(), response.content)
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+
+    def test_read_shares_heading_and_endnote_diagnostics_without_editing(self):
+        with patch(
+            "nofos.design_pilot_review.find_incorrectly_nested_heading_levels",
+            return_value=[{"error": "Skipped heading"}],
+        ), patch(
+            "nofos.design_pilot_review.find_endnote_issues", side_effect=ValueError
+        ):
+            findings = self.call().json()["structure_findings"]
+        self.assertIn("Skipped heading", [item["evidence"] for item in findings])
+        self.assertIn(
+            ("endnotes", "not_assessed"),
+            [(item["id"], item["status"]) for item in findings],
+        )
+        self.run.refresh_from_db()
+        self.assertEqual(self.run.sequence, 0)
+
+    def test_read_reports_broken_fragments_without_suggesting_or_changing_content(self):
+        self.assertEqual(self.call().json()["broken_internal_links"], [])
+        # Seed saved Markdown at the snapshot boundary, independent of which
+        # Word import helper created the draft. Later reads use the real check.
+        body = (
+            '<span id="known-heading"></span>\n\n'
+            "[Valid](#known-heading) and [Missing](#missing-heading). "
+            "[Web](https://example.com) [Email](mailto:a@example.com) "
+            "[Empty](about:blank) [Other NOFO](/nofos/somewhere/)."
+        )
+        snapshot = host.content_snapshot
+        seeded = None
+
+        def snapshot_with_links(nofo, **kwargs):
+            nonlocal seeded
+            if seeded is None:
+                seeded = next(
+                    sub
+                    for section in nofo.sections.order_by("order")
+                    for sub in section.subsections.order_by("order")
+                    if sub.name and sub.html_id
+                )
+                seeded.body = body
+                seeded.save()
+            return snapshot(nofo, **kwargs)
+
+        with patch.object(host, "content_snapshot", side_effect=snapshot_with_links):
+            self.run = host.import_candidate(self.other, self.upload())
+        self.token, _ = tools.issue_access(self.other, self.run.pk)
+        subsection = seeded
+        frozen_content = self.run.content_json
+        response = self.call()
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            response.json()["broken_internal_links"],
+            [
+                {
+                    "section_id": str(subsection.section_id),
+                    "subsection_id": str(subsection.pk),
+                    "subsection_name": subsection.name,
+                    "subsection_html_id": subsection.html_id,
+                    "link_text": "Missing",
+                    "destination": "#missing-heading",
+                }
+            ],
+        )
+        command = self.command(self.run)
+        command.update(
+            expected_revision=response.json()["revision"],
+            operation="repair_internal_link",
+            value=f"#{subsection.html_id}",
+        )
+        self.assertEqual(
+            self.call("operation", method="post", body=json.dumps(command)).status_code,
+            409,
+        )
+        self.run.refresh_from_db()
+        subsection.refresh_from_db()
+        self.assertEqual(subsection.body, body)
+        self.assertEqual(self.run.content_json, frozen_content)
+        self.assertEqual(self.run.sequence, 0)
+
+    def test_link_diagnostic_failure_is_not_reported_as_no_broken_links(self):
+        with patch.object(tools, "find_broken_links", side_effect=ValueError):
+            response = self.call()
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["broken_internal_links"])
 
     def test_capabilities_and_writes_follow_owner_not_cookies_or_source_opdiv(self):
         self.other.group = "cdc"
@@ -306,7 +395,7 @@ class CandidateToolTests(TestCase):
         real_render = host._safe_document
         count = 0
 
-        def fail_second(nofo):
+        def fail_second(nofo, **kwargs):
             nonlocal count
             count += 1
             if count > 1:

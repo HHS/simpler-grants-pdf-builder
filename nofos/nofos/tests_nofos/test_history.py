@@ -1,3 +1,6 @@
+import json
+
+from constance.test import override_config
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
@@ -5,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from easyaudit.models import CRUDEvent
 
-from nofos.audits import remove_model_from_description
+from nofos.audits import annotate_removed_users, remove_model_from_description
 
 from ..models import Nofo, Section, Subsection
 
@@ -48,6 +51,83 @@ class NofoHistoryViewTests(TestCase):
         self.nofo_content_type = ContentType.objects.get_for_model(Nofo)
         self.section_content_type = ContentType.objects.get_for_model(Section)
         self.subsection_content_type = ContentType.objects.get_for_model(Subsection)
+
+    def _history_event(self, user=None, key=""):
+        return CRUDEvent.objects.create(
+            event_type=CRUDEvent.CREATE,
+            object_id=self.nofo.id,
+            content_type=self.nofo_content_type,
+            object_repr=str(self.nofo),
+            user=user,
+            user_pk_as_string=str(user.pk) if user else key,
+        )
+
+    def test_history_user_states_with_both_readers(self):
+        former = User.objects.create(
+            email="former@example.org", full_name="Private Name"
+        )
+        self._history_event(self.user)
+        self._history_event(former)
+        self._history_event(key="999999")
+        self._history_event()
+        with self.captureOnCommitCallbacks(execute=True):
+            former.delete()
+        url = reverse("nofos:nofo_history", args=[self.nofo.id])
+        for indexed in (False, True):
+            with self.subTest(indexed=indexed), override_config(
+                DOCUMENT_HISTORY_INDEX_ENABLED=indexed
+            ):
+                response = self.client.get(url)
+                self.assertContains(response, "<td>test@example.com</td>", html=True)
+                self.assertContains(
+                    response,
+                    "<td>former@example.org <em>(User removed)</em></td>",
+                    html=True,
+                )
+                self.assertContains(
+                    response, "<td><em>User removed</em></td>", html=True
+                )
+                self.assertContains(
+                    response, "<td><em>User unavailable</em></td>", html=True
+                )
+                self.assertNotContains(response, "Private Name")
+
+    def test_recovery_rejects_bad_or_ambiguous_deletions_in_one_query(self):
+        user_type = ContentType.objects.get_for_model(User)
+        rows = []
+
+        def snapshot(pk, email):
+            return json.dumps(
+                [{"model": "users.bloomuser", "pk": pk, "fields": {"email": email}}]
+            )
+
+        for key, payload in [
+            ("41", "bad data"),
+            ("42", snapshot(43, "wrong@example.org")),
+            ("43", snapshot(43, "invalid")),
+            ("44", snapshot(44, "ambiguous@example.org")),
+            ("45", snapshot(45, "earlier@example.org")),
+        ]:
+            event = self._history_event(key=key)
+            rows.append({"raw_event": event, "timestamp": event.datetime})
+            for _ in range(2 if key == "44" else 1):
+                deletion = CRUDEvent.objects.create(
+                    event_type=CRUDEvent.DELETE,
+                    content_type=user_type,
+                    object_id=key,
+                    object_json_repr=payload,
+                    object_repr="unsafe@example.org",
+                    user=self.user,
+                )
+                if key == "45":
+                    rows[-1]["timestamp"] = deletion.datetime + timezone.timedelta(
+                        days=1
+                    )
+        with self.assertNumQueries(1):
+            annotate_removed_users(rows)
+        for row in rows:
+            self.assertTrue(row["user_removed"])
+            self.assertIsNone(row.get("removed_user_email"))
 
     def test_history_view_shows_regular_crud_events(self):
         """Test that history view shows regular CRUD events"""

@@ -1,3 +1,4 @@
+{% if comparison_link or readability_metrics_enabled or central_metrics_available %}
 <nav class="metrics-other-pages {% if comparison_link %}margin-y-3{% else %}margin-bottom-3{% endif %}" aria-label="{% if comparison_link %}Related metrics pages{% else %}Other metrics pages{% endif %}">
   <p class="margin-y-0">
     {% if comparison_link %}
@@ -5,11 +6,16 @@
     {% else %}
     {% if readability_metrics_enabled %}
     <a href="{% url 'nofos:builder_metrics_readability_scores' %}">Readability metrics</a>
+    {% if central_metrics_available %}
     <span aria-hidden="true"> | </span>
     {% endif %}
+    {% endif %}
+    {% if central_metrics_available %}
     <a href="{% url 'nofos:builder_metrics_readability_pilot' %}">Readability Checker usage</a>
     <span aria-hidden="true"> | </span>
     <a id="metrics-word-downloads-link" href="{% url 'nofos:builder_metrics_word_downloads' %}?group={{ selected_group|default:'all' }}">Word downloads</a>
     {% endif %}
+    {% endif %}
   </p>
 </nav>
+{% endif %}

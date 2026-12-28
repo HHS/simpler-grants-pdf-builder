@@ -23,6 +23,13 @@ To create a local admin account, run `poetry run python manage.py createsuperuse
 
 To run the pre-commit checks across the repository, run `poetry run pre-commit run --all-files` from the repository root. See [Updating Python dependencies](UPDATING_PYTHON_DEPENDENCIES.md) for package and Python version changes.
 
+### Dependencies for local Word design
+
+For [local Word design](design-pilot/DESIGN_PILOT_LOCAL_HOST.md#start-from-word-in-codex-or-claude-code),
+run `poetry install` from a clean checkout. Do not copy the example dotenv
+file, run migrations, or start the main development server for this workflow.
+The design launcher creates its own local database and server.
+
 ## Build and run with Docker
 
 This setup is for a quick local test. The `--rm` flag removes the container and its SQLite database when it stops, including any users and NOFOs created during the session. Use the [Poetry setup](#run-with-poetry) to keep your local data between sessions.

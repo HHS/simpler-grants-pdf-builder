@@ -335,6 +335,16 @@ class Nofo(BaseNofo):
         help_text="The official opportunity number for this NOFO.",
     )
 
+    related_opportunities = models.TextField(
+        "Related opportunity numbers",
+        blank=True,
+        help_text="Related opportunity numbers or titles shown with this NOFO on the cover page.",
+    )
+
+    # Existing records are backfilled as False by the migration. New records
+    # receive the model default and can optionally provide this cover metadata.
+    related_opportunities_enabled = models.BooleanField(default=True)
+
     assistance_listing_number = models.CharField(
         "Assistance listing number",
         max_length=6,
@@ -857,7 +867,7 @@ class Section(BaseSection):
 
     @property
     def document_id(self):
-        return self.nofo.id
+        return self.nofo_id
 
     @property
     def subsections(self):

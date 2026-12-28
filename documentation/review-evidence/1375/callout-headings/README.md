@@ -1,6 +1,8 @@
 # Basic information callout headings
 
-This import change is eligible for the evaluation in #1375. This record captures a single implementation run with a synthetic example and carries no paired score.
+[Evidence index](../README.md)
+
+This record covers the single implementation run merged in [#1406](https://github.com/HHS/simpler-grants-pdf-builder/pull/1406). The [separate paired replay](paired-run.md) was excluded from the 12 scored pairs.
 
 ## Expected behavior
 

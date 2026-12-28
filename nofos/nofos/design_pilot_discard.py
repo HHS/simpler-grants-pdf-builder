@@ -1,4 +1,4 @@
-"""Guarded removal of one unaccepted synthetic candidate in the local database."""
+"""Guarded removal of one unaccepted candidate in the local database."""
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
