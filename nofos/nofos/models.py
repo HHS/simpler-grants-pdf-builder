@@ -1701,6 +1701,7 @@ class MetricsActor(models.Model):
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
     )
     joined_at = models.DateTimeField(db_index=True)
+    last_edited_at = models.DateTimeField(null=True, editable=False)
     included = models.BooleanField()
     group = models.CharField(
         max_length=16, blank=True, default="", db_index=True, editable=False

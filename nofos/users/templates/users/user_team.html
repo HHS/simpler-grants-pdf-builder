@@ -15,7 +15,7 @@
   {% include "includes/page_heading.html" with title="All users" back_text="Your account" back_href=back_href only %}
 
   {% if team_users %}
-    <div class="usa-table-container">
+    <div class="usa-table-container overflow-auto" tabindex="0" role="region" aria-label="All users">
       <table class="usa-table usa-table--borderless usa-table--sortable width-full">
         <caption>
           All users in the NOFO Builder
@@ -28,6 +28,7 @@
               <th data-sortable scope="col" role="columnheader">Group</th>
             {% endif %}
             <th data-sortable scope="col" role="columnheader">Last sign-in</th>
+            <th data-sortable scope="col" role="columnheader">Last edited</th>
             {% if request.user.is_superuser %}
               <th scope="col">Superuser</th>
             {% endif %}
@@ -70,6 +71,17 @@
                   {% else %}
                     <span class="usa-sr-only">Never logged in</span>
                     <span aria-hidden="true">—</span>
+                  {% endif %}
+                </td>
+                <td data-sort-value="{% if team_user.last_edited %}{{ team_user.last_edited|date:"YmdHi" }}{% else %}0{% endif %}">
+                  {% if team_user.last_edited %}
+                    {% if team_user.last_edited|date:"Y" == current_year %}
+                      {{ team_user.last_edited|date:"j M" }}
+                    {% else %}
+                      {{ team_user.last_edited|date:"M Y" }}
+                    {% endif %}
+                  {% else %}
+                    No edits recorded
                   {% endif %}
                 </td>
                 {% if request.user.is_superuser %}

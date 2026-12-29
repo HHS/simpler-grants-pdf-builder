@@ -15,6 +15,7 @@ from django.utils import timezone
 from easyaudit.models import CRUDEvent
 from users.models import BloomUser
 
+from .last_edited import record_edit
 from .metrics_active_time import (
     check_event_after_commit,
     recalculate_after_commit,
@@ -84,6 +85,7 @@ def record_activity(sender, instance, created, raw, using, **kwargs):
         return
     if instance.user_id:
         user = BloomUser.objects.using(using).get(pk=instance.user_id)
+        record_edit(instance, using)
         if user.group not in EXCLUDED_GROUPS:
             month = timezone.localtime(instance.datetime).date().replace(day=1)
             _, created = MetricsActivity.objects.using(using).get_or_create(
