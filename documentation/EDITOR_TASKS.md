@@ -1200,6 +1200,10 @@ metrics for the original NOFO.
 **Already have a saved NOFO?** If enabled, select **Export Word doc** and
 then **Download for Clearance**. This uses your saved revision, not a new upload.
 
+In either workflow, the clearance summary names any subsection kept because
+only part of it matched standard language. Review the full text, including
+local instructions. The notice alone does not mean the wording changed.
+
 In either workflow, **This NOFO appears to use an earlier template** is a
 reminder, not a download restriction. Look for **Template review recommended**
 in the clearance summary, even if no sections were flagged. Review changed,

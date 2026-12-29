@@ -1027,7 +1027,9 @@ shows readability metrics, any import warnings, then standard HHS language
 findings. If any metric is unavailable, replace the table with a USWDS
 warning titled **Readability metrics unavailable**. Keep the action available
 and refer to **View HTML** in dev. The exported summary uses a short notice
-in place of the table. For identified earlier templates, place the [shared nonblocking
+in place of the table. Repeat the same explanation for retained subsections
+in upload results and both clearance summaries. Keep upload-specific warnings
+off the saved NOFO export page. For identified earlier templates, place the [shared nonblocking
 alert](../nofos/nofos/templates/nofos/includes/clearance_template_warning.html)
 before those findings and outside the Word download target on the saved
 export page when clearance is enabled. Use `maxw-tablet` for the summary and `font-heading-lg margin-top-4 margin-bottom-2`

@@ -445,7 +445,7 @@ def clearance_context(nofo, *, upload=False):
     # Recheck current wording even if import-time tagging was off or is stale.
     prefetch_related_objects([nofo], "sections__subsections")
     refresh_policy_language_tags(nofo)
-    warnings = _retain_uncertain_subsections(nofo) if upload else []
+    warnings = _retain_uncertain_subsections(nofo, upload=upload)
     summary = get_policy_language_export_summary(nofo)
     metrics = _clearance_metrics(nofo)
     return {
@@ -495,8 +495,8 @@ def _basic_information_repeated_in_copy(nofo, body):
     return True
 
 
-def _retain_uncertain_subsections(nofo):
-    """Narrow omissions on the refreshed, prefetched upload only, before counting."""
+def _retain_uncertain_subsections(nofo, *, upload):
+    """Keep partial matches visible in both clearance copies before counting."""
     warnings = []
     for section in nofo.sections.all():
         for subsection in section.subsections.all():
@@ -506,11 +506,15 @@ def _retain_uncertain_subsections(nofo):
                 (subsection.body or "").strip()
                 and (subsection.name or "").lower() == "basic information"
                 and subsection == nofo.get_first_subsection()
-                and not _basic_information_repeated_in_copy(nofo, subsection.body)
             ):
-                raise ValidationError(
-                    "Unrendered Basic information body", code="partial_omission"
-                )
+                if upload and not _basic_information_repeated_in_copy(
+                    nofo, subsection.body
+                ):
+                    raise ValidationError(
+                        "Unrendered Basic information body", code="partial_omission"
+                    )
+                # Rebuilt fields cannot carry a retained-body notice.
+                continue
             if subsection.policy_language_status != "intact":
                 continue
             slot = subsection.policy_language_slot

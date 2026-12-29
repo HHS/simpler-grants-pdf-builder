@@ -35,7 +35,7 @@ class ClearanceOmissionTests(TestCase):
     def prepare(self):
         prefetch_related_objects([self.nofo], "sections__subsections")
         refresh_policy_language_tags(self.nofo)
-        warnings = _retain_uncertain_subsections(self.nofo)
+        warnings = _retain_uncertain_subsections(self.nofo, upload=True)
         summary = get_policy_language_export_summary(self.nofo)
         self.assertEqual(summary["missing_slots"], [])
         html = render_to_string(

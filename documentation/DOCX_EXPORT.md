@@ -28,9 +28,12 @@ package. The public FY27 data module is empty. Confirm approved references
 in the target database. Production blocks demo references (`DEMO-`),
 including a mix of demo and real data. Confirm the reference set with its
 owner rather than deleting records to bypass the check. Only a fixed whole-subsection match permits omission, even if the same
-slot has other variants. For phrase or placeholder matches, keep the full
-subsection, identify it in both summaries and exclude it from the omission
-count. Stop if the template cannot preserve that body.
+slot has other variants. When only a phrase or placeholder
+matches, keep the full subsection and exclude it from the omission count.
+Both clearance summaries name the subsection and explain why it was kept.
+Use **Items to review** for saved copies and upload results, and **Check
+against the original Word document** in the uploaded copy. Uploads still
+stop if the template cannot preserve the body.
 
 For both saved and uploaded NOFOs, use the importer's recorded introductory
 page family, not the file source or year. Only an identified **Before you

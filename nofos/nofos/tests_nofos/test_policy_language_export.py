@@ -309,8 +309,16 @@ class WordClearanceWorkflowTests(TestCase):
             status_code=503,
         )
 
-    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
-    def test_partial_references_cannot_hide_program_sentences(self):
+    @override_config(
+        HHS_NOFO_CLEARANCE_PILOT_ENABLED=True, HHS_NOFO_POLICY_EXPORT_ENABLED=True
+    )
+    def test_partial_matches_have_the_same_notice_in_both_clearance_copies(self):
+        self.client.post(reverse("nofos:nofo_import"), {"nofo-import": self.upload()})
+        url = reverse("nofos:nofo_export", args=[Nofo.objects.get().pk])
+        notice = (
+            "Review “Application review”. We kept the full subsection because it may "
+            "include program text alongside standard HHS language."
+        )
         slot = PolicyLanguageSlot.objects.get(name="Application review")
         first_sentence = self.intact.split(". ")[0] + "."
         for scope, reference in [
@@ -322,15 +330,26 @@ class WordClearanceWorkflowTests(TestCase):
                 slot.save()
                 slot.variants.update(canonical_text=reference)
                 result = self.client.post(self.url, {"nofo-import": self.upload()})
-                self.assertContains(result, "Review “Application review”")
-                self.assertEqual(
-                    result.context["clearance_summary"]["stripped_count"], 0
-                )
-                copy = self.client.post(
+                self.assertContains(result, notice, count=1)
+                upload = self.client.post(
                     self.url, {"report": result.context["report_token"]}
                 )
-                self.assertContains(copy, self.intact)
-                self.assertContains(copy, "Review “Application review”")
+                saved = self.client.get(url, {"policy_stripped": "1"})
+                for copy in (saved, upload):
+                    self.assertContains(copy, self.intact)
+                    summary = BeautifulSoup(copy.content, "html.parser").select_one(
+                        ".clearance-summary"
+                    )
+                    self.assertEqual(summary.get_text().count(notice), 1)
+                    self.assertIn("0 sections matched", " ".join(summary.text.split()))
+                self.assertNotContains(
+                    saved, "Check against the original Word document"
+                )
+                self.assertNotContains(self.client.get(url), notice)
+                for page in (result, saved):
+                    summary = page.context["clearance_summary"]
+                    self.assertNotIn(slot, summary["missing_slots"])
+                    self.assertNotIn(slot.name, [s.name for s in summary["flagged"]])
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_prepared_copy_requires_current_access_and_same_login(self):
