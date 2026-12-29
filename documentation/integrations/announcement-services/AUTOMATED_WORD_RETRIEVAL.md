@@ -223,6 +223,12 @@ deployed access or approval to copy real files out of the AWS environment.
 
 ### Manual DEV receipt check (#1302)
 
+Merge and deploy the Builder command to DEV first. Infrastructure maintainers
+then merge [SGG #13986](https://github.com/HHS/simpler-grants-gov/pull/13986)
+with verification off. Neither merge runs the check. Follow the
+[operator runbook](https://github.com/HHS/simpler-grants-gov/blob/main/documentation/infra/nofo-as-dev-verification.md)
+for the separate reviewed opt-in, manual dispatch and rollback.
+
 This task verifies the bytes of **one approved synthetic Word fixture**, not
 an import. It is not the scheduled job. No database, web application secrets,
 bucket listing, result upload or delete permission is needed.
@@ -238,8 +244,9 @@ bucket listing, result upload or delete permission is needed.
    no subfolders), `etag` (32 hex digits without quotes, optionally followed
    by a multipart suffix such as `-2`) and `sha256` (64 lowercase hex digits).
    Never include the values in a ticket, workflow input or command line.
-3. From the deployed Builder image run
-   `poetry run python nofos/manage.py verify_as_word_retrieval` **once**.
+3. The authorized DEV operator dispatches **Verify one Announcement Services
+   Word delivery - dev** on main once. The task runs
+   `poetry run python nofos/manage.py verify_as_word_retrieval`.
    The command uses container credentials and a conditional GET. It checks the
    response ETag, length and digest, using Builder's existing 15 MiB Word upload
    bound for this check only. It neither parses the file nor prints identifiers.
@@ -248,6 +255,24 @@ bucket listing, result upload or delete permission is needed.
    failure stop and reconcile the source, task configuration and permissions
    privately. Never retry with an unpinned read or switch to an operator's
    credentials. Remove the temporary access after the approved check.
+
+### Check Word structure separately
+
+Confirm with the source owner which versions and structural differences to
+expect. Check the notification's file name and version against that agreement.
+For each version, obtain a separately approved, non-sensitive test copy
+through the agreed private channel and compare its SHA-256 with the source
+owner's digest. The retrieval task does not supply or retain this copy.
+
+In an approved test workspace, [import each copy as a new NOFO](../../EDITOR_TASKS.md#task-import-word).
+This step saves a test draft. Do not re-import over a designer's work.
+Compare the opportunity number, section order, headings, lists, tables and
+conversion warnings with each original. Check that the expected differences
+between versions survived. Follow the agreed cleanup procedure for the drafts.
+
+Report access, naming/version and Word structure separately for each version.
+Mark any untested item as pending. A successful read of one object says
+nothing about a second version, and a manual import does not prove delivery.
 
 ## Where the bytes live
 
