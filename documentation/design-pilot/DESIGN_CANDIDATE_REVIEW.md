@@ -14,7 +14,7 @@ and quoted instructions remain escaped data. A link alone grants no access.
 
 The report reuses Builder's existing offline heading, internal-link and endnote
 diagnostics and missing-metadata helper. No external-link requests or new model
-assessment are added. Findings record a stable pilot rule, local finding ID,
+assessment are added. Findings record a stable design rule, local finding ID,
 target, evidence, status, severity and next step; section findings link to the
 affected read-only section. A pass describes only that diagnostic's scope.
 Unsupported diagnostic input becomes blocking/not assessed, not a pass.
@@ -29,15 +29,13 @@ No converted elements is informational/not assessed, not proof of source absence
 Exact stored-source and imported-record checks reuse the host's integrity guard.
 They do not prove source-to-import fidelity. Source-to-import reconciliation and
 complete asset/link verification are explicitly not assessed and remain blocking.
-No current candidate is called ready for acceptance just because its diagnostics
-are clean. The available state is **Ready for review**, with import processing
-complete, no model run and no production NOFO. Later processing/acceptance states
-must be connected to real services rather than simulated here.
+**Ready for review** means import processing is complete. Review the findings
+and compare the source with the imported content before relying on the draft.
 
 **View current HTML (opens a new tab)** remains optional and revision-bound.
 **PDF unavailable** is disabled because DocRaptor stays disabled in lower
 environments. Missing PDF pagination evidence is an informational capability
-limit, not an acceptance blocker or reason to enable a local renderer.
+limit. Check the final PDF in the receiving Builder.
 
 ## Human warning acknowledgment
 
@@ -74,8 +72,6 @@ attribution for all presentation edits remain follow-up work.
 
 The private scratch database retains source bytes and acknowledgment records;
 this is not a new retention/deletion policy or real-data approval. Diagnostics
-are rerun synchronously; historical rendered artifacts are not archived. This
-slice does not close #1148: acceptance/rejection services, complete technical
-verification, content corrections, remaining state transitions and their full
-walkthroughs remain outstanding. #1149 owns acceptance/transfer and #1150 owns
-confirmed discard. No live operation or new provider is authorized by these tests.
+are rerun synchronously; historical rendered artifacts are not archived.
+See [local acceptance and discard](DESIGN_PILOT_LOCAL_HOST.md) for separate
+owner actions. Neither is required to [import Word and settings](DESIGN_HANDOFF.md).

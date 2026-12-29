@@ -1,15 +1,20 @@
-# Human-initiated design pilot boundary
+<a id="human-initiated-design-pilot-boundary"></a>
 
-## December 2026: Word plus settings for the editable-draft pilot
+# AI-assisted NOFO design
 
-Proposed in #1520 for #902 and #1145. This changes the delivery decision,
-not operating approval. The October proof below described accepting a local
-candidate and transferring that exact record. For this pilot **the result
-is an editable draft, not an accepted design**. The authorized human chooses
-whether to create it in the receiving Builder. Local acceptance remains a
-separate local record, neither a prerequisite nor proof of receiving approval.
+<a id="december-2026-word-plus-settings-for-the-editable-draft-pilot"></a>
 
-Why: copying a whole draft required the receiver to interpret exported HTML
+## December 2026: Import Word and design settings as an editable draft
+
+Implemented in [#1520](https://github.com/HHS/simpler-grants-pdf-builder/pull/1520) for #902 and #1145.
+The October proposal called for transferring an accepted local candidate.
+An authorized user now imports the Word file from the final local import
+with its matching settings to create **an editable draft**. Use the verified
+copy if the agent made formatting corrections. Otherwise use the supplied
+file, including for settings-only requests. Local acceptance is optional.
+It does not approve the draft or authorize use of a document or environment.
+
+Copying a whole draft required the receiver to interpret exported HTML
 even when its own Word importer had produced it. Reusing the normal importer
 keeps Word authoritative for content. The tradeoff is that the operator needs
 both files and may need to rerun the design after import behavior changes.
@@ -17,22 +22,26 @@ both files and may need to rerun the design after import behavior changes.
 ```mermaid
 flowchart TD
     W[Original Word file] --> L[Local Builder and design agent]
-    L -. Optional HTML review and revisions .-> L
-    L --> S[Save presentation settings]
-    W --> I[Human selects both files in Import NOFO]
-    S --> I
+    L --> Q{Correct Word formatting?}
+    Q -->|Yes| V[Verify a fresh import of the corrected copy]
+    Q -->|No or settings only| O[Keep the supplied Word file]
+    V --> F[Export matching settings]
+    O --> F
+    F -. Optional HTML review and revisions .-> L
+    F --> I[Human selects the matching Word file and JSON in Import NOFO]
     I --> C{Source, fresh import and design targets match?}
     C -->|No| R[No draft. Check file pair and receiving release]
     R --> L
     C -->|Yes| D[Apply settings and save editable draft together]
-    D --> H[Human reviews metadata, warnings, links and final PDF]
+    D --> H[Review metadata and warnings, finish edits and check links]
+    H --> P[Check pagination and review the final PDF]
 ```
 
 The receiver checks the Word digest and imported-content fingerprint,
 matches targets by unique imported anchors, and rebuilds supported styles.
 Theme, text cover, table width, page breaks, callouts and scoped layout rules
 (including supported table borders) can travel. No raw HTML, CSS, bundled
-cover images or link edits travel. Fingerprints detect mismatches, not
+cover images or link edits travel in the settings JSON. Fingerprints detect mismatches, not
 authorship. A repeat import is not a retry of a signed acceptance.
 Under #1509 a file may identify one broken fragment and suggest a heading.
 This is not an edit or an approval. Only the receiving human can apply the
@@ -86,7 +95,7 @@ No option removes the need for human review, version binding or operating rules.
 
 The [October diagram](https://github.com/HHS/simpler-grants-pdf-builder/blob/85f52d980dbb3e0a51ef77208e7ffa8429aad372/documentation/adr/2026-10-20-agent-design-pilot-boundary.md#proposed-data-flow)
 describes the earlier trusted-transfer proposal. The diagram above replaces
-it for the editable-draft pilot. Announcement Services delivery remains
+it for editable drafts. Announcement Services delivery remains
 separate under #950.
 
 ## Minimum capability boundary
