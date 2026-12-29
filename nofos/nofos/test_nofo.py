@@ -6084,6 +6084,19 @@ class CombineLinksTestCase(TestCase):
 
 
 class TestDecomposeEmptyTags(TestCase):
+    def test_only_referenced_bookmarks_keep_otherwise_empty_paragraphs(self):
+        soup = BeautifulSoup(
+            '<body><p><a href="#keep">Details</a><a href="#duplicate">More</a></p>'
+            '<p><a id="unused"></a></p><p><a id="duplicate"></a></p>'
+            '<p><a id="duplicate"><a id="keep"></a></a></p></body>',
+            "html.parser",
+        )
+        decompose_empty_tags(soup)
+        self.assertEqual(len(soup.find_all("p")), 2)
+        self.assertIsNone(soup.find(id="unused"))
+        self.assertIsNone(soup.find(id="duplicate"))
+        self.assertIsNotNone(soup.find(id="keep"))
+
     def test_remove_empty_tags(self):
         html = "<body><div></div><p>  </p><span>Text</span><br></body>"
         soup = BeautifulSoup(html, "html.parser")

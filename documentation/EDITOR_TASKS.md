@@ -193,6 +193,9 @@ is needed, contact the SimplerNOFOs team.
   from already saved NOFOs automatically.
 - Import repairs Word email links stored as file paths when the path ends in
   the displayed email address. Other broken links still need review.
+- Builder keeps a linked bookmark even in an otherwise blank final paragraph.
+  Check where the link lands. If it should go to a heading instead, move the
+  bookmark in Word and reimport.
 - If a heading contains a web link, check the paragraph below it after import.
   Builder keeps the heading as plain text and puts the link underneath unless
   the same destination already appears in that heading’s body.

@@ -641,6 +641,7 @@ The example that prompted this document: detecting a footnote/endnote list and f
 - **Trigger:** A direct child of `<body>`, or any `<li>`/`<p>`, with no text and no `<img>` descendant (and not `<br>`/`<hr>`/`<img>`) — commonly junk left over from PDF-sourced or heavily-edited Word documents.
 - **Action:** Decomposed (removed entirely).
 - **Image exception:** A standalone body-level `<img>` is itself preserved, just like a paragraph-wrapped image. Existing descriptive, intentionally empty, and missing-alt handling remains unchanged (IMPORT-033/IMPORT-034).
+- **Bookmark exception:** Keep a unique, referenced `<a id="…"></a>` in an otherwise empty paragraph so IMPORT-030 can retain the target at its original location, including at the end of the document. Empty paragraphs with only unreferenced or duplicate bookmarks are still removed; missing targets are not created.
 - **Source:** `content_processing.py::decompose_empty_tags`
 - **Status:** active
 
