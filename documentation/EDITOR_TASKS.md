@@ -119,6 +119,15 @@ is needed, contact the SimplerNOFOs team.
 - If you only need readability scores, use the **Readability Checker** link
   above the import field when available. See [Check Word or PDF
   readability](#task-readability-upload).
+- If **Download for Clearance** is available, check its summary against the
+  complete NOFO. For **Possible heading change**, verify the heading and its
+  parent with your policy office. Check flagged wording, list structure and
+  link destinations against the approved source. Correct the NOFO if needed
+  and regenerate the copy. A flag is a request for review, not proof of an error.
+  If only part of a subsection matches, the full text stays in the copy.
+  For an earlier template, check retained text even if the wording looks
+  right: Builder may not be able to confirm its parent heading. If a heading
+  has a warning but no text, check whether the wording was deleted.
 
 
 - New CDC-, FDA-, OASH-, and ONC-group imports start with their agency theme and the **Text only** cover.

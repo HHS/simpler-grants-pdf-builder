@@ -558,7 +558,7 @@ class NoteCalloutReviewFixTests(TestCase):
         )
 
     @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
-    def test_clearance_export_strips_intact_policy_language_notes(self):
+    def test_clearance_export_keeps_notes_with_a_policy_fragment(self):
         slot = PolicyLanguageSlot.objects.create(
             slot_key="TEST-NOTE-SPAN",
             name="Note span",
@@ -574,13 +574,17 @@ class NoteCalloutReviewFixTests(TestCase):
             order=1,
             callout_box=True,
             callout_style="note",
-            body="**Note:** Distinctive policy note text.",
+            body="**Note:** Distinctive policy note text. Include a local budget.",
             policy_language_status="intact",
         )
         url = reverse("nofos:nofo_export", kwargs={"pk": self.nofo.pk})
         stripped = self.client.get(url + "?policy_stripped=1").content.decode()
-        self.assertNotIn("Distinctive policy note text", stripped)
-        self.assertIn("policy-language-stripped-box", stripped)
+        self.assertIn("Distinctive policy note text. Include a local budget.", stripped)
+        self.assertIsNone(
+            BeautifulSoup(stripped, "html.parser").select_one(
+                ".policy-language-stripped-box"
+            )
+        )
         self.assertIn(
             "Distinctive policy note text", self.client.get(url).content.decode()
         )

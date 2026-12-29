@@ -146,6 +146,140 @@ class DetectPolicyLanguageStatusTests(TestCase):
         self.assertEqual(status, "none")
 
 
+class WholePolicyMatchingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.slot = PolicyLanguageSlot.objects.create(
+            slot_key="CHECK",
+            name="Review guide",
+            slot_type="fixed",
+            approved_headings="Guide review\nReview instructions",
+            parent_heading="Step 4",
+        )
+        cls.body = "Read the guide. You must file 15.5% by May 1 under 2 CFR 25."
+        PolicyLanguageVariant.objects.create(slot=cls.slot, canonical_text=cls.body)
+
+    def check(self, body, status, name="Review guide", parent="Step 4"):
+        self.assertEqual(
+            detect_policy_language_status(name, body, parent_heading=parent),
+            (status, self.slot if status != "none" else None),
+        )
+
+    def test_approved_names_still_require_valid_wording(self):
+        for name in ("Review guide", " REVIEW   guide ", "Review instructions"):
+            with self.subTest(name=name):
+                self.check(self.body, "intact", name)
+                self.check(self.body.replace("must", "may"), "may_be_altered", name)
+
+    def test_rename_requires_unique_body_in_expected_context(self):
+        self.check(self.body, "possible_rename", "Other heading")
+        self.check(self.body, "none", parent="Other parent")
+        self.check("Program text", "none", "Other heading")
+        other = PolicyLanguageSlot.objects.create(
+            slot_key="OTHER", name="Other", slot_type="fixed", parent_heading="Step 4"
+        )
+        PolicyLanguageVariant.objects.create(slot=other, canonical_text=self.body)
+        self.assertEqual(
+            detect_policy_language_status(
+                "Unknown", self.body, parent_heading="Step 4"
+            ),
+            ("may_be_altered", None),
+        )
+
+    def test_only_the_matching_revision_controls_scope_and_location(self):
+        old = PolicyLanguageSlot.objects.create(
+            slot_key="CHECK",
+            name="Legacy",
+            slot_type="fixed",
+            is_current=False,
+            match_scope="span_within_subsection",
+        )
+        old.variants.create(canonical_text="Legacy text.")
+        self.check("Intro. Legacy text. Outro.", "matches_prior_version", "Other")
+        old.parent_heading = "Step 2"
+        for prior, current in (
+            ("span_within_subsection", "whole_subsection"),
+            ("whole_subsection", "whole_subsection"),
+            ("whole_subsection", "span_within_subsection"),
+        ):
+            with self.subTest(prior=prior, current=current):
+                old.match_scope = prior
+                old.save()
+                self.slot.match_scope = current
+                self.slot.save()
+                self.check("Legacy text.", "none", "Other")
+                self.assertEqual(
+                    detect_policy_language_status(
+                        "Legacy", "Legacy text.", parent_heading="Step 2"
+                    ),
+                    ("matches_prior_version", old),
+                )
+
+    def test_historical_heading_is_not_an_alias(self):
+        old = PolicyLanguageSlot.objects.create(
+            slot_key="CHECK",
+            name="Earlier heading",
+            slot_type="fixed",
+            is_current=False,
+        )
+        PolicyLanguageVariant.objects.create(slot=old, canonical_text="Old wording.")
+        self.check(self.body, "possible_rename", old.name)
+        self.check("Old wording.", "matches_prior_version", old.name)
+
+    def test_prose(self):
+        for change in (
+            "**guide**.",
+            "*guide*.",
+            "<u>guide</u>.",
+            "guide.\n\n",
+            "guide.<br>",
+        ):
+            with self.subTest(change=change):
+                self.check(self.body.replace("guide.", change), "intact")
+        for before, after in (
+            ("15.5%", "155%"),
+            ("15.5%", "15.5"),
+            ("May 1", "May 2"),
+            ("2 CFR 25", "2 CFR 26"),
+            ("the guide", "the<strong>guide</strong>"),
+            ("guide.", "guide"),
+            ("file", ""),
+            ("file", "also file"),
+        ):
+            with self.subTest(after=after):
+                self.check(self.body.replace(before, after), "may_be_altered")
+
+    def test_links(self):
+        url = "https://example.org/a"
+        linked = self.body.replace("guide", f"[guide]({url})")
+        self.check(linked, "may_be_altered")
+        self.slot.link_policy = "optional"
+        self.slot.save()
+        self.check(linked, "intact")
+        self.check(self.body, "intact")
+        self.slot.link_policy = "required"
+        self.slot.required_link_label = "guide"
+        self.slot.save()
+        self.check(linked, "may_be_altered")
+        self.slot.approved_destination = url
+        self.slot.save()
+        self.check(linked, "intact")
+        self.check(self.body, "may_be_altered")
+        self.check(linked.replace(url, url + "b"), "may_be_altered")
+        self.check(self.body.replace("Read", f"[Read]({url})"), "may_be_altered")
+
+    def test_plain_text_cannot_verify_list_structure(self):
+        self.slot.variants.update(canonical_text="First Second")
+        for body in (
+            "- First\n- Second",
+            "1. First\n2. Second",
+            "- Second\n- First",
+            "- First\n    - Second",
+        ):
+            with self.subTest(body=body):
+                self.check(body, "may_be_altered")
+
+
 class SupersessionVersioningTests(TestCase):
     def test_two_current_rows_for_same_slot_key_violates_constraint(self):
         PolicyLanguageSlot.objects.create(
@@ -340,7 +474,7 @@ class MultipleSlotKeysShareNameTests(TestCase):
             "Cost sharing", "Some entirely different, unrecognized wording."
         )
         self.assertEqual(status, "may_be_altered")
-        self.assertIn(slot, (self.slot_a, self.slot_b))
+        self.assertIsNone(slot)
 
 
 class MissingRequiredSlotsTests(TestCase):
@@ -525,6 +659,7 @@ class PolicyLanguageExportSummaryTests(TestCase):
             slot_type="fixed",
             template_version="v1",
         )
+        matched_slot.variants.create(canonical_text="x")
 
         nofo = Nofo.objects.create(
             title="Summary test",

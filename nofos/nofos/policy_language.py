@@ -4,25 +4,12 @@ Department Governance policy-language detection.
 Tagged as import rule IMPORT-046 in documentation/IMPORT_RULES.md - update
 that entry if you change this file's behavior.
 
-Called once, at import time, from _build_document() in nofo.py - the same
-pass that builds Section/Subsection rows - never at export time. Export
-(a later phase) only consumes the policy_language_status/policy_language_slot
-that got set here; it never re-runs detection itself.
-
-Two chained steps, per the design:
-    1. Alignment - which canonical PolicyLanguageSlot (if any) does a given
-       Subsection correspond to.
-    2. Verification - does the Subsection's content match that slot's
-       canonical text closely enough to call it intact.
-
-Ambiguity rule: a confident non-match (no alignment at all) -> "none", no
-review needed. Anything that aligns to a slot but doesn't cleanly verify as
-intact or as a prior canonical version -> "may_be_altered", never silently
-downgraded to "none" - that would let real policy-language drift through
-undetected.
+Import records the initial status. Clearance export checks again in memory
+against current headings, bodies and references before replacing any text.
 """
 
 import re
+from dataclasses import dataclass
 
 from bs4 import BeautifulSoup
 from martor.utils import markdownify
@@ -54,16 +41,48 @@ def normalize_for_comparison(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
+@dataclass(frozen=True)
+class _Body:
+    text: str
+    links: tuple
+    prose: bool
+
+    def links_match(self, slot):
+        if slot.link_policy == "optional":
+            return True
+        if slot.link_policy == "plain":
+            return not self.links
+        label = normalize_for_comparison(slot.required_link_label)
+        return bool(
+            label
+            and slot.approved_destination
+            and self.text.count(label) == 1
+            and self.links == ((label, slot.approved_destination),)
+        )
+
+
+def _comparison_body(markdown):
+    soup = BeautifulSoup(markdownify(markdown or ""), "html.parser")
+    # Preserve actual text boundaries, including adjacent punctuation. Only
+    # block and line breaks introduce whitespace, never an inline style.
+    for br in soup.find_all("br"):
+        br.replace_with(" ")
+    for paragraph in soup.find_all("p"):
+        paragraph.insert_before(" ")
+        paragraph.insert_after(" ")
+    links = tuple(
+        (normalize_for_comparison(a.get_text()), a.get("href"))
+        for a in soup.find_all("a")
+    )
+    # Plain references cannot establish equivalence of lists, tables,
+    # superscripts, images, etc. Never omit them based on flattened text.
+    allowed = {"p", "strong", "b", "em", "i", "u", "span", "a"}
+    prose = all(tag.name in allowed for tag in soup.find_all(True))
+    return _Body(normalize_for_comparison(soup.get_text()), links, prose)
+
+
 def _subsection_plain_text(raw_markdown_body):
-    """
-    Render a Subsection's stored Markdown body to HTML the same way
-    nofo_compare.py does for cross-version diffing (martor's markdownify
-    renders Markdown -> HTML, despite the name), then strip tags down to
-    plain text for placeholder-pattern matching.
-    """
-    html = markdownify(raw_markdown_body or "")
-    text = BeautifulSoup(html, "html.parser").get_text(" ", strip=True)
-    return normalize_for_comparison(text)
+    return _comparison_body(raw_markdown_body).text
 
 
 def _fixed_span_to_regex(span):
@@ -152,94 +171,99 @@ def get_candidate_slots():
     return grouped
 
 
+def _heading(name):
+    return " ".join((name or "").lower().split())
+
+
+def _approved(slot, name):
+    return name == _heading(slot.name) or any(
+        name == _heading(alias) for alias in slot.approved_headings.splitlines()
+    )
+
+
 def detect_policy_language_status(
-    subsection_name, subsection_body, candidate_slots=None
+    subsection_name, subsection_body, candidate_slots=None, *, parent_heading=""
 ):
-    """
-    Determine the (policy_language_status, matched_slot) for one subsection,
-    given its name and raw Markdown body. Pure function of its inputs so it
-    can run against an in-memory Subsection object before it's saved
-    (see _build_document in nofo.py), not just a persisted one.
-
-    candidate_slots: the dict from get_candidate_slots(), fetched once per
-    import and reused across all subsections in that NOFO rather than
-    re-queried per subsection.
-
-    Returns a (status, slot) tuple. slot is the *current* revision of
-    whatever slot_key matched, if any is current, even when the status is
-    "matches_prior_version" - export-time behavior (e.g. flag_prominently)
-    should reflect the slot as HHS currently defines it, not a stale
-    historical row.
-    """
+    """Align whole provisions before fragments. Never approve by body alone."""
     if candidate_slots is None:
         candidate_slots = get_candidate_slots()
-
-    candidate_text = _subsection_plain_text(subsection_body)
-
-    # Span-scoped slots aren't tied to a heading of their own - they're
-    # fragments embedded inside a differently-named subsection - so they're
-    # checked against every subsection's body regardless of its name. All
-    # versions of a given slot_key are checked together (current first, then
-    # superseded - see _check_slot_versions), not one version at a time:
-    # checking versions independently would let a superseded row's match
-    # take priority over the current row's, since supersession means the
-    # older row was created first and would otherwise be seen first.
-    for slot_versions in candidate_slots.values():
-        span_versions = [
-            s for s in slot_versions if s.match_scope == "span_within_subsection"
-        ]
-        if not span_versions:
+    body = _comparison_body(subsection_body)
+    name = _heading(subsection_name)
+    parent = _heading(parent_heading)
+    aligned = []
+    verified = []
+    renames = []
+    spans = []
+    for versions in candidate_slots.values():
+        current = next((s for s in versions if s.is_current), versions[0])
+        expected = _heading(current.parent_heading)
+        current_context = expected in ("", parent)
+        whole = []
+        for version in versions:
+            if _heading(version.parent_heading) not in ("", parent):
+                continue
+            if version.match_scope == "span_within_subsection":
+                spans.append((version, current if current_context else version))
+            else:
+                whole.append(version)
+        if not name or not whole:
             continue
-        status = _check_slot_versions(span_versions, candidate_text)
-        if status:
-            return status
-
-    # Whole-subsection slots: align by name first. No name, or no name match
-    # against any known slot -> a confident non-match, not ambiguous.
-    name = (subsection_name or "").strip().lower()
-    if not name:
-        return "none", None
-
-    name_matched_groups = []
-    for slot_versions in candidate_slots.values():
-        whole_versions = [
-            s for s in slot_versions if s.match_scope != "span_within_subsection"
-        ]
-        if not whole_versions:
+        approved = current in whole and _approved(current, name)
+        historical = next(
+            (s for s in whole if not s.is_current and _approved(s, name)), None
+        )
+        if not approved and not historical:
+            # Require a configured parent and an exact fixed body. A common
+            # fragment, wildcard or new child heading isn't evidence of a rename.
+            if (
+                expected
+                and current in whole
+                and current.is_current
+                and body.prose
+                and any(
+                    not PLACEHOLDER_PATTERN.search(v.canonical_text)
+                    and body.text
+                    and body.text == normalize_for_comparison(v.canonical_text)
+                    for v in current.variants.all()
+                )
+            ):
+                renames.append(current)
             continue
-        # Match against any version's name, not just whichever version
-        # happens to be first in the list - a slot can be renamed across a
-        # supersession (independent of whether its text also changed), and
-        # whole_versions isn't guaranteed to be ordered current-first. Using
-        # only one version's name here would mean a subsection correctly
-        # retitled to the new name (or still carrying an older name) fails
-        # to align at all, falling through to "none" - silently treating
-        # real canonical text as ordinary content.
-        if any((s.name or "").strip().lower() == name for s in whole_versions):
-            name_matched_groups.append(whole_versions)
 
-    if not name_matched_groups:
-        return "none", None
+        # Keep the review flag at an old location without counting it as
+        # evidence that the provision exists under its new parent.
+        target = current if current_context else historical
+        aligned.append(target)
+        match = _check_slot_versions(whole, body.text)
+        if match:
+            status, slot = match
+            if status == "intact":
+                if not approved:
+                    status = "possible_rename"
+                elif not body.prose or not body.links_match(slot):
+                    status = "may_be_altered"
+            verified.append((status, target))
 
-    # More than one slot_key can legitimately share one real-world heading -
-    # e.g. two mutually-exclusive versions of a "Cost sharing" section, each
-    # its own slot_key. Try every name-matching group before giving up, not
-    # just whichever is first: stopping at the first would mean content that
-    # actually verifies against the second group gets wrongly reported as
-    # "may_be_altered" against the first, purely because of dict iteration
-    # order.
-    for whole_versions in name_matched_groups:
-        status = _check_slot_versions(whole_versions, candidate_text)
-        if status:
-            return status
-
-    # Aligned by name (against at least one group) but didn't cleanly verify
-    # against any known version of any matching group. Never silently
-    # downgrade this to "none" - that would let real drift through
-    # unflagged. Report against the first matching group, deterministically.
-    whole_versions = name_matched_groups[0]
-    current = next((s for s in whole_versions if s.is_current), whole_versions[0])
-    return "may_be_altered", current
+    if len(verified) == 1:
+        return verified[0]
+    if verified or len(aligned) > 1:
+        return "may_be_altered", None
+    if not aligned and renames:
+        if len(renames) == 1:
+            return "possible_rename", renames[0]
+        return "may_be_altered", None
+    for version, target in sorted(spans, key=lambda pair: not pair[0].is_current):
+        if aligned and target != aligned[0]:
+            continue
+        if _matches_any_variant(version, body.text):
+            if not version.is_current:
+                return "matches_prior_version", target
+            if not body.prose or not body.links_match(target):
+                return "may_be_altered", target
+            return "intact", target
+    if aligned:
+        return "may_be_altered", aligned[0]
+    return "none", None
 
 
 def _check_slot_versions(slot_versions, candidate_text):
@@ -264,8 +288,7 @@ def _check_slot_versions(slot_versions, candidate_text):
 def get_policy_language_export_note(subsection):
     """
     The reviewer-facing note for a subsection whose policy_language_status
-    warrants staying visible in a stripped export - "may_be_altered" or
-    "matches_prior_version". Returns None for "none" (ordinary content,
+    warrants staying visible in a stripped export. Returns None for "none" (ordinary content,
     rendered unmarked) and "intact" (stripped entirely, no note needed).
 
     Wording is procedural and factual - names the slot, never characterizes
@@ -278,10 +301,15 @@ def get_policy_language_export_note(subsection):
     slot's real-world content lives in this module.
     """
     status = subsection.policy_language_status
+    slot = subsection.policy_language_slot
+    if not slot and status in ("possible_rename", "may_be_altered"):
+        return "Review: No single provision could be verified. Please confirm the heading and wording."
+    if status == "possible_rename":
+        label = "Priority review" if slot.flag_prominently else "Review"
+        return f"{label}: Possible heading change. Please confirm the heading and wording for {slot.name}."
     if status not in ("may_be_altered", "matches_prior_version"):
         return None
 
-    slot = subsection.policy_language_slot
     name = slot.name if slot else "HHS Department Governance"
 
     if slot is not None and slot.flag_prominently:
@@ -294,9 +322,8 @@ def get_policy_language_export_note(subsection):
             )
         return (
             f"Priority review: This section corresponds to HHS-locked "
-            f"Department Governance language ({name}) and does not match "
-            "the current canonical text on file. Please confirm this "
-            "section's wording before this NOFO proceeds."
+            f"Department Governance language ({name}). Please confirm the "
+            "wording, structure and links before this NOFO proceeds."
         )
 
     if status == "matches_prior_version":
@@ -307,10 +334,36 @@ def get_policy_language_export_note(subsection):
             "proceeds."
         )
     return (
-        f"Review: This section corresponds to {name} language and does not "
-        "match the current canonical text on file. Please confirm this "
-        "section's wording before this NOFO proceeds."
+        f"Review: This section corresponds to {name} language. Please confirm "
+        "the wording, structure and links before this NOFO proceeds."
     )
+
+
+def tag_section(section_name, subsections, candidate_slots, *, require_parent=False):
+    """Walk the headings in document order, resetting context at each section."""
+    ancestors = []
+    for subsection in sorted(subsections, key=lambda s: s.order or 0):
+        heading = subsection.tag and subsection.name and not subsection.callout_box
+        if heading:
+            while ancestors and ancestors[-1].tag >= subsection.tag:
+                ancestors.pop()
+        status, slot = detect_policy_language_status(
+            subsection.name,
+            subsection.body,
+            candidate_slots,
+            parent_heading=ancestors[-1].name if ancestors else section_name,
+        )
+        if (
+            require_parent
+            and status == "intact"
+            and slot.match_scope == "whole_subsection"
+            and not _heading(slot.parent_heading)
+        ):
+            status = "may_be_altered"
+        subsection.policy_language_status = status
+        subsection.policy_language_slot = slot
+        if heading:
+            ancestors.append(subsection)
 
 
 def refresh_policy_language_tags(nofo):
@@ -344,12 +397,12 @@ def refresh_policy_language_tags(nofo):
     """
     candidate_slots = get_candidate_slots()
     for section in nofo.sections.all():
-        for subsection in section.subsections.all():
-            status, slot = detect_policy_language_status(
-                subsection.name, subsection.body, candidate_slots=candidate_slots
-            )
-            subsection.policy_language_status = status
-            subsection.policy_language_slot = slot
+        tag_section(
+            section.name,
+            section.subsections.all(),
+            candidate_slots,
+            require_parent=nofo.introductory_page_family == "legacy",
+        )
 
 
 def get_missing_required_slots(nofo):
@@ -381,6 +434,21 @@ def get_missing_required_slots(nofo):
     return missing
 
 
+def can_omit_policy_language(subsection):
+    """Recognition of a fragment never authorizes removing surrounding text."""
+    if subsection.policy_language_status != "intact":
+        return False
+    slot = subsection.policy_language_slot
+    if not slot or slot.match_scope != "whole_subsection":
+        return False
+    text = _subsection_plain_text(subsection.body)
+    return any(
+        not PLACEHOLDER_PATTERN.search(v.canonical_text)
+        and _variant_matches(v.canonical_text, text, slot.match_scope)
+        for v in slot.variants.all()
+    )
+
+
 def get_policy_language_export_summary(nofo):
     """
     Nofo-level rollup for the clearance export's page-1 summary: how many
@@ -403,9 +471,13 @@ def get_policy_language_export_summary(nofo):
         subsections = sorted(section.subsections.all(), key=lambda s: s.order or 0)
         for subsection in subsections:
             status = subsection.policy_language_status
-            if status == "intact":
+            if can_omit_policy_language(subsection):
                 stripped_count += 1
-            elif status in ("may_be_altered", "matches_prior_version"):
+            elif status in (
+                "may_be_altered",
+                "matches_prior_version",
+                "possible_rename",
+            ):
                 flagged.append(subsection)
 
     return {

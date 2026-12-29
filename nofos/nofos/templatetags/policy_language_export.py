@@ -1,9 +1,13 @@
 from django import template
 from django.utils.html import format_html
 
-from nofos.policy_language import get_policy_language_export_note
+from nofos.policy_language import (
+    can_omit_policy_language,
+    get_policy_language_export_note,
+)
 
 register = template.Library()
+register.filter(can_omit_policy_language)
 
 
 @register.filter(is_safe=True)

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from .content_processing import DEFAULT_NOFO_OPPORTUNITY_NUMBER
 from .document_processing import ProcessedDocumentContent, process_document_content
+from .introductory_page import introductory_family_from_soup
 from .nofo import (
     add_final_subsection_to_step_3,
     add_headings_to_document,
@@ -117,6 +118,7 @@ def create_imported_nofo(
         suggest_nofo_opdiv(soup),
         group=group,
         hrsa_import=is_hrsa_nofo_import(soup),
+        introductory_page_family=introductory_family_from_soup(soup),
     )
     imported_tagline = add_headings_to_document(nofo, extra_link_text=imported_tagline)
     add_page_breaks_to_headings(nofo)

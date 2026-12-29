@@ -126,7 +126,7 @@ from .models import (
 )
 from .nofo_markdown import MISSING_ALT_TEXT_ATTR, PRESERVE_BOOKMARK_TARGET_ATTR, md
 from .pdf_metadata import normalize_pdf_metadata_value
-from .policy_language import detect_policy_language_status, get_candidate_slots
+from .policy_language import get_candidate_slots, tag_section
 from .templatetags.add_footnote_ids import add_footnote_ids
 from .utils import (
     add_html_id_to_subsection,
@@ -514,6 +514,7 @@ def _build_document(
     # bulk_create returns objects in input order. Titles need not be unique.
     for section, model_section in zip(sections, created_sections, strict=True):
 
+        section_start = len(subsections_to_create)
         for subsection in section.get("subsections", []):
             subsection_md_body = get_as_markdown(
                 subsection.get("body", []), hrsa_import=hrsa_import
@@ -553,15 +554,6 @@ def _build_document(
                     )
                     subsection_fields["optional"] = is_optional
 
-            if policy_language_slots is not None:
-                status, matched_slot = detect_policy_language_status(
-                    subsection_fields["name"],
-                    subsection_fields["body"],
-                    candidate_slots=policy_language_slots,
-                )
-                subsection_fields["policy_language_status"] = status
-                subsection_fields["policy_language_slot"] = matched_slot
-
             subsection_obj = SubsectionModel(**subsection_fields)
 
             # If the SubsectionModel has an extract_variables method, then it is a
@@ -600,6 +592,14 @@ def _build_document(
 
             subsections_to_create.append(subsection_obj)
 
+        if policy_language_slots is not None:
+            tag_section(
+                model_section.name,
+                subsections_to_create[section_start:],
+                policy_language_slots,
+                require_parent=document.introductory_page_family == "legacy",
+            )
+
     SubsectionModel.objects.bulk_create(subsections_to_create)
     return document
 
@@ -622,8 +622,19 @@ def get_as_markdown(html_or_string, *, hrsa_import=False):
 
 
 @transaction.atomic
-def create_nofo(title, sections, opdiv, group="bloom", *, hrsa_import=False):
-    nofo = Nofo(title=title, group=group)
+def create_nofo(
+    title,
+    sections,
+    opdiv,
+    group="bloom",
+    *,
+    hrsa_import=False,
+    introductory_page_family="",
+):
+    # Policy tagging happens while building sections, before field suggestions.
+    nofo = Nofo(
+        title=title, group=group, introductory_page_family=introductory_page_family
+    )
     nofo.number = "NOFO #999"
     nofo.opdiv = opdiv
     nofo.save()
