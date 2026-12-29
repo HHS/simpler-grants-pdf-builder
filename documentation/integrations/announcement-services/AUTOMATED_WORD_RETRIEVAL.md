@@ -166,45 +166,6 @@ Recover expired processing claims through the durable attempt record. A stale wo
 
 Verification under #954 must include multiple listing pages and more pending files than one invocation can import, completed files at the beginning of the prefix, an arrival before the current cursor, crashes on either side of checkpoint commit, an invalid token, overlapping runs, delayed retries, expired claims and stale workers. Verify eventual discovery and processing of every eligible retained submission without duplicate drafts. Validate concurrency and recovery against PostgreSQL.
 
-### Exact source, retries and persistence
-
-- Map FON to generic `source_record_id`; preserve the actual AM version as an
-  opaque label. Do not numerically sort versions or treat arrival order as
-  supersession. Keep AS source identity, S3 object version and Builder revision
-  separate.
-- Prefer a pinned S3 `VersionId`. Otherwise require a conditional read against
-  the observed object plus a contract preventing its disappearance/overwrite
-  during the retry window. Do not silently read the new current object after a
-  precondition failure. Compute SHA-256 from retrieved bytes; an S3 ETag is not
-  the application's payload digest. Bind validation/scanning evidence to those
-  bytes, not merely the filename.
-- Extend the existing immutable receipt/result model with a separate delivery
-  observation and durable attempt record. Retain the tuple uniqueness and trusted
-  principal checks. Same tuple/same digest resumes or returns its existing result;
-  same tuple/different digest is a visible conflict, not a replacement.
-- Parse outside long database locks. Use a database-backed, expiring attempt
-  claim and fencing revision so a stale worker cannot commit after its claim is
-  recovered. Recheck scope, switch, digest, claim and existing result under lock.
-  In one transaction, persist the complete new draft, required import side effects
-  and source result selection. A receipt's uniqueness alone does not prevent a
-  crash between draft creation and linkage from leaving an unlinked duplicate.
-- `create_nofo()` is transactional, but the entire current request workflow is
-  not one outer import-and-link transaction. Factor the existing application
-  persistence sequence into a reusable service rather than calling a web view
-  with a fabricated request or copying only `create_nofo()`. Preserve headings,
-  inferred fields, warnings, audit attribution and readability checkpoints, with
-  explicit system attribution instead of pretending a human uploaded the file.
-- Do not mutate frozen receipt state through a bypass. The pure lifecycle
-  function is not durable coordination; integrate attempts/events through an
-  explicit persistence adapter. Never treat `ReviewDecision` construction as
-  human authentication.
-- Retry only transient failures, with finite attempts and backoff. Validation,
-  unsafe-file, identity-conflict and authorization failures need intervention.
-  A later poll must not reset a terminal failure into an endless retry loop.
-  After ambiguous commit failure, look up the committed result before repeating.
-  Missing/expired source becomes a stable actionable failure; no hidden local
-  archive exists to rescue it.
-
 ### Internal delivery contract (#1299, #1301)
 
 These functions are not a scheduled worker or an upload endpoint. Leave
@@ -244,14 +205,13 @@ request or remove saved drafts. An interrupted claim can expire.
    [designer instructions](../../EDITOR_TASKS.md#task-review-grantsolutions).
 
 **Recovery.** Use restricted observation IDs and failure codes, never document
-text or raw object keys in alerts. Only an explicit transport timeout
-(`transient`) gets backoff at one and two minutes; abandoned leases record
-`processing_timeout` on reclaim. Stop after three automatic attempts.
-Other errors stop immediately. Only a transport adapter that identifies a
-retryable timeout should raise `TimeoutError`. The proposed #1486 helper
-currently wraps SDK timeouts as generic retrieval errors; those stop for review
-until the adapter distinguishes them. Validation timeouts are not transport
-failures. On uncertain commit, check the existing result first.
+text or raw object keys in alerts. Before the retrieval helper yields its verified
+copy, a transport `ConnectionError` or `TimeoutError` triggers backoff at one
+and two minutes (`transient`). The #1486 helper maps SDK interruptions,
+throttling and selected temporary service responses to this contract.
+Abandoned leases record `processing_timeout` on reclaim. Stop after three
+automatic attempts. Other errors, including authorization, missing sources,
+pin changes and failures after retrieval, stop for review. On uncertain commit, check the existing result first.
 
 An authenticated, active Builder superuser can use the internal `operator_claim`
 operation through a trusted adapter with the verified principal, observation ID,
@@ -269,6 +229,45 @@ See [local verification and editor screenshots](../../review-evidence/1301/READM
 for PostgreSQL checks, competing claims, two pins, recovery and edits.
 The #1301 estimate remains provisional pending operator integration and review;
 no delivery date is implied.
+
+### Exact source, retries and persistence
+
+- Map FON to generic `source_record_id`; preserve the actual AM version as an
+  opaque label. Do not numerically sort versions or treat arrival order as
+  supersession. Keep AS source identity, S3 object version and Builder revision
+  separate.
+- Prefer a pinned S3 `VersionId`. Otherwise require a conditional read against
+  the observed object plus a contract preventing its disappearance/overwrite
+  during the retry window. Do not silently read the new current object after a
+  precondition failure. Compute SHA-256 from retrieved bytes; an S3 ETag is not
+  the application's payload digest. Bind validation/scanning evidence to those
+  bytes, not merely the filename.
+- Extend the existing immutable receipt/result model with a separate delivery
+  observation and durable attempt record. Retain the tuple uniqueness and trusted
+  principal checks. Same tuple/same digest resumes or returns its existing result;
+  same tuple/different digest is a visible conflict, not a replacement.
+- Parse outside long database locks. Use a database-backed, expiring attempt
+  claim and fencing revision so a stale worker cannot commit after its claim is
+  recovered. Recheck scope, switch, digest, claim and existing result under lock.
+  In one transaction, persist the complete new draft, required import side effects
+  and source result selection. A receipt's uniqueness alone does not prevent a
+  crash between draft creation and linkage from leaving an unlinked duplicate.
+- `create_nofo()` is transactional, but the entire current request workflow is
+  not one outer import-and-link transaction. Factor the existing application
+  persistence sequence into a reusable service rather than calling a web view
+  with a fabricated request or copying only `create_nofo()`. Preserve headings,
+  inferred fields, warnings, audit attribution and readability checkpoints, with
+  explicit system attribution instead of pretending a human uploaded the file.
+- Do not mutate frozen receipt state through a bypass. The pure lifecycle
+  function is not durable coordination; integrate attempts/events through an
+  explicit persistence adapter. Never treat `ReviewDecision` construction as
+  human authentication.
+- Retry only transient failures, with finite attempts and backoff. Validation,
+  unsafe-file, identity-conflict and authorization failures need intervention.
+  A later poll must not reset a terminal failure into an endless retry loop.
+  After ambiguous commit failure, look up the committed result before repeating.
+  Missing/expired source becomes a stable actionable failure; no hidden local
+  archive exists to rescue it.
 
 ## Where the bytes live
 

@@ -331,6 +331,36 @@ class DiscoveryTests(TestCase):
             intake._save_draft(OWNER, attempt, None, "")
         self.assertFalse(Nofo.objects.exists())
 
+    def test_connection_failures_exhaust_the_budget_on_the_same_pin(self):
+        observe()
+        now = timezone.now()
+        calls = []
+
+        def interrupted(**pin):
+            calls.append(pin)
+            raise ConnectionError
+
+        for minute in (0, 1, 3):
+            with patch.object(
+                timezone, "now", return_value=now + timedelta(minutes=minute)
+            ):
+                attempt = claim_next(OWNER)
+                with self.assertRaises(ConnectionError):
+                    intake.process_delivery(
+                        OWNER,
+                        attempt,
+                        retrieve=interrupted,
+                        validate=lambda *_: self.fail("unexpected validation"),
+                    )
+                self.assertIsNone(claim_next(OWNER))
+        self.assertEqual(
+            calls,
+            [dict(bucket="fixture", key="incoming/v7", version_id="1", etag=None)] * 3,
+        )
+        attempt.observation.refresh_from_db()
+        self.assertIsNone(attempt.observation.eligible_at)
+        self.assertFalse(Nofo.objects.exists())
+
     def test_only_retrieval_timeouts_retry(self):
         def timeout(*args, **kwargs):
             raise TimeoutError

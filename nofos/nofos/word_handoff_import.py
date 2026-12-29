@@ -75,7 +75,7 @@ def _complete(obj, latest, result):
 
 
 def process_delivery(principal, attempt, *, retrieve, validate):
-    """Both callbacks are trusted. Only explicit transport timeouts are retried.
+    """Both callbacks are trusted. Only transient retrieval failures are retried.
 
     retrieve accepts the same pin keywords as retrieve_word and returns its
     context manager. validate must approve the exact bytes against source policy.
@@ -89,6 +89,7 @@ def process_delivery(principal, attempt, *, retrieve, validate):
             receipt = lock_handoff(principal, saved.observation.handoff_id)
             return _existing(receipt, saved.sha256)
         obj, _, _ = locked_observation(principal, attempt)
+    received = False
     try:
         with retrieve(
             bucket=obj.bucket,
@@ -96,21 +97,21 @@ def process_delivery(principal, attempt, *, retrieve, validate):
             version_id=obj.version_id or None,
             etag=obj.etag or None,
         ) as word:
+            received = True
             data = word.file.read()
             digest = sha256(data).hexdigest()
             if not data or digest != word.sha256:
                 raise ValidationError("Unverified source.", code="invalid_source")
-    except TimeoutError:
-        fail(principal, attempt, "transient")
-        raise
-    except Exception:
-        fail(principal, attempt, "retrieval_or_validation_failed")
-        raise
-    try:
         if validate(obj, data) is not True:
             raise ValidationError("Unverified source.", code="invalid_source")
-    except Exception:
-        fail(principal, attempt, "retrieval_or_validation_failed")
+    except Exception as error:
+        # After the transport yields, local reads and validation are not S3 retries.
+        retry = not received and isinstance(error, (TimeoutError, ConnectionError))
+        fail(
+            principal,
+            attempt,
+            "transient" if retry else "retrieval_or_validation_failed",
+        )
         raise
     try:
         if result := _bind(principal, attempt, digest):
