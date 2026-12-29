@@ -2101,7 +2101,7 @@ class TestAddClassesToBrokenLinks(TestCase):
         (visible text, no href -- category 1), not to auditing unreferenced
         bookmark *targets*. Detecting genuinely dead, unreferenced anchors
         would require checking reference counts against the rest of the
-        document (like `find_broken_links`/`_get_all_id_attrs_for_nofo` do
+        document (like `find_broken_links`/`_get_internal_link_targets` do
         for the banner), which is out of scope for this fix. An anchor with
         no text is never flagged here regardless of whether it's referenced.
         """

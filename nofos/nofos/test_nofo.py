@@ -17,11 +17,13 @@ from .nofo import (
     PUBLIC_INFORMATION_SUBSECTION,
     REQUEST_HEADERS,
 )
-from .nofo import _get_all_id_attrs_for_nofo as get_all_id_attrs_for_nofo
 from .nofo import (
     _get_classnames_for_font_weight_bold as get_classnames_for_font_weight_bold,
 )
 from .nofo import _get_font_size_from_cssText as get_font_size_from_cssText
+from .nofo import (
+    _get_internal_link_targets,
+)
 from .nofo import _update_link_statuses as update_link_statuses
 from .nofo import (
     add_em_to_de_minimis,
@@ -2679,7 +2681,7 @@ class TestGetAllIdAttrsForNofo(TestCase):
             "#subsection5",
             "#my-custom-id",
         }
-        result = get_all_id_attrs_for_nofo(self.nofo)
+        result, _ = _get_internal_link_targets(self.nofo)
         self.assertEqual(result, expected_ids)
 
 

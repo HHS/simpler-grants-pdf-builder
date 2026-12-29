@@ -15,6 +15,8 @@ from django.urls import reverse
 from martor.utils import markdownify
 from users.models import BloomUser
 
+from nofos import design_link
+from nofos.design_candidate import DesignRequestError
 from nofos.models import Nofo, Section, Subsection
 
 GOOGLE_DOCS_URL = "https://docs.google.com/document/d/some-document"
@@ -59,6 +61,31 @@ class LinkClassificationViewTests(TestCase):
         self.check_links_url = reverse(
             "nofos:nofo_check_links", kwargs={"pk": self.nofo.id}
         )
+
+    def test_blank_bookmark_needs_review_not_a_broken_link_repair(self):
+        source = self.section.subsections.get()
+        target = self.section.subsections.create(
+            name="Eligibility",
+            tag="h3",
+            order=2,
+            html_id="eligibility",
+            body='<a id="original"></a>',
+        )
+        response = self.save_body(source, "[Eligibility](#original)")
+        self.assertEqual(response.context["broken_links"], [])
+        self.assertEqual(response.context["missing_destination_links"], [])
+        soup = BeautifulSoup(response.content, "html.parser")
+        panel = soup.find(id="tabpanel-1")
+        self.assertIn("1 link issue to review", panel.summary.get_text())
+        self.assertIn("Link to a blank paragraph", panel.li.get_text())
+        self.assertEqual(panel.li.a["href"], "#links")
+        with self.assertRaises(DesignRequestError):
+            design_link.review(self.nofo, ["links", "#original", "#eligibility"])
+
+        response = self.save_body(
+            target, '<a id="original"></a>Public agencies may apply.'
+        )
+        self.assertEqual(response.context["link_warning_count"], 0)
 
     def test_edit_page_broken_links_panel_excludes_google_docs_and_about_blank(self):
         response = self.client.get(self.edit_url)

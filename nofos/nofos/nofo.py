@@ -1546,6 +1546,13 @@ def find_broken_links(nofo):
                       ]
     """
 
+    broken_links, _ = find_internal_link_issues(nofo)
+    return broken_links
+
+
+def find_internal_link_issues(nofo):
+    """Keep existing but blank destinations separate from broken-link repairs."""
+
     # Define a function that checks if an 'href' attribute starts with any of these
     def _href_starts_with_h(tag):
         return tag.name == "a" and (
@@ -1556,7 +1563,8 @@ def find_broken_links(nofo):
         )
 
     broken_links = []
-    all_ids = _get_all_id_attrs_for_nofo(nofo)
+    blank_bookmark_links = []
+    all_ids, blank_bookmarks = _get_internal_link_targets(nofo)
 
     for section in nofo.sections.all().order_by("order"):
         for subsection in section.subsections.all().order_by("order"):
@@ -1577,20 +1585,28 @@ def find_broken_links(nofo):
                     # The public renderer intentionally flattens this disabled
                     # generated destination; it is not a broken authored link.
                     continue
-                if link.attrs.get("href") in all_ids:
-                    # skip all '#' ids that exist (if not, they are caught in the next step)
-                    pass
-                elif _href_starts_with_h(link):
-                    broken_links.append(
-                        {
-                            "section": section,
-                            "subsection": subsection,
-                            "link_text": link.get_text(),
-                            "link_href": link["href"],
-                        }
+                href = link.get("href")
+                if not _href_starts_with_h(link) or (
+                    href in all_ids and href not in blank_bookmarks
+                ):
+                    continue
+                issue = {
+                    "section": section,
+                    "subsection": subsection,
+                    "link_text": link.get_text(),
+                    "link_href": href,
+                }
+                if href in blank_bookmarks:
+                    issue["location_html_id"] = (
+                        subsection.html_id
+                        if subsection.html_id and subsection.name != "Basic information"
+                        else section.html_id
                     )
+                    blank_bookmark_links.append(issue)
+                else:
+                    broken_links.append(issue)
 
-    return broken_links
+    return broken_links, blank_bookmark_links
 
 
 FOOTNOTE_HEADING_TAGS = ("h2", "h3", "h4", "h5", "h6", "h7")
@@ -2071,14 +2087,14 @@ def suggest_all_nofo_fields(
 ###########################################################
 
 
-def _get_all_id_attrs_for_nofo(nofo):
+def _get_internal_link_targets(nofo):
     """
-    Extracts all unique HTML 'id' attributes from a given Nofo.
+    Return all fragment targets and the subset on otherwise blank paragraphs.
     This includes 'id' attributes defined in the 'html_id' field of sections and subsections,
     as well as any 'id' attributes found within the HTML content of the subsection.body.
     """
-    # Initialize a set to collect all unique ids
     all_ids = set()
+    blank_bookmarks = set()
     if (
         nofo.has_imported_introduction
         or nofo.before_you_begin != "none"
@@ -2103,8 +2119,16 @@ def _get_all_id_attrs_for_nofo(nofo):
                 )
                 for element in soup.find_all(id=True):
                     all_ids.add(element["id"])
+                    if (
+                        element.name == "a"
+                        and not element.has_attr("href")
+                        and element.parent.name == "p"
+                        and not element.parent.get_text(strip=True)
+                        and not element.parent.find(["img", "svg"])
+                    ):
+                        blank_bookmarks.add("#" + element["id"])
 
-    return {"#" + item for item in all_ids}
+    return {"#" + item for item in all_ids}, blank_bookmarks
 
 
 def replace_src_for_inline_images(soup):

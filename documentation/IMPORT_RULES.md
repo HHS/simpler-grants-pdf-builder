@@ -958,7 +958,9 @@ The rules above cover **import time** only. A separate, parallel layer of "if pa
 
 `nofo.py::get_nofo_action_links` is also outside the import pipeline. The Add Appendix menu action creates a fixed, empty section after import; it does not transform an imported Word document and has no `IMPORT-NNN` rule.
 
-The two view-time link-checking functions are worth calling out here because they are frequently mistaken for import rules, and because what counts as "broken" changed in [#908](https://github.com/HHS/simpler-grants-pdf-builder/issues/908):
+The view-time link-checking functions are worth calling out here because they are frequently mistaken for import rules, and because what counts as "broken" changed in [#908](https://github.com/HHS/simpler-grants-pdf-builder/issues/908):
+
+- **`nofo.py::find_internal_link_issues`** separates broken links from links to bookmarks in otherwise blank paragraphs. The latter appear in **Check links** for editorial review, not as broken links or automatic repair candidates.
 
 - **`nofo.py::find_broken_links`** reports links that were *supposed* to resolve inside the NOFO but don't — `#`-fragments with no matching id, root-relative `/…` paths, `bookmark://…`, and `file://…`. These power the "some internal links are broken" warning panel on the edit page.
 - **`nofo.py::find_external_links`** reports every link pointing *outside* the NOFO, and powers the "Check external links" page. **Google Docs URLs (`https://docs.google.com/…`) belong here, not in the broken-internal-link panel** — they are ordinary external destinations and are status-checked like any other. Listing them in both places double-counted them and implied a NOFO-internal problem that didn't exist.

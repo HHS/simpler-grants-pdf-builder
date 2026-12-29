@@ -575,6 +575,14 @@ class WordBookmarkImportTests(TestCase):
                 href = soup.find("a", string="Check eligibility")["href"]
                 targets = soup.find_all(id=href[1:])
                 broken = [link["link_href"] for link in find_broken_links(nofo)]
+                edit = self.client.get(reverse("nofos:nofo_edit", args=[nofo.pk]))
+                self.assertEqual(
+                    [
+                        link["link_href"]
+                        for link in edit.context["blank_bookmark_links"]
+                    ],
+                    ["#eligibility-original"] if location == "trailing" else [],
+                )
                 if location == "missing":
                     self.assertEqual(targets, [])
                     self.assertEqual(broken, ["#eligibility-original"])
