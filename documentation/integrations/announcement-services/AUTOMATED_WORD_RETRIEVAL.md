@@ -205,6 +205,20 @@ Verification under #954 must include multiple listing pages and more pending fil
   Missing/expired source becomes a stable actionable failure; no hidden local
   archive exists to rescue it.
 
+### Internal draft creation (#1299, #1301)
+
+`import_word_delivery` accepts already validated bytes and a trusted principal.
+It has no external caller. A five-minute claim covers Word preparation outside
+the receipt lock. Only the latest unexpired attempt can save a draft and link
+it in one transaction. Replaying the same delivery returns the existing result
+without overwriting edits. A manual link, including one made during preparation,
+stops automatic creation for review.
+
+This does not detect manual imports that have no link. Before scheduling any
+deliveries, address that reconciliation step, designer warning visibility,
+source discovery and validation, enablement checks and bounded retry handling.
+An expired claim alone is not permission to retry a failed delivery.
+
 ## Where the bytes live
 
 | Copy or record | Proposed location and lifetime | Controls and recovery |

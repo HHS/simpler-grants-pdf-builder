@@ -2046,6 +2046,20 @@ class ExternalSourceHandoffCurrent(models.Model):
         )
 
 
+class WordHandoffAttempt(models.Model):
+    """One time-limited claim to import the bytes for an immutable receipt."""
+
+    handoff = models.ForeignKey(
+        ExternalSourceHandoff, on_delete=models.PROTECT, related_name="word_attempts"
+    )
+    sha256 = models.CharField(max_length=64, editable=False)
+    claimed_at = models.DateTimeField(editable=False)
+    expires_at = models.DateTimeField(editable=False)
+    result = models.OneToOneField(
+        ExternalSourceHandoffResult, null=True, on_delete=models.PROTECT
+    )
+
+
 class DesignPilotCandidate(models.Model):
     """Synthetic local run state; never a production acceptance record."""
 
