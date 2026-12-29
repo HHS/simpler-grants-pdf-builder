@@ -105,7 +105,8 @@ class WrappedHeadingPersistenceTests(TestCase):
             "<p>Opdiv: CDC</p><p>Opportunity number: SYNTHETIC-1049</p>"
             "<p>Opportunity title: Wrapped heading validation</p>"
             '<div id="wrapper"><h1 id="opportunity">Opportunity</h1>'
-            '<div><h2 id="eligibility">Eligibility</h2><p>Public agencies.</p>'
+            '<div><h2 id="eligibility"><a href="https://example.org/apply">'
+            "Eligibility</a></h2><p>Public agencies.</p>"
             '<p><a href="#eligibility">Eligibility requirements</a> '
             '<a href="#wrapper">Opportunity section</a></p></div></div>'
             "<h1>Apply</h1><p>Submit online.</p>"
@@ -125,7 +126,11 @@ class WrappedHeadingPersistenceTests(TestCase):
         self.assertIn("Public agencies.", rendered.get_text())
         self.assertEqual(
             [a["href"] for a in rendered.find_all("a")],
-            [f"#{subsection.html_id}", f"#{opportunity.html_id}"],
+            [
+                "https://example.org/apply",
+                f"#{subsection.html_id}",
+                f"#{opportunity.html_id}",
+            ],
         )
         edit = self.client.get(reverse("nofos:nofo_edit", args=[nofo.id]))
         self.assertEqual(edit.status_code, 200)
