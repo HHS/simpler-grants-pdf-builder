@@ -164,6 +164,16 @@ twice.” Set v1’s **Superseded by** to v2. Only one row per key can be curren
 The key groups revisions; a version label alone does not make a revision
 current. Do not overwrite v1 or add its old wording to the current alternatives.
 
+To check an earlier template, restore v1 as the sole current reference
+in a fresh practice database. In a copy of the original Word file, change
+**Before You Get Started** to **Before You Begin**. Prepare it twice:
+
+1. Leave **Parent heading** blank. Expect both template notices, the
+   paragraph visible for review and zero omissions.
+2. Set **Parent heading** to **Step 4: Learn About Review and Award** and
+   prepare again. Expect both template notices, but now one omission. The
+   template warning is independent of the policy result.
+
 Repeat the matrix with equivalent content in a test Announcement Module
 export and a template-based file. Include a separate child heading with local
 instructions and check that they survive even when the parent is omitted.
