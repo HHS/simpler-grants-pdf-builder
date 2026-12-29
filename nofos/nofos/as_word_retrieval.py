@@ -6,13 +6,24 @@ from dataclasses import dataclass, field
 from tempfile import TemporaryFile
 from typing import BinaryIO
 
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import (
+    BotoCoreError,
+    ClientError,
+    ConnectionClosedError,
+    ConnectTimeoutError,
+    ReadTimeoutError,
+)
 
 _CHUNK_SIZE = 64 * 1024
+_INTERRUPTIONS = (ConnectTimeoutError, ReadTimeoutError, ConnectionClosedError)
 
 
 class WordRetrievalError(Exception):
     """A retrieval failure whose message can be reported without source details."""
+
+
+class TemporaryWordRetrievalError(ConnectionError):
+    """The caller may retry this exact pin within its existing attempt budget."""
 
 
 @dataclass(frozen=True)
@@ -60,9 +71,23 @@ def retrieve_word(
         try:
             response = s3.get_object(Bucket=bucket, Key=key, **pin)
         except ClientError as exc:
-            if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 412:
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            code = exc.response.get("Error", {}).get("Code")
+            if status == 412:
                 raise WordRetrievalError("The selected source changed.") from None
+            if status in {408, 429, 500, 502, 503, 504} or code in {
+                "RequestTimeout",
+                "RequestTimeoutException",
+                "SlowDown",
+            }:
+                raise TemporaryWordRetrievalError(
+                    "Source temporarily unavailable."
+                ) from None
             raise WordRetrievalError("The selected source could not be read.") from None
+        except _INTERRUPTIONS:
+            raise TemporaryWordRetrievalError(
+                "Source connection interrupted."
+            ) from None
         except BotoCoreError:
             raise WordRetrievalError("The selected source could not be read.") from None
 
@@ -93,6 +118,10 @@ def retrieve_word(
                         )
                     digest.update(chunk)
                     document.write(chunk)
+            except _INTERRUPTIONS:
+                raise TemporaryWordRetrievalError(
+                    "Source connection interrupted."
+                ) from None
             except BotoCoreError:
                 raise WordRetrievalError(
                     "The source download was interrupted."

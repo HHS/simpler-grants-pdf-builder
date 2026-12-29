@@ -215,6 +215,13 @@ file. The caller supplies the approved private scratch filesystem and byte
 limit. The S3 stream closes before the file is handed over; the temporary
 file closes on success or failure when the caller leaves the context.
 
+The helper translates SDK connection interruptions, request timeouts,
+throttling and selected temporary service errors to a sanitized
+`TemporaryWordRetrievalError` (a `ConnectionError`). The caller owns the
+retry budget and must reuse the same pin. Other retrieval failures, including
+missing objects, permission failures and changed pins, stop for review.
+The manual verification command still makes only one attempt.
+
 The committed Word fixture exercises this path with an SDK stub and no AWS
 credentials or network calls. This slice does not enable a job, discover
 submissions, establish the export size limit, validate Word or scanning

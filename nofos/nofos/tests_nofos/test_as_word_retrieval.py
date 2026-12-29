@@ -8,12 +8,17 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import boto3
+from botocore.exceptions import ConnectTimeoutError, ReadTimeoutError
 from botocore.response import StreamingBody
 from botocore.stub import Stubber
 from django.core.management import CommandError, call_command
 from django.test import override_settings
 
-from nofos.as_word_retrieval import WordRetrievalError, retrieve_word
+from nofos.as_word_retrieval import (
+    TemporaryWordRetrievalError,
+    WordRetrievalError,
+    retrieve_word,
+)
 
 BUCKET = "example-as-synthetic"
 KEY = "incoming/SYNTHETIC-REVIEW.docx"
@@ -195,6 +200,49 @@ class WordRetrievalTests(TestCase):
         self.assertNotIn(KEY, str(failure.exception))
         self.assertTrue(failure.exception.__suppress_context__)
         self.assertEqual(list(self.scratch.iterdir()), [])
+
+    def test_interrupted_get_and_stream_are_retryable_and_redacted(self):
+        with patch.object(
+            self.s3, "get_object", side_effect=ConnectTimeoutError(endpoint_url=KEY)
+        ) as get:
+            with self.assertRaises(TemporaryWordRetrievalError) as error:
+                with self.fetch(4, version_id=VERSION):
+                    self.fail("Timed out before receiving the response")
+            get.assert_called_once()
+            self.assertNotIn(KEY, str(error.exception))
+        stream = self.register(b"data")
+        with patch.object(
+            StreamingBody,
+            "read",
+            side_effect=[b"da", ReadTimeoutError(endpoint_url=KEY)],
+        ):
+            with self.assertRaises(TemporaryWordRetrievalError) as error:
+                with self.fetch(4, version_id=VERSION):
+                    self.fail("Partial source reached the consumer")
+        self.assertNotIn(KEY, str(error.exception))
+        self.assertTrue(error.exception.__suppress_context__)
+        self.assertTrue(stream.closed)
+        self.assertEqual(list(self.scratch.iterdir()), [])
+
+    def test_service_errors_retry_only_recognized_temporary_failures(self):
+        for status, code, expected in [
+            (400, "RequestTimeout", TemporaryWordRetrievalError),
+            (503, "SlowDown", TemporaryWordRetrievalError),
+            (500, "InternalError", TemporaryWordRetrievalError),
+            (404, "NoSuchKey", WordRetrievalError),
+            (400, "InvalidRequest", WordRetrievalError),
+        ]:
+            with self.subTest(code=code):
+                self.stub.add_client_error(
+                    "get_object",
+                    service_error_code=code,
+                    http_status_code=status,
+                    service_message=KEY,
+                )
+                with self.assertRaises(expected) as error:
+                    with self.fetch(4, version_id=VERSION):
+                        self.fail("Failed retrieval reached consumer")
+                self.assertNotIn(KEY, str(error.exception))
 
     def test_rejects_invalid_pins_before_any_request(self):
         for pin in (

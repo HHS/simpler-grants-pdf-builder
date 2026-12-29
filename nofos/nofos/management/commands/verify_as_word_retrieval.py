@@ -11,7 +11,11 @@ from botocore.config import Config
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from nofos.as_word_retrieval import WordRetrievalError, retrieve_word
+from nofos.as_word_retrieval import (
+    TemporaryWordRetrievalError,
+    WordRetrievalError,
+    retrieve_word,
+)
 from nofos.readability_upload_limits import WORD_UPLOAD_BYTES
 
 
@@ -72,7 +76,7 @@ class Command(BaseCommand):
                     raise CommandError("Fixture digest mismatch.")
         except CommandError:
             raise
-        except WordRetrievalError as exc:
+        except (WordRetrievalError, TemporaryWordRetrievalError) as exc:
             raise CommandError(str(exc)) from None
         except Exception:
             # SDK and filesystem exceptions can include the source or task details.
