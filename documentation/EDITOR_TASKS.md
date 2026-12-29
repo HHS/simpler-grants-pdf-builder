@@ -230,7 +230,10 @@ is needed, contact the SimplerNOFOs team.
    error page. If a heading and paragraph were joined with Shift+Enter, replace
    that line break with a paragraph break and apply **Normal** to the prose only.
 3. For an introductory-structure error, start with the identified content or
-   heading. Remove template-only guidance from the import copy, or move
+   heading. If a GrantSolutions cover or table of contents is flagged, compare
+   the cover with **Metadata** and the contents entries with the headings.
+   Builder skips matching exported front matter automatically. Resolve any
+   discrepancies in the source before retrying. Remove template-only guidance from the import copy, or move
    applicant-facing content into the appropriate section. Change heading levels
    only when the details identify a heading-level problem.
 4. Save the corrected Word file. Select **Try the import again**, choose the

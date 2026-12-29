@@ -25,9 +25,12 @@ This is deliberately a bounded recognition rule, not proof of a fiscal-year
 version for every document. A new legacy or unrecognized source retains the
 generated workflow. A positively recognized structure with unmappable prelude
 content or unsafe heading levels is rejected with `IMPORT-INTRODUCTION-STRUCTURE`.
-Whitespace/bookmarks and recognized Metadata before the introduction are safe;
-ordinary prose or other headings before it must be moved into the appropriate
-section by the author. No content is discarded to force a match.
+Whitespace/bookmarks and recognized Metadata before the introduction are safe.
+For a recognized FY27 structure, Builder also accepts the GrantSolutions cover
+when the deadline, agency, opportunity name and number match the selected
+Metadata block, and a linked table of contents that repeats document headings.
+See [IMPORT-065](IMPORT_RULES.md#import-065--editable-introductory-content)
+for the exact checks. Move other prose or headings into the appropriate section.
 
 ### Template guidance before the introduction
 

@@ -15,6 +15,84 @@ def imported_introduction(soup):
     return bool(soup.body and soup.body.get(CONTENT_MODE_ATTRIBUTE) == "imported")
 
 
+def _redundant_front_matter(paragraphs, soup, headings):
+    """Match the exported cover and/or contents, never arbitrary leading prose."""
+    from .content_processing import recognized_metadata_block
+
+    if not paragraphs or any(p.name != "p" for p in paragraphs):
+        return False
+
+    # Do not remove a bookmark that another link needs.
+    targets = {
+        "#" + t["id"]
+        for p in paragraphs
+        for t in [p, *p.find_all(id=True)]
+        if t.has_attr("id")
+    }
+    if targets and any(a["href"] in targets for a in soup.find_all("a", href=True)):
+        return False
+
+    def normalized(text):
+        return " ".join(text.split()).casefold()
+
+    lines = [normalized(p.get_text()) for p in paragraphs]
+    if lines[0] == "notice of funding opportunity":
+        fields = recognized_metadata_block(soup)
+        keys = ("applicationdeadline", "agency", "opportunityname", "opportunitynumber")
+        if not all(fields.get(key) for key in keys):
+            return False
+        due, agency, title, number = (normalized(fields[key]) for key in keys)
+        expected = [
+            lines[0],
+            f"application due {due}",
+            agency,
+            title,
+            f"opportunity number: {number}",
+        ]
+        images = [
+            (i, img.get("alt"))
+            for i, p in enumerate(paragraphs)
+            for img in p.find_all("img")
+        ]
+        if images:
+            if images != [(2, "HRSA"), (6, "HHS")]:
+                return False
+            # The HRSA export has two standalone marks in fixed positions.
+            if normalized(fields.get("opdiv", "")) not in {
+                "hrsa",
+                "health resources and services administration",
+            }:
+                return False
+            expected.insert(2, "")
+            expected.append("")
+        cover = paragraphs[: len(expected)]
+        if lines[: len(expected)] != expected or any(p.find(href=True) for p in cover):
+            return False
+        paragraphs = paragraphs[len(expected) :]
+        if not paragraphs:
+            return True
+
+    # Both Word TOC styles and a contents control yield one internal link
+    # per paragraph with a tab separating the heading from the page number.
+    if len(paragraphs) < 2 or normalized(paragraphs[0].text) != "table of contents":
+        return False
+    if paragraphs[0].find(href=True) or any(p.find("img") for p in paragraphs):
+        return False
+    names = {normalized(h.text) for h in headings}
+    for p in paragraphs[1:]:
+        links = p.find_all("a", href=True)
+        if (
+            len(links) != 1
+            or not links[0]["href"].startswith("#")
+            or p.text != links[0].text
+        ):
+            return False
+        label, _, page = p.text.rpartition("\t")
+        if not page.isdecimal() or normalized(label) not in names:
+            return False
+    return True
+
+
 def prepare_editable_introduction(soup, policy="generated"):
     """Opt in only a new, recognized Word structure, or safely reimport a saved mode.
 
@@ -71,13 +149,17 @@ def prepare_editable_introduction(soup, policy="generated"):
         consumed_metadata_ids = {
             id(element) for h in headings for element in _metadata_block(h)[1]
         }
-        unsafe_prelude = [
+        prelude = [
             tag
             for tag in reversed(intro.find_previous_siblings())
             if id(tag) not in consumed_metadata_ids
-            and not _looks_like_metadata_line(tag)
             and (tag.get_text(strip=True) or tag.find("img"))
         ]
+        if fy27 and _redundant_front_matter(prelude, soup, headings):
+            for paragraph in prelude:
+                paragraph.decompose()
+            prelude = []
+        unsafe_prelude = [tag for tag in prelude if not _looks_like_metadata_line(tag)]
         if (fy27 or policy == "required") and (unsafe_prelude or prior_headings):
             first = (unsafe_prelude or prior_headings)[0]
             excerpt = " ".join(first.get_text(" ", strip=True).split())

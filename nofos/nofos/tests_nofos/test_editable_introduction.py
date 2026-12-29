@@ -45,7 +45,7 @@ def source_html(name="Before You Get Started", level=1, guidance=False):
 """
 
 
-def fy27_docx(name="Before You Get Started", prefix=""):
+def fy27_docx(name="Before You Get Started", prefix="", agency=""):
     """Small Word fixture using the cleared master's three independent signals."""
     old = ZipFile(BytesIO(introductory_docx(name=name)))
     output = BytesIO()
@@ -71,6 +71,11 @@ def fy27_docx(name="Before You Get Started", prefix=""):
                     b"</w:body>",
                     b'<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Metadata</w:t></w:r></w:p><w:p><w:r><w:t>OpDiv: HRSA</w:t></w:r></w:p><w:p><w:r><w:t>Opportunity number: HRSA-27-001</w:t></w:r></w:p><w:p><w:r><w:t>Opportunity name: Synthetic editable introduction</w:t></w:r></w:p><w:p><w:r><w:t>Application deadline: October 30, 2027</w:t></w:r></w:p><w:p><w:r><w:t>Metadata author: HHS</w:t></w:r></w:p></w:body>',
                 )
+                if agency:
+                    value = value.replace(
+                        b"</w:body>",
+                        f"<w:p><w:r><w:t>Agency: {agency}</w:t></w:r></w:p></w:body>".encode(),
+                    )
             archive.writestr(item, value)
     return output.getvalue()
 
@@ -100,16 +105,22 @@ class EditableIntroductionProcessingTests(SimpleTestCase):
                 self.assertFalse(introduction["has_section_page"])
                 self.assertIsNotNone(result.soup.find("a", href=f"#{INTRO_ANCHOR}"))
 
-    def test_intro_redirects_adjacent_bookmarks_and_leaves_duplicate_links_unlinked(self):
-        html = source_html().replace(
-            '<h1 id="original-intro">Before You Get Started</h1>',
-            '<p><a id="original-intro"></a></p><a id="second-intro"></a>'
-            '<p><a id="duplicate-intro"></a></p><h1>Before You Get Started</h1>',
-        ).replace(
-            "<p>Retain appendix.</p>",
-            '<p>Retain appendix. <a id="duplicate-intro"></a>'
-            '<a href="#second-intro">second bookmark</a> '
-            '<a href="#duplicate-intro">duplicate bookmark</a></p>',
+    def test_intro_redirects_adjacent_bookmarks_and_leaves_duplicate_links_unlinked(
+        self,
+    ):
+        html = (
+            source_html()
+            .replace(
+                '<h1 id="original-intro">Before You Get Started</h1>',
+                '<p><a id="original-intro"></a></p><a id="second-intro"></a>'
+                '<p><a id="duplicate-intro"></a></p><h1>Before You Get Started</h1>',
+            )
+            .replace(
+                "<p>Retain appendix.</p>",
+                '<p>Retain appendix. <a id="duplicate-intro"></a>'
+                '<a href="#second-intro">second bookmark</a> '
+                '<a href="#duplicate-intro">duplicate bookmark</a></p>',
+            )
         )
         result = self.process(html)
         self.assertEqual(result.sections[0]["role"], "introduction")
@@ -240,6 +251,56 @@ class EditableIntroductionProcessingTests(SimpleTestCase):
                 ):
                     self.process(prefix + source_html(), policy=policy)
 
+    def test_only_redundant_cover_and_contents_are_consumed(self):
+        source = source_html().replace(
+            "<p>OpDiv: HRSA</p>",
+            "<p>OpDiv: HRSA</p><p>Agency: Example Bureau</p>"
+            "<p>Application deadline: October 30, 2027</p>",
+        )
+        cover = (
+            "<p>Notice of Funding Opportunity</p><p>Application due October 30, 2027</p>"
+            '<p><img alt="HRSA" src="hrsa.png"></p><p>EXAMPLE BUREAU</p>'
+            "<p>Synthetic editable introduction</p><p>Opportunity Number: HRSA-27-001</p>"
+            '<p><img alt="HHS" src="hhs.png"></p>'
+        )
+        contents = (
+            "<p>Table of Contents</p>"
+            '<p><a href="#original-intro">Before You Get Started\t2</a></p>'
+            '<p><a href="#authored-child">Get registered\t3</a></p>'
+        )
+        expected = self.process(source).sections
+        for prefix in (cover, contents, cover + contents):
+            with self.subTest(prefix=prefix):
+                result = self.process(prefix + source)
+                self.assertEqual(result.sections, expected)
+                self.assertNotIn("Table of Contents", result.soup.get_text())
+                self.assertNotIn(
+                    "Notice of Funding Opportunity", result.soup.get_text()
+                )
+        for prefix in (
+            cover.replace("October 30", "October 31"),
+            cover.replace("HRSA-27-001", "HRSA-27-002"),
+            cover.replace('alt="HRSA"', 'alt="Application timeline"'),
+            cover + "<p>Apply by noon.</p>" + contents,
+            contents.replace("Get registered", "Submit a letter"),
+            contents.replace("#authored-child", "https://example.org"),
+            contents + "<p>Additional requirement.</p>",
+        ):
+            with self.subTest(prefix=prefix), self.assertRaises(ContentProcessingError):
+                self.process(prefix + source)
+        with self.assertRaises(ContentProcessingError):
+            self.process(
+                cover
+                + source
+                + "<table><tr><td><h3>Metadata</h3><p>Application deadline: November 1</p></td></tr></table>"
+            )
+        with self.assertRaises(ContentProcessingError):
+            self.process(
+                cover.replace("<p>Application", '<p id="due">Application')
+                + source
+                + '<p><a href="#due">Deadline</a></p>'
+            )
+
     def test_leading_recognized_metadata_is_extracted_not_introductory_body(self):
         result = self.process(
             "<h1>Metadata</h1><p>OpDiv: HRSA</p><p>Metadata author: HHS</p>"
@@ -323,6 +384,48 @@ class EditableIntroductionWorkflowTests(TestCase):
         self.assertIn(
             "Distinctive source", nofo.sections.first().subsections.first().body
         )
+
+    def test_word_contents_paragraphs_and_contents_control(self):
+        row = (
+            '<w:p><w:pPr><w:pStyle w:val="TOC2"/></w:pPr>'
+            '<w:hyperlink w:anchor="_Toc12345"><w:r><w:t>Before You Get Started</w:t>'
+            "<w:tab/><w:t>2</w:t></w:r></w:hyperlink></w:p>"
+        )
+        for entries in (row, f"<w:sdt><w:sdtContent>{row}</w:sdtContent></w:sdt>"):
+            with self.subTest(entries=entries):
+                doc = fy27_docx(
+                    prefix="<w:p><w:r><w:t>Table of Contents</w:t></w:r></w:p>"
+                    + entries
+                )
+                response = self.upload(reverse("nofos:nofo_import"), doc)
+                self.assertEqual(response.status_code, 302)
+                nofo = Nofo.objects.latest("created")
+                self.assertTrue(nofo.has_imported_introduction)
+                self.assertEqual(nofo.author, "HHS")
+                self.assertIn(
+                    "Distinctive source", nofo.sections.first().subsections.first().body
+                )
+
+    def test_conflicting_cover_does_not_replace_draft(self):
+        nofo = self.create_document()
+        before = list(nofo.sections.values_list("pk", flat=True))
+        prefix = "".join(
+            f"<w:p><w:r><w:t>{line}</w:t></w:r></w:p>"
+            for line in (
+                "Notice of Funding Opportunity",
+                "Application due November 1",
+                "Example Bureau",
+                "Synthetic editable introduction",
+                "Opportunity Number: HRSA-27-001",
+            )
+        )
+        response = self.upload(
+            reverse("nofos:nofo_import_overwrite", args=[nofo.pk]),
+            fy27_docx(prefix=prefix, agency="Example Bureau"),
+        )
+        self.assertContains(response, "IMPORT-INTRODUCTION-STRUCTURE", status_code=422)
+        self.assertEqual(list(nofo.sections.values_list("pk", flat=True)), before)
+        self.assertFalse(Nofo.objects.filter(successor=nofo).exists())
 
     def test_general_instruction_table_names_content_and_preserves_saved_nofo(self):
         nofo = self.create_document()
