@@ -193,6 +193,9 @@ is needed, contact the SimplerNOFOs team.
   from already saved NOFOs automatically.
 - Import repairs Word email links stored as file paths when the path ends in
   the displayed email address. Other broken links still need review.
+- If a heading contains a web link, check the paragraph below it after import.
+  Builder keeps the heading as plain text and puts the link underneath unless
+  the same destination already appears in that heading’s body.
 - In Step 1, Builder removes a leading standalone `Tagline:` paragraph from an
   untitled subsection on import and reimport. Following content is kept, and
   a subsection with no substantive content left is omitted. The **Tagline**

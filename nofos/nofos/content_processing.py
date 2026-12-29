@@ -2115,6 +2115,38 @@ def add_em_to_de_minimis(soup):
     return soup
 
 
+def _preserve_heading_web_links(soup, heading):
+    """Heading names are plain text. Keep outgoing URLs in the editable body."""
+    links = heading.find_all("a", href=True)
+    if not links:
+        return
+
+    seen = set()
+    for block in heading.find_next_siblings():
+        if block.name in ("h1", "h2", "h3", "h4", "h5", "h6") or is_h7(block):
+            break
+        seen.update(a["href"] for a in block.find_all("a", href=True))
+
+    previous = heading
+    for link in links:
+        href = link["href"].strip()
+        label = clean_string(link.get_text())
+        if not label or href in seen or not re.match(r"^https?://", href, re.I):
+            continue
+        try:
+            if not urlparse(href).hostname:
+                continue
+        except ValueError:
+            continue
+        paragraph = soup.new_tag("p")
+        anchor = soup.new_tag("a", href=href)
+        anchor.string = label
+        paragraph.append(anchor)
+        previous.insert_after(paragraph)
+        previous = paragraph
+        seen.add(href)
+
+
 def clean_heading_tags(soup):
     """
     This function mutates the soup!
@@ -2146,6 +2178,7 @@ def clean_heading_tags(soup):
         # Trim whitespace from the front and back
         text = text.strip()
 
+        _preserve_heading_web_links(soup, heading)
         # Replace the original heading text with the cleaned text
         heading.string = text
 

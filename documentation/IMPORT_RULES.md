@@ -86,7 +86,7 @@ A few rules sit right on the boundary between two types — most notably **IMPOR
 | IMPORT-011 | validation | Heading Structure | `h2` before first `h1` → import blocked with actionable error | `nofo.py` |
 | IMPORT-012 | validation | Heading Structure | No `h1` present → section level defaults to `h2` | `nofo.py` |
 | IMPORT-071 | removal | Heading Structure | Empty trailing Appendix/Endnotes/Footnotes H1/H2 placeholders → omitted before hierarchy validation | `content_processing.py` |
-| IMPORT-013 | repair | Heading Structure | Heading cleanup: unwrap spans, collapse whitespace, drop empty headings | `nofo.py` |
+| IMPORT-013 | repair | Heading Structure | Clean headings and move outgoing web links into body paragraphs | `content_processing.py` |
 | IMPORT-014 | conversion | Heading Structure | Auto-generate heading IDs; rewrite internal links to match | `nofo.py` |
 | IMPORT-086 | conversion | Heading Structure | Keep subsections with their own parent when section titles repeat | `nofo.py` |
 | IMPORT-055 | validation | Heading Structure | Report all over-limit section/subsection names before creating sections | `nofo.py` |
@@ -303,7 +303,8 @@ Mammoth converts the uploaded `.docx` to HTML using a style-name map (`style_map
 
 ### IMPORT-013 — Heading tag cleanup
 - **Type:** repair *(the empty-heading case is a removal)*
-- **Trigger:** Any heading (`h1`-`h6`) containing `<span>` wrappers, extra internal whitespace, or leading/trailing whitespace; or a heading that becomes empty after this cleanup.
+- **Trigger:** Any heading (`h1`-`h6`) with links, span wrappers, extra whitespace or no text after cleanup.
+- **Web links:** Before flattening the heading, place each distinct labeled HTTP(S) destination in a linked paragraph immediately below it, in source order. Skip exact destinations already linked in the body before the next heading. Do not copy fragment links or empty bookmark anchors.
 - **Action:** Unwrap spans, collapse whitespace to single spaces, trim; decompose (remove) the heading entirely if empty.
 - **Recovery metadata:** Preserve a search-text version with spaces at manual line breaks in a temporary attribute before cleanup. The section parser consumes that attribute for IMPORT-055 guidance; stored heading text still follows the existing cleanup rule.
 - **Source:** `content_processing.py::clean_heading_tags`
