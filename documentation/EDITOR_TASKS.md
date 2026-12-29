@@ -211,6 +211,21 @@ is needed, contact the SimplerNOFOs team.
   including within a nested list. Compare their markers and nesting with Word;
   this conversion does not repair previously saved content automatically.
 
+<a id="task-review-grantsolutions"></a>
+
+### TASK-REVIEW-GRANTSOLUTIONS — Review a GrantSolutions draft
+
+If your team uses automated intake, open the assigned draft from **All NOFOs**.
+Check the GrantSolutions opportunity and version on the edit page against the
+submission. A different version gets a separate draft. Check any original
+conversion warnings against Word, especially numbering and template instructions.
+These import notes describe the original delivery, not a new check of your edits.
+
+If you see **Check the source version**, or the expected draft is missing,
+contact Builder support with the opportunity and version through an approved
+channel. Do not upload a duplicate or reimport over your edits. Ask support to
+check for an existing manual draft before retrying.
+
 <a id="task-import-recover"></a>
 
 ### TASK-IMPORT-RECOVER — Resolve a blocked Word import

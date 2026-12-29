@@ -1,13 +1,19 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import timedelta
+from hashlib import sha256
+from io import BytesIO
 from threading import Barrier
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from constance.test import override_config
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase
+from django.urls import reverse
 from django.utils import timezone
+from users.models import BloomUser
 
 from nofos import word_handoff_import as intake
 from nofos.models import (
@@ -15,9 +21,19 @@ from nofos.models import (
     ImportAttempt,
     Nofo,
     NofoReadabilityCheckpoint,
+    WordDiscovery,
     WordHandoffAttempt,
+    WordObservation,
 )
 from nofos.tests_nofos.test_import_preparation import word_upload
+from nofos.word_delivery import (
+    Source,
+    begin_page,
+    claim_next,
+    commit_page,
+    fail,
+    operator_claim,
+)
 from nofos.word_handoff_identity import (
     TrustedHandoffPrincipal,
     link_handoff_to_nofo,
@@ -27,18 +43,38 @@ from nofos.word_handoff_identity import (
 OWNER = TrustedHandoffPrincipal("fixture", "hrsa")
 
 
-def deliver(version="v7", principal=OWNER, data=None):
+def observe(version="v7", pin="1", principal=OWNER):
+    page = begin_page(principal, "fixture", "incoming/")
+    source = Source("example", version, "incoming/" + version, version_id=pin)
+    commit_page(principal, "fixture", "incoming/", page, [source], None)
+
+
+def process(attempt, data=None, principal=OWNER):
     if data is None:
         data = word_upload("design_pilot/full_fy27_review.docx").read()
-    return intake.import_word_delivery(
-        principal=principal,
-        source_record_id="example",
-        source_version=version,
-        data=data,
+
+    def retrieve(**kwargs):
+        assert kwargs["version_id"] == attempt.observation.version_id
+        return nullcontext(
+            SimpleNamespace(file=BytesIO(data), sha256=sha256(data).hexdigest())
+        )
+
+    return intake.process_delivery(
+        principal, attempt, retrieve=retrieve, validate=lambda obj, body: body == data
     )
 
 
-@override_config(HHS_NOFO_METRICS_ENABLED=True)
+def deliver(version="v7", principal=OWNER, data=None, pin="1"):
+    observe(version, pin, principal)
+    attempt = claim_next(principal)
+    if not attempt:
+        attempt = WordHandoffAttempt.objects.get(
+            observation__version_id=pin, observation__handoff__source_version=version
+        )
+    return process(attempt, data, principal)
+
+
+@override_config(HHS_NOFO_METRICS_ENABLED=True, HHS_AS_WORD_INTAKE_ENABLED=True)
 class WordDeliveryTests(TestCase):
     def test_replay_preserves_designer_edits_and_versions_are_separate(self):
         result = deliver()
@@ -55,7 +91,7 @@ class WordDeliveryTests(TestCase):
         with patch.object(intake, "prepare_new_word_nofo", side_effect=AssertionError):
             self.assertEqual(deliver().nofo.title, "Designer edit")
             with self.assertRaises(ValidationError) as error:
-                deliver(data=b"different")
+                deliver(data=b"different", pin="changed")
             self.assertEqual(error.exception.code, "source_conflict")
         self.assertIsNone(ImportAttempt.objects.get().user_id)
         self.assertIsNone(NofoReadabilityCheckpoint.objects.get().saved_by_id)
@@ -121,33 +157,217 @@ class WordDeliveryTests(TestCase):
         ):
             self.assertFalse(model.objects.exists())
         first = WordHandoffAttempt.objects.get()
+        self.assertIsNone(claim_next(OWNER))
+        operator = BloomUser.objects.create_user(
+            email="operator@example.org",
+            group="bloom",
+            password=None,
+            is_superuser=True,
+        )
+        retry = operator_claim(
+            OWNER, first.observation_id, user=operator, reason="Confirmed rollback"
+        )
+        process(retry)
+        self.assertEqual(retry.operator, operator)
         with self.assertRaises(ValidationError) as error:
-            deliver()
-        self.assertEqual(error.exception.code, "busy")
-        with patch.object(
-            intake.timezone, "now", return_value=timezone.now() + timedelta(minutes=6)
-        ):
-            deliver()
-        with self.assertRaises(ValidationError) as error:
-            intake._save_draft(OWNER, first, None)
+            process(first)
         self.assertEqual(error.exception.code, "stale_claim")
         self.assertEqual(Nofo.objects.count(), 1)
 
+    def test_warnings_and_conflict_visible_only_in_group(self):
+        original = intake.prepare_new_word_nofo
 
+        def prepare(file):
+            prepared = original(file)
+            prepared.warning_count = 2
+            prepared.list_review_warnings = ("Compare the numbering.",)
+            return prepared
+
+        with patch.object(intake, "prepare_new_word_nofo", prepare):
+            draft = deliver().nofo
+        with self.assertRaises(ValidationError):
+            deliver(pin="other", data=b"changed")
+        url = reverse("nofos:nofo_edit", kwargs={"pk": draft.pk})
+        for group in ["hrsa", "cdc"]:
+            self.client.force_login(
+                BloomUser.objects.create_user(
+                    email=group + "@example.org",
+                    password=None,
+                    group=group,
+                    force_password_reset=False,
+                )
+            )
+            response = self.client.get(url)
+            if group == "hrsa":
+                self.assertContains(response, "GrantSolutions: example (version v7)")
+                self.assertContains(response, "Compare the numbering.")
+                self.assertContains(response, "Word conversion warnings at import: 2")
+                self.assertContains(response, "Check the source version")
+            else:
+                self.assertEqual(response.status_code, 403)
+
+    def test_operator_fallback_uses_same_claim_and_preserves_edits(self):
+        observe()
+        obj = WordObservation.objects.get()
+        user = BloomUser.objects.create_user(
+            email="admin@example.org", password=None, group="bloom"
+        )
+        with self.assertRaises(PermissionDenied):
+            operator_claim(OWNER, obj.pk, user=user, reason="manual")
+        user.is_superuser = True
+        user.save()
+        attempt = operator_claim(OWNER, obj.pk, user=user, reason="manual")
+        self.assertIsNone(claim_next(OWNER))
+        draft = process(attempt).nofo
+        draft.title = "Reviewed"
+        draft.save()
+        observe()
+        self.assertIsNone(claim_next(OWNER))
+        self.assertEqual(deliver(pin="another").nofo.title, "Reviewed")
+        self.assertEqual(Nofo.objects.count(), 1)
+
+    def test_switch_and_metrics(self):
+        with override_config(HHS_AS_WORD_INTAKE_ENABLED=False), self.assertRaises(
+            PermissionDenied
+        ):
+            observe()
+        with override_config(HHS_NOFO_METRICS_ENABLED=False):
+            deliver()
+        self.assertFalse(NofoReadabilityCheckpoint.objects.exists())
+        with patch.object(
+            intake, "record_readability_snapshot", return_value=({}, None)
+        ), self.assertRaises(ValidationError):
+            deliver("v8")
+        self.assertEqual(Nofo.objects.count(), 1)
+        self.assertEqual(ImportAttempt.objects.count(), 1)
+
+
+@override_config(HHS_AS_WORD_INTAKE_ENABLED=True)
+class DiscoveryTests(TestCase):
+    def test_atomic_page_and_expired_listing(self):
+        args = (OWNER, "fixture", "incoming/")
+        page = begin_page(*args)
+        one = Source("a", "v1", "incoming/a", version_id="1")
+        bad = Source("b", "v1", "outside", version_id="2")
+        with self.assertRaises(ValidationError):
+            commit_page(*args, page, [one, bad], "two")
+        self.assertFalse(WordObservation.objects.exists())
+        self.assertEqual(WordDiscovery.objects.get().token, "")
+        with self.assertRaises(ValidationError):
+            begin_page(*args)
+        with patch.object(
+            timezone, "now", return_value=timezone.now() + timedelta(minutes=6)
+        ):
+            other = begin_page(*args)
+            with self.assertRaises(ValidationError):
+                commit_page(*args, page, [one], "stale")
+            commit_page(*args, other, [one, one], "two")
+            next_page = begin_page(*args)
+            self.assertEqual(next_page.token, "two")
+            commit_page(*args, next_page, [], None)
+        self.assertEqual(WordObservation.objects.count(), 1)
+        self.assertEqual(WordDiscovery.objects.get().token, "")
+
+    def test_oldest_first_and_retry_budget_survives_rediscovery(self):
+        observe()
+        observe("v8")
+        first = claim_next(OWNER)
+        self.assertEqual(first.observation.handoff.source_version, "v7")
+        fail(OWNER, first, "transient")
+        other = claim_next(OWNER)
+        self.assertEqual(other.observation.handoff.source_version, "v8")
+        fail(OWNER, other, "invalid_document")
+        self.assertIsNone(claim_next(OWNER))
+        now = timezone.now()
+        for minutes in [2, 5]:
+            with patch.object(
+                timezone, "now", return_value=now + timedelta(minutes=minutes)
+            ):
+                retry = claim_next(OWNER)
+                fail(OWNER, retry, "transient")
+        observe()
+        with patch.object(timezone, "now", return_value=now + timedelta(days=1)):
+            self.assertIsNone(claim_next(OWNER))
+        self.assertEqual(first.observation.attempts.count(), 3)
+
+    def test_stale_worker_cannot_commit_or_record_failure(self):
+        observe()
+        old = claim_next(OWNER)
+        with patch.object(
+            timezone, "now", return_value=timezone.now() + timedelta(minutes=6)
+        ):
+            new = claim_next(OWNER)
+            with self.assertRaises(ValidationError):
+                intake._save_draft(OWNER, old, None, "")
+            with self.assertRaises(ValidationError):
+                fail(OWNER, old, "transient")
+            process(new)
+        self.assertEqual(Nofo.objects.count(), 1)
+
+    def test_recheck_switch_before_save(self):
+        observe()
+        attempt = claim_next(OWNER)
+        with override_config(HHS_AS_WORD_INTAKE_ENABLED=False), self.assertRaises(
+            PermissionDenied
+        ):
+            intake._save_draft(OWNER, attempt, None, "")
+        self.assertFalse(Nofo.objects.exists())
+
+    def test_unapproved_bytes_do_not_reach_parser(self):
+        observe()
+        attempt = claim_next(OWNER)
+        with patch.object(
+            intake, "prepare_new_word_nofo", side_effect=AssertionError
+        ), self.assertRaises(ValidationError):
+            intake.process_delivery(
+                OWNER,
+                attempt,
+                retrieve=lambda **kwargs: nullcontext(
+                    SimpleNamespace(file=BytesIO(b"x"), sha256=sha256(b"x").hexdigest())
+                ),
+                validate=lambda obj, data: False,
+            )
+        self.assertIsNone(claim_next(OWNER))
+
+
+@override_config(HHS_AS_WORD_INTAKE_ENABLED=True)
 class ConcurrentDeliveryTests(TransactionTestCase):
+    def test_two_pins_for_one_submission_converge(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires row locks")
+        observe()
+        observe(pin="second")
+        ready = Barrier(2)
+        prepare = intake.prepare_new_word_nofo
+
+        def prepare_both(upload):
+            ready.wait(timeout=10)
+            return prepare(upload)
+
+        def worker():
+            try:
+                return process(claim_next(OWNER)).pk
+            finally:
+                connections.close_all()
+
+        with patch.object(intake, "prepare_new_word_nofo", prepare_both):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = [pool.submit(worker) for _ in range(2)]
+                ids = {f.result(timeout=30) for f in results}
+        self.assertEqual(ids, {ExternalSourceHandoffResult.objects.get().pk})
+        self.assertEqual(Nofo.objects.count(), 1)
+
     def test_one_draft_for_two_workers(self):
         if connection.vendor != "postgresql":
             self.skipTest("Requires row locks")
+        observe()
         start = Barrier(2)
 
         def worker():
             try:
                 start.wait(timeout=10)
-                return deliver().pk
-            except ValidationError as error:
-                if error.code != "busy":
-                    raise
-                return None
+                attempt = claim_next(OWNER)
+                return process(attempt).pk if attempt else None
             finally:
                 connections.close_all()
 
@@ -155,5 +375,6 @@ class ConcurrentDeliveryTests(TransactionTestCase):
             results = [pool.submit(worker) for _ in range(2)]
             ids = {f.result(timeout=30) for f in results}
         ids.discard(None)
+        self.assertEqual(WordHandoffAttempt.objects.count(), 1)
         self.assertEqual(ids, {ExternalSourceHandoffResult.objects.get().pk})
         self.assertEqual(Nofo.objects.count(), 1)

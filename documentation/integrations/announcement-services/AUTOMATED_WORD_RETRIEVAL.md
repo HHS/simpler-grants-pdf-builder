@@ -205,19 +205,67 @@ Verification under #954 must include multiple listing pages and more pending fil
   Missing/expired source becomes a stable actionable failure; no hidden local
   archive exists to rescue it.
 
-### Internal draft creation (#1299, #1301)
+### Internal delivery contract (#1299, #1301)
 
-`import_word_delivery` accepts already validated bytes and a trusted principal.
-It has no external caller. A five-minute claim covers Word preparation outside
-the receipt lock. Only the latest unexpired attempt can save a draft and link
-it in one transaction. Replaying the same delivery returns the existing result
-without overwriting edits. A manual link, including one made during preparation,
-stops automatic creation for review.
+These functions are not a scheduled worker or an upload endpoint. Leave
+`HHS_AS_WORD_INTAKE_ENABLED` off (Constance default) until a trusted adapter,
+approved locations, destination mapping, scanning and manual reconciliation
+are in place. Switching off blocks new claims and stops draft creation at the
+next enablement check without restarting workers. It does not cancel an AWS
+request or remove saved drafts. An interrupted claim can expire.
 
-This does not detect manual imports that have no link. Before scheduling any
-deliveries, address that reconciliation step, designer warning visibility,
-source discovery and validation, enablement checks and bounded retry handling.
-An expired claim alone is not permission to retry a failed delivery.
+1. In `word_delivery.py`, call `begin_page` for the configured principal,
+   bucket and prefix. List outside the transaction using its token. Call
+   `commit_page` with the same cursor, normalized Source entries and next
+   token. Each bucket/key plus version ID or conditional ETag is one observation.
+   A different mapping is a conflict. A stale revision or expired five-minute
+   lease cannot advance the cursor. To restart an invalid token, commit an
+   empty page with no next token; do not reset observations.
+2. `claim_next` selects the oldest eligible observation in the trusted
+   source/group, breaking ties by primary key. The new attempt ID fences
+   retrieval through save. `eligible_at` means queued, leased until expiry or
+   delayed after a transient failure. Null means completed (result) or stopped
+   (failure). Rediscovery does not restart work. This queue is not a human
+   acceptance workflow; do not advance the immutable receipt to “accepted.”
+3. Pass that attempt to `word_handoff_import.process_delivery`. Supply a
+   context manager compatible with #1300's retrieve_word (bind the approved
+   client, private scratch directory and byte limit) and a required validator
+   that checks authorized location, scanning evidence, size and exact bytes.
+   Never infer approval from a successful download. No external asset writes
+   are supported. Replaying a committed attempt returns its authorized result
+   before download. New pins must be validated and compared by SHA-256.
+4. Word preparation runs outside the lock. The receipt lock serializes final
+   checks, normal draft creation, audit, import history, enabled readability
+   checkpoint and linkage. Automated imports have no fictional user. Operator
+   interventions record the actual operator and reason separately. Manual
+   uploads retain their best-effort checkpoint behavior. See
+   [designer instructions](../../EDITOR_TASKS.md#task-review-grantsolutions).
+
+**Recovery.** Use restricted observation IDs and failure codes, never document
+text or raw object keys in alerts. Only an explicit transport timeout
+(`transient`) gets backoff at one and two minutes; abandoned leases record
+`processing_timeout` on reclaim. Stop after three automatic attempts.
+Other errors stop immediately. Do not assume a generic retrieval error is
+transient. On uncertain commit, check the existing result first.
+
+An authenticated, active Builder superuser can use the internal `operator_claim`
+operation through a trusted adapter with the verified principal, observation ID,
+user and non-sensitive reason. Use it for a pending manual handoff or one
+additional attempt after resolving `retrieval_or_validation_failed`,
+`invalid_document`, `processing_failed` or exhausted timeouts. Run the same
+validated delivery, never a second ordinary upload. No operator screen or
+scheduler is added. For `review_required` or `source_conflict` do not retry:
+verify the actual version with the sender and reconcile the selected draft or
+obtain a distinct corrected source version. Never overwrite edits. Pause
+intake for any prior unlinked manual import until an authorized reviewer
+establishes its exact source and link. There is no safe automatic title match.
+
+PostgreSQL 17.11 foundation check (from `nofos/`):
+`python manage.py test nofos.tests_nofos.test_word_handoff_results.HandoffResultPostgresRaceTests`
+passed before integration. Run `nofos.tests_nofos.test_word_handoff_import`
+on PostgreSQL for page rollback, competing claims, two pins, recovery and edits.
+The #1301 estimate remains provisional pending operator integration and review;
+no delivery date is implied.
 
 ## Where the bytes live
 

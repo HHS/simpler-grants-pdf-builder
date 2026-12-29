@@ -1,11 +1,5 @@
-"""Internal draft persistence for a trusted, prevalidated Word delivery.
+"""Import a pinned, validated Word delivery. No S3 client or network endpoint."""
 
-No discovery or external caller. The caller owns authorization, scanning,
-size limits and retry policy. Both transactions lock the same receipt as
-manual linking. Never infer a match from a title, filename or FON alone.
-"""
-
-from datetime import timedelta
 from hashlib import sha256
 
 from constance import config
@@ -18,36 +12,30 @@ from .import_preparation import (
     apply_import_section_defaults,
     create_imported_nofo,
     prepare_new_word_nofo,
+    record_new_import,
+    theme_warning,
 )
 from .models import (
     ExternalSourceHandoffCurrent,
-    ImportAttempt,
     Nofo,
     NofoReadabilityCheckpoint,
+    WordHandoffAttempt,
 )
 from .nofo import WORD_DOCUMENT_CONTENT_TYPE
 from .readability import record_readability_snapshot
-from .utils import create_nofo_audit_event
-from .word_handoff_identity import link_handoff_to_nofo, lock_handoff, record_handoff
+from .word_delivery import check_operator, enabled, fail, locked_observation
+from .word_handoff_identity import link_handoff_to_nofo, lock_handoff
 
 
-@transaction.atomic
-def _claim(principal, source_record_id, source_version, digest):
-    receipt, _ = record_handoff(
-        principal=principal,
-        source_record_id=source_record_id,
-        source_version=source_version,
-    )
-    receipt = lock_handoff(principal, receipt.pk)
-    last = receipt.word_attempts.order_by("-pk").first()
-    if last and last.sha256 != digest:
+def _existing(receipt, digest):
+    attempts = WordHandoffAttempt.objects.filter(observation__handoff=receipt)
+    if attempts.exclude(sha256="").exclude(sha256=digest).exists():
         raise ValidationError(
             "Source version has changed bytes.", code="source_conflict"
         )
-
     current = ExternalSourceHandoffCurrent.objects.filter(handoff=receipt).first()
     if current:
-        if not last or last.result_id != current.result_id:
+        if not attempts.filter(result=current.result, sha256=digest).exists():
             raise ValidationError(
                 "Reconcile the existing link.", code="review_required"
             )
@@ -57,43 +45,106 @@ def _claim(principal, source_record_id, source_version, digest):
             .exists()
         ):
             raise PermissionDenied("Linked draft is unavailable.")
-        return last
-
-    now = timezone.now()
-    if last and last.expires_at > now:
-        raise ValidationError("Delivery already in progress.", code="busy")
-    return receipt.word_attempts.create(
-        sha256=digest, claimed_at=now, expires_at=now + timedelta(minutes=5)
-    )
-
-
-def import_word_delivery(*, principal, source_record_id, source_version, data):
-    """Use only approved immutable bytes. Return the original result on replay."""
-    if not isinstance(data, bytes) or not data:
-        raise ValidationError("Expected nonempty Word bytes.", code="invalid_input")
-    attempt = _claim(
-        principal, source_record_id, source_version, sha256(data).hexdigest()
-    )
-    if attempt.result_id:
-        return attempt.result
-
-    upload = SimpleUploadedFile(
-        "delivery.docx", data, content_type=WORD_DOCUMENT_CONTENT_TYPE
-    )
-    prepared = prepare_new_word_nofo(upload)
-    apply_import_section_defaults(prepared.content.sections)
-    return _save_draft(principal, attempt, prepared)
+        return current.result
 
 
 @transaction.atomic
-def _save_draft(principal, attempt, prepared):
-    receipt = lock_handoff(principal, attempt.handoff_id)
-    latest = receipt.word_attempts.order_by("-pk").first()
-    if latest != attempt or latest.result_id or latest.expires_at <= timezone.now():
-        raise ValidationError("Claim no longer active.", code="stale_claim")
-    if ExternalSourceHandoffCurrent.objects.filter(handoff=receipt).exists():
-        raise ValidationError("Reconcile the existing link.", code="review_required")
+def _bind(principal, attempt, digest):
+    enabled(principal)
+    obj, receipt, latest = locked_observation(principal, attempt)
+    result = _existing(receipt, digest)
+    latest.sha256 = digest
+    latest.save(update_fields=["sha256"])
+    if result:
+        return _complete(obj, latest, result)
 
+
+def _complete(obj, latest, result, *, created=False):
+    if not created:
+        # Either pin can win a race. Keep the original review guidance on replay.
+        latest.warnings = (
+            WordHandoffAttempt.objects.filter(result=result)
+            .values_list("warnings", flat=True)
+            .first()
+        )
+    if not config.HHS_AS_WORD_INTAKE_ENABLED or latest.expires_at <= timezone.now():
+        raise ValidationError("Delivery stopped.", code="stale_claim")
+    latest.result = result
+    latest.save(update_fields=["result", "warnings"])
+    obj.eligible_at = None
+    obj.save(update_fields=["eligible_at"])
+    return result
+
+
+def process_delivery(principal, attempt, *, retrieve, validate):
+    """Both callbacks are trusted. Only explicit transport timeouts are retried.
+
+    retrieve accepts the same pin keywords as retrieve_word and returns its
+    context manager. validate must approve the exact bytes against source policy.
+    """
+    enabled(principal)
+    with transaction.atomic():
+        saved = WordHandoffAttempt.objects.select_related("observation").get(
+            pk=attempt.pk
+        )
+        if saved.result_id:
+            receipt = lock_handoff(principal, saved.observation.handoff_id)
+            return _existing(receipt, saved.sha256)
+        obj, _, _ = locked_observation(principal, attempt)
+    try:
+        with retrieve(
+            bucket=obj.bucket,
+            key=obj.key,
+            version_id=obj.version_id or None,
+            etag=obj.etag or None,
+        ) as word:
+            data = word.file.read()
+            digest = sha256(data).hexdigest()
+            if not data or digest != word.sha256 or validate(obj, data) is not True:
+                raise ValidationError("Unverified source.", code="invalid_source")
+    except TimeoutError:
+        fail(principal, attempt, "transient")
+        raise
+    except Exception:
+        fail(principal, attempt, "retrieval_or_validation_failed")
+        raise
+    try:
+        if result := _bind(principal, attempt, digest):
+            return result
+        upload = SimpleUploadedFile(
+            "delivery.docx", data, content_type=WORD_DOCUMENT_CONTENT_TYPE
+        )
+        prepared = prepare_new_word_nofo(upload)
+        apply_import_section_defaults(prepared.content.sections)
+        return _save_draft(principal, attempt, prepared, digest)
+    except ValidationError as error:
+        code = getattr(error, "code", None)
+        if code != "stale_claim":
+            fail(
+                principal,
+                attempt,
+                (
+                    code
+                    if code in {"source_conflict", "review_required"}
+                    else "invalid_document"
+                ),
+            )
+        raise
+    except Exception:
+        fail(principal, attempt, "processing_failed")
+        raise
+
+
+@transaction.atomic
+def _save_draft(principal, attempt, prepared, digest):
+    enabled(principal)
+    obj, receipt, latest = locked_observation(principal, attempt)
+    if latest.sha256 != digest:
+        raise ValidationError("Digest changed.", code="source_conflict")
+    if result := _existing(receipt, digest):
+        return _complete(obj, latest, result)
+    if latest.operator_id:
+        check_operator(latest.operator_id)
     content = prepared.content
     draft = create_imported_nofo(
         soup=content.soup,
@@ -103,21 +154,34 @@ def _save_draft(principal, attempt, prepared):
         word_import=True,
     )
     draft.filename = "delivery.docx"
+    # Both opaque labels may be 255 characters; keep the version intact.
     draft.short_name = f"{receipt.source_record_id} ({receipt.source_version})"
+    if len(draft.short_name) > 511:
+        draft.short_name = f"{receipt.source_record_id}/{receipt.source_version}"
     draft.save()
-    create_nofo_audit_event("nofo_import", draft, user=None)
-    ImportAttempt.objects.create(
-        nofo=draft, filename=draft.filename, warning_count=prepared.warning_count
-    )
+    record_new_import(draft, user=None, warning_count=prepared.warning_count)
     if config.HHS_NOFO_METRICS_ENABLED:
         _, score = record_readability_snapshot(draft)
+        if score is None:
+            raise ValidationError("Draft changed.", code="revision_changed")
         NofoReadabilityCheckpoint.objects.create(
             score=score,
             trigger=NofoReadabilityCheckpoint.TRIGGER_IMPORT,
             nofo_status_at_save=draft.status,
         )
-    latest.result = link_handoff_to_nofo(
+    latest.warnings = [
+        *(
+            {"tags": "word-import-review", "message": str(w)}
+            for w in prepared.review_warnings
+        ),
+        *(
+            {"tags": "word-list-review", "message": str(w)}
+            for w in prepared.list_review_warnings
+        ),
+    ]
+    if warning := theme_warning(draft):
+        latest.warnings.append({"tags": "import-opdiv-mismatch", "message": warning})
+    result = link_handoff_to_nofo(
         principal=principal, handoff_id=receipt.pk, nofo_id=draft.pk
     )
-    latest.save(update_fields=["result"])
-    return latest.result
+    return _complete(obj, latest, result, created=True)

@@ -121,7 +121,7 @@ class NofoDesignerAutoAssignTest(TestCase):
         ), patch(
             "nofos.import_preparation.suggest_all_nofo_fields"
         ), patch(
-            "nofos.views.create_nofo_audit_event"
+            "nofos.import_preparation.create_nofo_audit_event"
         ):
             soup = BeautifulSoup("<p>OpDiv: HHS</p>", "html.parser")
             view.handle_nofo_create(request, soup, [], "test.html")

@@ -2046,16 +2046,47 @@ class ExternalSourceHandoffCurrent(models.Model):
         )
 
 
-class WordHandoffAttempt(models.Model):
-    """One time-limited claim to import the bytes for an immutable receipt."""
+class WordDiscovery(models.Model):
+    """One cursor per trusted listing scope."""
+
+    scope = models.CharField(max_length=64, unique=True)
+    token = models.TextField(blank=True)
+    revision = models.PositiveBigIntegerField(default=0)
+    expires_at = models.DateTimeField(null=True)
+
+
+class WordObservation(models.Model):
+    """A pinned object, not an AM version or a copy of the document."""
 
     handoff = models.ForeignKey(
-        ExternalSourceHandoff, on_delete=models.PROTECT, related_name="word_attempts"
+        ExternalSourceHandoff, on_delete=models.PROTECT, related_name="observations"
     )
-    sha256 = models.CharField(max_length=64, editable=False)
+    identity = models.CharField(max_length=64, unique=True)
+    bucket = models.CharField(max_length=255)
+    key = models.TextField()
+    version_id = models.TextField(blank=True)
+    etag = models.TextField(blank=True)
+    observed_at = models.DateTimeField(default=timezone.now)
+    eligible_at = models.DateTimeField(default=timezone.now, null=True, db_index=True)
+    failure = models.CharField(max_length=40, blank=True)
+
+
+class WordHandoffAttempt(models.Model):
+    """One claim across retrieval and import. The primary key fences stale workers."""
+
+    observation = models.ForeignKey(
+        WordObservation, on_delete=models.PROTECT, related_name="attempts"
+    )
+    sha256 = models.CharField(max_length=64, blank=True)
     claimed_at = models.DateTimeField(editable=False)
     expires_at = models.DateTimeField(editable=False)
-    result = models.OneToOneField(
+    failure = models.CharField(max_length=40, blank=True)
+    operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT
+    )
+    reason = models.CharField(max_length=255, blank=True)
+    warnings = models.JSONField(default=list)
+    result = models.ForeignKey(
         ExternalSourceHandoffResult, null=True, on_delete=models.PROTECT
     )
 

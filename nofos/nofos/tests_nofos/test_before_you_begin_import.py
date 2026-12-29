@@ -49,7 +49,7 @@ class NofoBeforeYouBeginAutoAssignTest(TestCase):
         ), patch(
             "nofos.import_preparation.add_page_breaks_to_headings"
         ), patch(
-            "nofos.views.create_nofo_audit_event"
+            "nofos.import_preparation.create_nofo_audit_event"
         ):
             view.handle_nofo_create(request, soup, [], "test.html")
 
