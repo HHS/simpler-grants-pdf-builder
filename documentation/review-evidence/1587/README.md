@@ -9,6 +9,14 @@
 
 For current implementation guidance, see [Maintaining the subsection editor](../../SUBSECTION_EDITOR.md).
 
+## Follow-up after #1588
+
+The toolbar button shown in the after screenshots was removed following an
+iOS report. Tapping the button selected the text without opening the menu,
+and tapping the editor cleared the selection. The original emulation below
+started by tapping inside the editor first. These screenshots and results
+document the earlier implementation.
+
 ## Method
 
 Captured the widget in Chromium at 440 CSS pixels (2×) before activation.

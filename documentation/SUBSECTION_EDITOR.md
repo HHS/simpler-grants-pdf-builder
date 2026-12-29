@@ -10,7 +10,7 @@ and the [Markdown FAQ](NOFO_BUILDER_FAQ.md#text-editor-and-markdown).
 | --- | --- | --- |
 | Choose built-in buttons, change enabled features or configure Markdown extensions | [Martor settings](../nofos/bloom_nofos/settings.py) — `MARTOR_TOOLBAR_BUTTONS`, `MARTOR_ENABLE_CONFIGS` and `MARTOR_MARKDOWN_EXTENSIONS` | Shared by Martor widgets. Check other pages before changing defaults. |
 | Add a control to the existing subsection edit page | [Edit template](../nofos/nofos/templates/nofos/subsection_edit.html) and [subsection_edit.js](../nofos/bloom_nofos/static/js/nofos/subsection_edit.js) | This page loads the script. The [create page](../nofos/nofos/templates/nofos/subsection_create.html) and [Composer](../nofos/composer/templates/composer/subsection_edit.html) load their own scripts. |
-| Change layout, focus or wrapping | [Builder styles](../nofos/bloom_nofos/static/styles.css) — search for `.main-martor--container` and `.subsection-select-all` | Several screens share the container. Scope new styles to the relevant control. |
+| Change layout, focus or wrapping | [Builder styles](../nofos/bloom_nofos/static/styles.css) — search for `.main-martor--container` | Several screens share the container. Scope new styles to the relevant control. |
 | Change a warning | [Callout and note controls](../nofos/bloom_nofos/static/js/nofos/callout_choice.js), [word warning](../nofos/bloom_nofos/static/js/nofos/subsection_edit.js) and [server checks](../nofos/nofos/views.py) | Keep initial and live warnings consistent. The server also validates the submitted choices. |
 | Change Composer placeholder highlighting | [Composer variable handling](../nofos/bloom_nofos/static/js/composer/martor-curly-variables.js) | Composer adds highlighting and a variable list. Check the [Markdown extension](../nofos/bloom_nofos/markdown_extensions/curly_variables.py) when changing placeholder syntax. |
 
@@ -42,25 +42,19 @@ class first appears before changing the Markdown or the editor CSS.
 
 ## How to add a toolbar action
 
-Use **Select all** as a worked example.
-
-1. Find `textarea[name="body"]` in the edit form and use its closest
-   `.main-martor` widget. Martor generates a suffix for the field ID.
-   Keep the lookup independent of the heading, which can be absent.
-2. Insert a named `button` with `type="button"` so it cannot submit the form.
-   Select all sits immediately before `.markdown-toggle-maximize`. Check
-   for the required elements first. A conflict comparison can have no editor.
-3. Check the active pane **when the user activates the control**. Ace can
-   initialize after `DOMContentLoaded`. Look up the initialized editor at
-   that point or wait for it before subscribing to change events.
-4. In Editor, focus Ace and call `editor.selectAll()` to include offscreen
-   source. In Preview, call `selectAllChildren(preview)` on the browser
-   selection to include only rendered content. Skip blank source and stale
-   previews. Keep the action out of the surrounding form and page navigation.
-5. Keep the handler on the button. Ace and the browser already manage
-   long-press, right-click, selection handles, keyboard shortcuts and clipboard
-   commands. A second tap in the text can clear a selection. Test the existing
-   **…** menu directly after selecting on touch devices.
+1. Check whether Martor already provides the action. Use the shared toolbar
+   settings for changes that should apply across widgets. For an edit-page
+   customization, find `textarea[name="body"]` and its closest `.main-martor`
+   widget. Martor generates a suffix for the field ID.
+2. Check that the widget exists. A conflict comparison can have no editor,
+   and unnamed subsections have no heading controls. Use a labeled button
+   with `type="button"` to avoid submitting the form.
+3. Check the active pane when the user activates the control. Ace can
+   initialize after `DOMContentLoaded`. Wait for it before subscribing to
+   change events. In Preview, skip stale content while a refresh is pending.
+4. Leave selection, clipboard commands, touch gestures and contextual menus
+   to Ace and the browser. On iOS, selecting text programmatically can leave
+   the menu hidden. Tapping the editor to open the menu can clear the selection.
 
 ## How to check a change
 
@@ -81,8 +75,9 @@ The unit tests use stand-ins for the widget. Check the real interaction too.
 - Check keyboard focus, Enter and Space, fullscreen and narrow layouts.
   Compare partial selection and the contextual menu before and after the change
   on desktop, iOS Safari and Android Chrome. Record which checks used emulation.
-- Check [the original Select all screenshots and test notes](review-evidence/1587/README.md)
-  for a reproducible example and limits of browser automation.
+- On a physical phone, start with the keyboard closed and the editor unfocused.
+  Complete the action through the contextual menu, then repeat with the
+  keyboard open. Check the pasted text as well as the selection highlight.
 
 ## Upgrading Martor or Ace
 
