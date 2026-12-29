@@ -567,7 +567,7 @@ uses the Checker’s `usa-intro` for the opening paragraph. Keep the form and
 its file hint within `maxw-mobile-lg` (30rem) so the hint wraps at the picker width. Explain that one upload
 provides a review copy and readability metrics for the full NOFO, and that
 no saved draft appears in the NOFO list. The field hint identifies the two
-accepted Word sources, file type and size limit.
+accepted Word sources, current and earlier templates, file type and size limit.
 
 Place the slim informational note and **How we handle your document**
 disclosure before the picker. Explain that authors need permission to
@@ -1024,7 +1024,10 @@ to align the controls horizontally and wrap them when space is limited.
 Keep [clearance results](../nofos/nofos/templates/nofos/prepare_clearance.html)
 in one column at every width. The [shared summary](../nofos/nofos/templates/nofos/includes/nofo_export_clearance_summary.html)
 shows readability metrics, any import warnings, then standard HHS language
-findings. Use `maxw-tablet` for the summary and `font-heading-lg margin-top-4 margin-bottom-2`
+findings. For identified earlier templates, place the [shared nonblocking
+alert](../nofos/nofos/templates/nofos/includes/clearance_template_warning.html)
+before those findings and outside the Word download target on the saved
+export page when clearance is enabled. Use `maxw-tablet` for the summary and `font-heading-lg margin-top-4 margin-bottom-2`
 for regular section headings. The warning uses the alert’s built-in heading spacing. Leave the same `margin-top-4` before the closing reminder.
 Check [both results states](review-evidence/1544/README.md) and verify that
 the Word copy keeps its own heading styles and page break.

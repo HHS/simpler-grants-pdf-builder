@@ -46,13 +46,36 @@ parent omission notice followed by the child heading and “We award five points
 for local workshops.” Only the parent body was omitted. No draft or conversion
 request was created.
 
+### Earlier-template notice (#1568)
+
+Local Django test client, SQLite and Chromium, with the repository’s
+`full_fy27.docx` introduction changed to **Before You Begin**. The synthetic
+title still says FY27 on purpose: the introduction, not the year or file
+source, identifies the family. The test reference set produces no policy
+flags. No external conversion was requested.
+
+- [Updated upload guidance](legacy-form.png) and [results at 390 px](legacy-results.png):
+  the warning is separate from conversion notes and **View HTML** stays available.
+- [Saved NOFO export](legacy-saved.png): the same warning sits outside the
+  document and does not replace the existing download controls.
+- [HTML review copy](legacy-summary.png): the notice precedes Department
+  Governance language handling even when no sections were flagged.
+
+At 390 and 1,240 px, Chromium rendered both warning headings in Source Sans
+Pro Bold (23.36 px, weight 700), matching **Items to review**. Both warnings
+fit. At 390 px the saved export page measured 392 px with or without the
+alert. The upload tests also cover repeated GrantSolutions-style fields in
+both template families. These local checks do not verify Word pagination.
+
 ## Still to verify
 
 1. In dev, verify both source types against reviewed policy variants. Confirm
    the summary, metrics, notices, flags, retained content and HTML-only mode.
 2. In an authorized production pilot, verify tester and non-tester access,
    including direct requests. Use only synthetic examples of both input types.
-   Open both downloads in Word; compare first-page metrics, pagination,
+   Include current and earlier templates, both uploaded and saved. Check the
+   earlier-template notice with and without policy flags. Open each download
+   in Word; compare first-page metrics, pagination,
    notices, flags, missing language and retained text to the expected results.
 3. Disable the pilot, retry a previously open form and check the normal
    export is unchanged. Broader rollout requires a separate decision.

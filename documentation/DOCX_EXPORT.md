@@ -30,7 +30,23 @@ including a mix of demo and real data. Confirm the reference set with its
 owner rather than deleting records to bypass the check. Only a fixed whole-subsection match permits omission, even if the same
 slot has other variants. For phrase or placeholder matches, keep the full
 subsection, identify it in both summaries and exclude it from the omission
-count. Stop if the template cannot preserve that body. Saved exports are unchanged.
+count. Stop if the template cannot preserve that body.
+
+For both saved and uploaded NOFOs, use the importer's recorded introductory
+page family, not the file source or year. Only an identified **Before you
+begin** (`legacy`) triggers the earlier-template alert. **Before you get
+started** and unidentified records do not. The alert appears on upload
+results and on the saved export screen when clearance is enabled, outside
+`#download_target`. It never blocks download. The clearance summary precedes
+any generated introduction. It includes **Template review recommended** just
+before **Department Governance language handling** for earlier templates,
+even without policy flags. Regular Word copies contain neither notice.
+
+Before author testing, verify the [matching safeguards](https://github.com/HHS/simpler-grants-pdf-builder/issues/1567)
+in both workflows. For earlier templates, check that only complete fixed
+current wording with a verified heading, parent and links is omitted. Prior
+or uncertain wording and program content must remain visible. An outdated
+parent must not satisfy a requirement for the current parent.
 
 Enable `HHS_NOFO_CLEARANCE_PILOT_ENABLED` in Constance (default off)
 only for a supervised superuser pilot. Leave `HHS_NOFO_POLICY_EXPORT_ENABLED`

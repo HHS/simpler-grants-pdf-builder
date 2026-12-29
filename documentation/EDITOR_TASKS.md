@@ -1171,8 +1171,9 @@ One upload gives you a review copy and the clearance readability metrics for
 your full NOFO. You don’t need to run the Readability Checker separately.
 
 1. Open **Menu → Clearance**. Review **How we handle your document**
-   and follow your agency’s rules for sharing drafts. Choose a finished FY27 Word NOFO
+   and follow your agency’s rules for sharing drafts. Choose a finished Word NOFO
    or a GrantSolutions Announcement Module Word export (`.docx`, up to 15 MB).
+   You can use a current or earlier template.
 2. Select **Prepare for clearance**. Check the opportunity name and number,
    the four metrics, omitted sections, flagged sections and missing language.
    If **Items to review** appears, compare the listed items with your original.
@@ -1190,6 +1191,15 @@ your full NOFO. You don’t need to run the Readability Checker separately.
    fields or conflicting values and contact support. Matching fields from
    GrantSolutions appear once in the copy. If metrics are unavailable,
    try again later or use the support link.
+
+**Already have a saved NOFO?** If enabled, select **Export Word doc** and
+then **Download for Clearance**. This uses your saved revision, not a new upload.
+
+In either workflow, **This NOFO appears to use an earlier template** is a
+reminder, not a download restriction. Look for **Template review recommended**
+in the clearance summary, even if no sections were flagged. Review changed,
+older or missing language and confirm template requirements with your grants
+management office. The checks don’t verify every heading, section or its order.
 
 <a id="task-readability-upload"></a>
 
