@@ -12,10 +12,16 @@ from botocore.exceptions import (
     ConnectionClosedError,
     ConnectTimeoutError,
     ReadTimeoutError,
+    ResponseStreamingError,
 )
 
 _CHUNK_SIZE = 64 * 1024
-_INTERRUPTIONS = (ConnectTimeoutError, ReadTimeoutError, ConnectionClosedError)
+_INTERRUPTIONS = (
+    ConnectTimeoutError,
+    ReadTimeoutError,
+    ConnectionClosedError,
+    ResponseStreamingError,
+)
 
 
 class WordRetrievalError(Exception):

@@ -13,6 +13,7 @@ from botocore.response import StreamingBody
 from botocore.stub import Stubber
 from django.core.management import CommandError, call_command
 from django.test import override_settings
+from urllib3.exceptions import ProtocolError
 
 from nofos.as_word_retrieval import (
     TemporaryWordRetrievalError,
@@ -221,6 +222,16 @@ class WordRetrievalTests(TestCase):
                     self.fail("Partial source reached the consumer")
         self.assertNotIn(KEY, str(error.exception))
         self.assertTrue(error.exception.__suppress_context__)
+        self.assertTrue(stream.closed)
+        self.assertEqual(list(self.scratch.iterdir()), [])
+
+    def test_streaming_body_connection_reset_is_retryable(self):
+        stream = self.register(b"data")
+        with patch.object(stream, "read", side_effect=[b"da", ProtocolError(KEY)]):
+            with self.assertRaises(TemporaryWordRetrievalError) as error:
+                with self.fetch(4, version_id=VERSION):
+                    self.fail("Partial source reached the consumer")
+        self.assertNotIn(KEY, str(error.exception))
         self.assertTrue(stream.closed)
         self.assertEqual(list(self.scratch.iterdir()), [])
 
