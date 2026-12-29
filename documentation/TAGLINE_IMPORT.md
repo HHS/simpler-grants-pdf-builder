@@ -3,7 +3,7 @@
 Builder supports two source locations without choosing by filename or template date:
 
 - Legacy documents: the existing metadata paragraph `Tagline: value`. Underscore-only values remain blank.
-- New documents: a Tagline heading directly under Step 1: Review the Opportunity → Basic information, with one immediately following paragraph. Heading case and spacing can vary.
+- New documents: a `Tagline` or `Tagline:` heading directly under Step 1: Review the Opportunity → Basic information, with one immediately following paragraph. Heading case and spacing can vary.
 
 The new source takes precedence when present, including when intentionally blank.
 Builder does not search past another heading, table, list or empty paragraph for

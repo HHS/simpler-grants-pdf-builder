@@ -22,6 +22,7 @@ def tagline_docx(
     value="Stronger communities",
     *,
     new=True,
+    label="Tagline",
     empty=False,
     internal_link=False,
     number="CDC-SYNTHETIC-1093",
@@ -35,7 +36,7 @@ def tagline_docx(
     )
     body += p("Opdiv: CDC") + p("Opportunity Number: " + number)
     if new:
-        body += p("Tagline", "Heading4") + ("<w:p/>" if empty else p(value))
+        body += p(label, "Heading4") + ("<w:p/>" if empty else p(value))
     else:
         body += p("Tagline: " + value)
     body += p("Neighboring paragraph stays.")
@@ -105,6 +106,21 @@ class ScopedTaglineExtractionTests(TestCase):
         self.assertIsNotNone(soup.find(attrs={"data-nofo-tagline-source": "true"}))
         self.assertIn("Keep second paragraph.", str(soup))
         self.assertIn('href="#kept"', str(soup))
+
+    def test_optional_colon_does_not_expand_heading_scope(self):
+        for label in (
+            "Tagline: example",
+            "Tagline::",
+            "Taglines:",
+            "Tagline guidance:",
+        ):
+            with self.subTest(label=label):
+                value, _ = self.extract(f"<h4>{label}</h4><p>Keep this.</p>")
+                self.assertIsNone(value)
+        value, _ = self.extract("<h4>TAGLINE <strong>:</strong></h4><p>Value</p>")
+        self.assertEqual(value, "Value")
+        value, _ = self.extract("<h3>Other</h3><h4>Tagline:</h4><p>Keep.</p>")
+        self.assertIsNone(value)
 
     def test_blank_does_not_search_past_immediate_element(self):
         for next_html in (
@@ -218,6 +234,15 @@ class ScopedTaglineWorkflowTests(TestCase):
             with self.subTest(value=value):
                 nofo = self.import_nofo(value, empty=not value)
                 self.assert_new_source_consumed(nofo, value)
+
+    def test_colon_heading_in_word_consumes_only_immediate_paragraph(self):
+        for value in ("Stronger communities", ""):
+            with self.subTest(value=value):
+                nofo = self.import_nofo(value, label="Tagline:", empty=not value)
+                self.assert_new_source_consumed(nofo, value)
+                self.assertFalse(
+                    nofo.sections.filter(subsections__name="Tagline:").exists()
+                )
 
     def test_legacy_values_and_underscore_blanks(self):
         for value in ("Legacy tagline", "____ ____"):
