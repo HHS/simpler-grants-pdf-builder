@@ -849,6 +849,48 @@ _METADATA_PASSTHROUGH_LABELS = {
 }
 
 
+def _has_metadata_cluster(body):
+    """Require two distinct consecutive labels, including a PDF metadata field."""
+    labels = set()
+    for node in body:
+        if getattr(node, "name", None) != "p":
+            labels.clear()
+            continue
+        text = sanitize_imported_text(node.get_text())
+        if not text:
+            continue
+        label, colon, _ = text.partition(":")
+        key = _metadata_label_key(label) if colon else None
+        if key not in METADATA_BLOCK_LABELS:
+            labels.clear()
+            continue
+        labels.add(key)
+        if len(labels) >= 2 and any(k.startswith("metadata") for k in labels):
+            return True
+    return False
+
+
+def retained_metadata_locations(sections):
+    """Locate retained Word fields without repeating field values in warnings."""
+
+    def heading(item, kind):
+        name = item.get("name") or ""
+        label, colon, _ = name.partition(":")
+        if not name or (colon and _metadata_label_key(label) in METADATA_BLOCK_LABELS):
+            return f"{kind} {item['order']}"
+        return name
+
+    for section in sections:
+        for subsection in section.get("subsections", []):
+            if (
+                section["order"] == subsection["order"] == 1
+                and (subsection.get("name") or "").casefold() == "basic information"
+            ):
+                continue  # Builder displays its metadata table instead of this body.
+            if _has_metadata_cluster(subsection.get("body", [])):
+                yield heading(section, "Section"), heading(subsection, "Subsection")
+
+
 def metadata_block_fields(heading):
     """Read a Metadata heading's contiguous field paragraphs without mutation.
 

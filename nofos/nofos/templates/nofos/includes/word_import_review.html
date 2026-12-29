@@ -26,6 +26,18 @@
       </div>
     </div>
   {% endif %}
+  {% if "word-metadata-review" in message.tags %}
+    <div class="usa-alert usa-alert--warning margin-y-3" role="alert">
+      <div class="usa-alert__body">
+        <h2 class="usa-alert__heading text-bold">Check for metadata in the NOFO text</h2>
+        <p class="usa-alert__text">{{ message }}</p>
+        <p class="usa-alert__text">
+          Check that the fields follow a <strong>Metadata</strong> heading in Word.
+          Remove only unintended text in Word or, if editable, in Builder.
+        </p>
+      </div>
+    </div>
+  {% endif %}
   {% if "word-list-review" in message.tags %}
     <div class="usa-alert usa-alert--warning margin-y-3" role="alert">
       <div class="usa-alert__body">

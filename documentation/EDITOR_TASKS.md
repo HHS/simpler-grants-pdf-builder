@@ -151,6 +151,10 @@ is needed, contact the SimplerNOFOs team.
   from the imported content. When several recognized blocks exist, the last is
   authoritative; fields are not combined with earlier blocks or legacy labels.
   Replace template placeholders before import. See [Word metadata import](WORD_METADATA_IMPORT.md).
+- If **Check for metadata in the NOFO text** appears after import or re-import,
+  Builder kept the text in the indicated subsection. Check the **Metadata**
+  heading in Word. Remove only unintended text in Word or, if editable,
+  in Builder. Check **NOFO metadata** separately.
 - Supported **Assistance listing** labels within a Metadata block do not stop
   later Author, Subject or Keywords fields from being imported. Check **NOFO
   metadata** after import. Earlier records are not repaired automatically; edit

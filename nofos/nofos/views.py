@@ -69,6 +69,7 @@ from .audits import (
     get_audit_events_page,
     safe_get_changed_fields,
 )
+from .content_processing import retained_metadata_locations
 from .design_candidate import DesignRequestError
 from .document_processing import get_sections_and_subsections_from_soup
 from .email_link_warnings import find_email_link_warnings
@@ -1180,6 +1181,15 @@ class BaseNofoImportView(View):
         )
 
 
+def _warn_about_retained_metadata(request, sections):
+    for section, subsection in retained_metadata_locations(sections):
+        messages.warning(
+            request,
+            f"Applicants may see metadata fields in “{subsection}” under “{section}”.",
+            extra_tags="word-metadata-review",
+        )
+
+
 class NofosImportNewView(BaseNofoImportView):
     """
     Handles importing a NEW NOFO from an uploaded file.
@@ -1303,6 +1313,8 @@ class NofosImportNewView(BaseNofoImportView):
                     request, nofo, NofoReadabilityCheckpoint.TRIGGER_IMPORT
                 )
 
+            if kwargs.get("word_import"):
+                _warn_about_retained_metadata(request, sections)
             source_opdiv = get_theme_warning_opdiv(nofo.opdiv)
             if (
                 nofo.group in {"cdc", "fda", "oash"}
@@ -1554,6 +1566,8 @@ class NofosImportOverwriteView(
             checkpoint = save_automatic_checkpoint(
                 request, nofo, NofoReadabilityCheckpoint.TRIGGER_REIMPORT
             )
+            if word_import:
+                _warn_about_retained_metadata(request, sections)
             message = f"Re-imported NOFO from file: {nofo.filename}"
             if checkpoint:
                 message += (

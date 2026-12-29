@@ -780,6 +780,12 @@ The example that prompted this document: detecting a footnote/endnote list and f
   paragraphs are consumed alongside mapped fields, even when their feature
   switch is off. They do not recognize a block by themselves or change the
   independent assistance-listing lookup. Unknown labels still end consumption.
+  After Word import or re-import, `retained_metadata_locations` warns about
+  two or more distinct consecutive field labels left in a subsection, including
+  at least one Metadata author, subject or keywords label. It skips **Basic
+  information** only when it is the first subsection of the first main section and
+  Builder displays its own metadata. The warning identifies the location without
+  field values and changes neither the imported text nor metadata precedence.
 
 ### IMPORT-039 — Writer-instructions table extraction
 - **Type:** extraction

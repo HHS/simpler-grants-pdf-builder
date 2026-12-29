@@ -41,6 +41,7 @@ from nofos.tests_nofos.test_endnote_import import (
     process_html_to_sections,
     render_stored_document,
 )
+from nofos.tests_nofos.test_leading_word_title import paragraph, title_docx
 
 
 def metadata_docx(
@@ -51,6 +52,7 @@ def metadata_docx(
     number="TEST-1096",
     author="Example Office",
     assistance_label=None,
+    heading="Metadata",
 ):
     """Real Word headings, split inline runs, appendix and native notes."""
     fields = (
@@ -94,7 +96,9 @@ def metadata_docx(
         )
         block = (
             b'<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr>'
-            b"<w:r><w:t>Metadata</w:t></w:r></w:p>"
+            b"<w:r><w:t>"
+            + heading.encode()
+            + b"</w:t></w:r></w:p>"
             + fields
             + b'<w:p><w:pPr><w:pStyle w:val="Heading4"/></w:pPr>'
             b"<w:r><w:t>Appendix</w:t></w:r></w:p>"
@@ -387,6 +391,92 @@ class MetadataWordImportTests(TestCase):
             ),
             content_type=DOCX_CONTENT_TYPE,
         )
+
+    def test_retained_metadata_warns_on_word_import_and_reimport_without_editing(self):
+        response = self.client.post(
+            reverse("nofos:nofo_import"),
+            {"nofo-import": self.upload(heading="Program details")},
+            follow=True,
+        )
+        nofo = Nofo.objects.get()
+        for reimport in (False, True):
+            if reimport:
+                response = self.client.post(
+                    reverse("nofos:nofo_import_overwrite", args=[nofo.pk]),
+                    {"nofo-import": self.upload(heading="Program details")},
+                    follow=True,
+                )
+                nofo.refresh_from_db()
+            self.assertContains(
+                response, "Check for metadata in the NOFO text", count=1
+            )
+            warning = (
+                BeautifulSoup(response.content, "html.parser")
+                .find("h2", string="Check for metadata in the NOFO text")
+                .parent.get_text()
+            )
+            self.assertIn("Program details", warning)
+            self.assertNotIn("Example Office", warning)
+            self.assertNotIn("community health", warning)
+            self.assertNotIn("research, health", warning)
+            self.assertEqual((nofo.opdiv, nofo.number), ("NIH", "OLD-EXAMPLE"))
+            self.assertEqual(nofo.author, "Example Office")
+            body = Subsection.objects.get(
+                section__nofo=nofo, name="Program details"
+            ).body
+            self.assertIn("Metadata author: Example Office", body)
+            self.assertIn("Metadata subject: Research: community health", body)
+            self.assertIn("Metadata keywords: research, health", body)
+
+    def test_word_warning_location_avoids_field_values_and_flags_later_basic_info(self):
+        for heading in ("Metadata author: Example Office", "Basic information"):
+            with self.subTest(heading=heading):
+                response = self.client.post(
+                    reverse("nofos:nofo_import"),
+                    {"nofo-import": self.upload(heading=heading)},
+                    follow=True,
+                )
+                warning = (
+                    BeautifulSoup(response.content, "html.parser")
+                    .find("h2", string="Check for metadata in the NOFO text")
+                    .parent.get_text()
+                )
+                self.assertNotIn("Example Office", warning)
+
+    def test_first_basic_information_and_single_label_do_not_warn(self):
+        upload = title_docx(
+            paragraph("OpDiv: HHS")
+            + paragraph("Step 1: Review the opportunity", "Heading1")
+            + paragraph("Basic information", "Heading2")
+            + paragraph("Metadata author: Example Office")
+            + paragraph("Metadata subject: Example program")
+            + paragraph("Data standards", "Heading2")
+            + paragraph("Metadata author: Identify the author.")
+        )
+        response = self.client.post(
+            reverse("nofos:nofo_import"), {"nofo-import": upload}, follow=True
+        )
+        self.assertIn(
+            "Identify the author.", Subsection.objects.get(name="Data standards").body
+        )
+        self.assertNotContains(response, "Check for metadata in the NOFO text")
+
+    def test_consumed_metadata_and_legacy_cover_do_not_warn(self):
+        for options in ({}, {"legacy": True}):
+            with self.subTest(options=options):
+                response = self.client.post(
+                    reverse("nofos:nofo_import"),
+                    {"nofo-import": self.upload(**options)},
+                    follow=True,
+                )
+                nofo = Nofo.objects.latest("created")
+                self.assertNotContains(response, "Check for metadata in the NOFO text")
+                response = self.client.post(
+                    reverse("nofos:nofo_import_overwrite", args=[nofo.pk]),
+                    {"nofo-import": self.upload(**options)},
+                    follow=True,
+                )
+                self.assertNotContains(response, "Check for metadata in the NOFO text")
 
     def test_assistance_listing_word_new_import_and_reimport_save_later_metadata(self):
         for enabled in (False, True):
