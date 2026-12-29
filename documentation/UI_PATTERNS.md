@@ -1092,3 +1092,20 @@ comparison entries, including the document name beneath its date; do not nest
 a table inside this disclosure. Keep the full saved-results table outside the
 chart component. The shared disclosure classes are metrics-data-details,
 margin-top-2 and font-sans-2xs.
+
+## Team member activity and deletion
+
+On [user details](../nofos/users/templates/users/user_team_detail.html) and
+[delete confirmation](../nofos/users/templates/users/user_team_confirm_delete.html),
+use the [shared activity rows](../nofos/users/templates/users/includes/team_activity_rows.html).
+Show **Last sign-in** followed by **Last edited** with the full date and time.
+Leave the Manage column empty for these read-only rows on details.
+
+Match the [team list](../nofos/users/templates/users/user_team.html) when data is
+missing. Show a dash with “Never logged in” for screen readers and “No edits
+recorded” for an empty edit timestamp. Last edited tracks saved NOFO edits.
+An empty value can also mean the last edit predates tracking.
+
+Place **Delete user** below the details table as a secondary button link to the
+existing confirmation page. Only **Yes, delete user** submits the deletion.
+Keep the permanent deletion warning and the option to return without deleting.

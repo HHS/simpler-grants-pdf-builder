@@ -111,6 +111,11 @@
           </td>
         </tr>
       {% endif %}
+      {% include "users/includes/team_activity_rows.html" with team_user=team_user show_manage_column=True only %}
     </tbody>
   </table>
+
+  <a class="usa-button usa-button--secondary" href="{% url 'users:user_team_delete' team_user.pk %}">
+    Delete user
+  </a>
 {% endblock %}

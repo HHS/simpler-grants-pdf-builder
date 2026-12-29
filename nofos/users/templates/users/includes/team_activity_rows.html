@@ -1,0 +1,23 @@
+<tr>
+  <th scope="row">Last sign-in</th>
+  <td>
+    {% if team_user.last_login %}
+      {{ team_user.last_login|date:"j F, Y — g:i A" }}
+    {% else %}
+      <span class="usa-sr-only">Never logged in</span>
+      <span aria-hidden="true">—</span>
+    {% endif %}
+  </td>
+  {% if show_manage_column %}<td></td>{% endif %}
+</tr>
+<tr>
+  <th scope="row">Last edited</th>
+  <td>
+    {% if team_user.last_edited_at %}
+      {{ team_user.last_edited_at|date:"j F, Y — g:i A" }}
+    {% else %}
+      No edits recorded
+    {% endif %}
+  </td>
+  {% if show_manage_column %}<td></td>{% endif %}
+</tr>
