@@ -67,6 +67,15 @@ capitalization. In addition:
 - If content needs a level below H6, use bold text instead of a heading. See
   [What heading levels are supported?](NOFO_BUILDER_FAQ.md#what-heading-levels-are-supported)
 
+**Step 1 contact callout.** In the portrait sidebar, Builder renders the
+[contact question](EDITOR_TASKS.md#task-callout-toggle) as an H4 in HTML and
+tagged PDFs. Screen reader users can navigate to “Have questions?” at the
+same level as “Application due date” and “Key facts.”
+
+To keep the box compact, the H4 uses bold text, inherits the callout’s body
+font size and color, and has no heading margins. When reviewing the output,
+check the heading level even if the question looks like ordinary bold text.
+
 ## Images
 
 The [style guide](STYLE_GUIDE.md#images-and-alt-text) recommends avoiding
