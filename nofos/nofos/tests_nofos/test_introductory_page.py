@@ -5,6 +5,7 @@ from unittest.mock import patch
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from bs4 import BeautifulSoup
+from constance.test import override_config
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
@@ -15,7 +16,7 @@ from nofos.introductory_page import (
     capture_introductory_page,
     introductory_family_from_soup,
 )
-from nofos.models import Nofo
+from nofos.models import Nofo, PolicyLanguageSlot, Subsection
 from nofos.nofo import decompose_before_you_begin_section, suggest_nofo_before_you_begin
 from nofos.views import duplicate_nofo
 
@@ -243,6 +244,30 @@ class IntroductoryImportTests(TestCase):
                 )
             },
         )
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_imported_family_controls_initial_policy_tag_without_configured_parent(
+        self,
+    ):
+        slot = PolicyLanguageSlot.objects.create(
+            slot_key="REGISTRATION",
+            name="Registration",
+            slot_type="fixed",
+            link_policy="optional",
+        )
+        for name, expected in (
+            ("Before You Begin", "may_be_altered"),
+            ("Before You Get Started", "intact"),
+        ):
+            with self.subTest(name=name):
+                slot.variants.create(canonical_text=f"See {name} to learn how.")
+                response = self.upload(reverse("nofos:nofo_import"), name)
+                self.assertEqual(response.status_code, 302)
+                item = Subsection.objects.get(
+                    section__nofo=Nofo.objects.latest("created"), name=slot.name
+                )
+                self.assertEqual(item.policy_language_slot, slot)
+                self.assertEqual(item.policy_language_status, expected)
 
     def test_real_word_heading_and_named_bookmarks_import_into_generated_page(self):
         for name in ["Before You Begin", "Before You Get Started"]:

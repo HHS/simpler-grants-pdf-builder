@@ -622,8 +622,19 @@ def get_as_markdown(html_or_string, *, hrsa_import=False):
 
 
 @transaction.atomic
-def create_nofo(title, sections, opdiv, group="bloom", *, hrsa_import=False):
-    nofo = Nofo(title=title, group=group)
+def create_nofo(
+    title,
+    sections,
+    opdiv,
+    group="bloom",
+    *,
+    hrsa_import=False,
+    introductory_page_family="",
+):
+    # Policy tagging happens while building sections, before field suggestions.
+    nofo = Nofo(
+        title=title, group=group, introductory_page_family=introductory_page_family
+    )
     nofo.number = "NOFO #999"
     nofo.opdiv = opdiv
     nofo.save()

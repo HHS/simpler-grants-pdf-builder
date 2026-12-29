@@ -921,7 +921,7 @@ These rules don't change the visible content, but they run automatically at impo
 
 ### IMPORT-046 — Policy-language compliance tagging
 - **Context:** Titled callout boxes do not change heading ancestry. Each revision uses its own scope and parent context. A prior match points to the current slot only in its current parent context. At a historical parent, keep the review flag and report the current required provision as missing unless found elsewhere. A fragment or placeholder match alone never authorizes omission.
-- **Legacy templates:** Check the same references as for current templates, but require a configured, matching parent before omitting any body. A blank parent setting retains otherwise matching wording for review. If a heading remains after all its wording is deleted, clearance still shows the review notice below the heading.
+- **Legacy templates:** New imports use the introductory family captured by IMPORT-062 before tagging subsections. Check the same references as for current templates, but require a configured, matching parent before omitting any body. A blank parent setting retains otherwise matching wording for review. If a heading remains after all its wording is deleted, clearance still shows the review notice below the heading.
 - **Type:** tagging
 - **Trigger:** Builder import with `config.HHS_NOFO_POLICY_EXPORT_ENABLED`. Clearance export repeats the same comparison in memory against current content and references; neither pass edits the author's text.
 - **Action:** Tag the subsection as `intact`, `may_be_altered`, `matches_prior_version`, `possible_rename` or `none`. A matched current slot counts as present even when flagged. No slot gets credit for an ambiguous match. Missing warnings apply only to required slots.
