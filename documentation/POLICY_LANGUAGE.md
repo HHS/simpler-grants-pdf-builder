@@ -7,7 +7,7 @@ provisions and anything the importer warned about.
 
 ## Which workflow are you using?
 
-- **Saved NOFO:** On [main at 00c33474](https://github.com/HHS/simpler-grants-pdf-builder/tree/00c33474),
+- **Saved NOFO:** On [main at cb5b34fd](https://github.com/HHS/simpler-grants-pdf-builder/tree/cb5b34fd),
   the [Word export](DOCX_EXPORT.md) option uses `HHS_NOFO_POLICY_EXPORT_ENABLED`.
   See [IMPORT-046](IMPORT_RULES.md#import-046--policy-language-compliance-tagging).
   Do not assume the additional checks below are deployed.
@@ -18,12 +18,45 @@ provisions and anything the importer warned about.
   `HHS_NOFO_CLEARANCE_PILOT_ENABLED` switch permits active superusers to
   prepare a copy without saving a draft. Neither switch configures references.
 
-For the pilot, upload either a completed FY27 Word template or a GrantSolutions
-Announcement Module Word export. Both use Builder's Word importer. Check the
-recognized title, number, warnings and heading structure: identical-looking
-Word files can import differently. Metrics describe the full imported NOFO,
-not the shortened copy. Review the results, then use **View HTML** in dev.
-Only the restricted production pilot may verify **Download for Clearance**.
+### Earlier templates in the combined pilot
+
+The source tells you how the document arrived, not its template family.
+Builder looks for a unique introductory heading on import: **Before you
+begin** identifies an earlier template and **Before you get started** the
+current family. A missing or ambiguous heading can leave the family unknown.
+No warning does not prove the template is current.
+
+- **Reusing a prior-year NOFO:** Open the saved NOFO’s Word export page.
+  Builder uses the family recorded at import, not the year in the title.
+  When clearance export is enabled, look for **Download for Clearance**
+  beside the ordinary Word download.
+- **Uploading Word:** In **Menu → Clearance**, select the completed Word
+  template or GrantSolutions Announcement Module export and choose **Prepare
+  for clearance**. For example, a GrantSolutions export with a recognized
+  **Before you begin** heading gets the earlier-template warning. Check the
+  title, number, conversion warnings and headings on the results page.
+  Choose **Download for Clearance** where Word is enabled.
+
+Both families use the same button. No migration or acknowledgment is needed.
+On the saved export page or upload results, an identified earlier template
+shows this warning:
+
+> **This NOFO appears to use an earlier template**
+>
+> This NOFO may not reflect current HHS template requirements. Policy language checks are based on the current HHS master template. Review any flagged or missing language and confirm template requirements with your grants management office before submitting for clearance.
+
+In the HTML and Word copy, the first-page **Clearance Review Summary** puts
+this notice immediately before **Department Governance language handling**,
+even when nothing is flagged:
+
+> **Template review recommended**
+>
+> This NOFO appears to use an earlier HHS template. Policy language checks were performed against currently configured HHS policy language. These checks do not verify that the NOFO includes all required sections, headings, or content in the order specified by the current HHS master template.
+
+Both families still get readability metrics for the full NOFO, current
+policy checks, inline flags and missing required warnings. Check the actual
+sections, headings, content and order against the master template yourself.
+Use **View HTML** in dev. Reserve Word verification for the restricted pilot.
 If preparation stops because content could be lost, keep the original and
 contact support; do not remove program text to get past the check.
 
@@ -35,8 +68,16 @@ contact support; do not remove program text to get past the check.
 | Earlier version | The text matched a superseded reference. Compare the visible wording with the current approved source. |
 | Possible alteration or heading change | Review the heading, location, links and text. A flag does not establish an unauthorized edit. Priority review changes the emphasis, not the match. |
 | Retained text warning | A fragment or placeholder is not enough to remove the subsection. Check the full text in the copy. It does not count as omitted. |
-| Missing expected language | No subsection was assigned to a required current reference. Inspect the source and import before concluding it is absent. An identified but flagged provision counts as present; an ambiguous match satisfies neither candidate. |
+| Missing expected language | Check the source and imported location. A flagged provision in the expected context can count as present. A match only under a former parent does not satisfy the current requirement. An ambiguous match satisfies neither candidate. |
 | Ordinary text without a flag | It may be program content, outside coverage, or unrecognized. Review it normally. |
+
+For example, suppose **Risk review** belongs under **Application review**.
+In an earlier template, Builder can omit a complete fixed body there if the
+approved heading, wording, parent and governed links all match. A local
+child stays visible. If the reference has no parent configured, the same
+wording stays visible because Builder cannot verify its location. If only
+the heading remains, look for a review flag in the summary and under the
+heading in the copy.
 
 ### What makes two passages match?
 
