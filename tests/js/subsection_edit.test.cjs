@@ -11,7 +11,7 @@ function setup({ text = "word ".repeat(101), checked = true, threshold = 100,
   aceReady = true, name } = {}) {
   const ready = [], timers = [];
   const checkbox = { checked, addEventListener: (_, fn) => checkbox.change = fn };
-  const body = { closest: () => null, value: text, addEventListener: (_, fn) => body.input = fn };
+  const body = { value: text, addEventListener: (_, fn) => body.input = fn };
   const warning = { hidden: true, dataset: { wordThreshold: String(threshold) } };
   const editor = { getValue: () => text, on: (_, fn) => editor.change = fn };
   const elements = { callout_box: checkbox, "callout-word-warning": warning };
@@ -115,76 +115,4 @@ test("renaming into and out of an exempt name toggles guidance live", () => {
   assert.equal(state.warning.hidden, true);
   state.rename("Required format");
   assert.equal(state.warning.hidden, false);
-});
-
-function selectionSetup() {
-  const ready = [], calls = [];
-  const button = {
-    addEventListener(type, handler) {
-      assert.equal(type, "click");
-      this.click = handler;
-    },
-  };
-  const fullscreen = { before: (node) => assert.equal(node, button) };
-  const classes = new Set();
-  const preview = { classList: { contains: (name) => classes.has(name) } };
-  const field = {};
-  const widget = {
-    querySelector(selector) {
-      return {
-        ".martor-toolbar .markdown-toggle-maximize": fullscreen,
-        ".tab-pane.martor-preview": preview,
-        ".martor-field.ace_editor": field,
-      }[selector];
-    },
-  };
-  const body = { value: "**First**\n\nLast", closest: () => widget };
-  const document = {
-    getElementById: () => null,
-    querySelector: () => body,
-    createElement(tag) {
-      assert.equal(tag, "button");
-      return button;
-    },
-    addEventListener(type, handler) {
-      assert.equal(type, "DOMContentLoaded");
-      ready.push(handler);
-    },
-  };
-  const window = {
-    ace: {
-      edit(element) {
-        assert.equal(element, field);
-        return { focus: () => calls.push("focus"), selectAll: () => calls.push("all") };
-      },
-    },
-    getSelection: () => ({ selectAllChildren: (node) => calls.push(node) }),
-  };
-  runInNewContext(source, { document, window });
-  ready.forEach((handler) => handler());
-  return { button, classes, body, preview, calls };
-}
-
-test("Select all follows the active tab on each click without submitting the form", () => {
-  const { button, classes, preview, calls } = selectionSetup();
-  assert.equal(button.type, "button");
-  assert.equal(button.textContent, "Select all");
-  button.click();
-  button.click();
-  classes.add("active");
-  button.click();
-  classes.delete("active");
-  button.click();
-  assert.deepEqual(calls, ["focus", "all", "focus", "all", preview, "focus", "all"]);
-});
-
-test("Preview never falls through to Ace or selects the empty or loading placeholder", () => {
-  const { button, classes, body, calls } = selectionSetup();
-  classes.add("active");
-  classes.add("martor-preview-stale");
-  button.click();
-  classes.delete("martor-preview-stale");
-  body.value = "  ";
-  button.click();
-  assert.deepEqual(calls, []);
 });

@@ -66,36 +66,3 @@ document.addEventListener("DOMContentLoaded", () => {
   update();
   attachEditor();
 });
-
-// Scope selection to the editable body, including on conflict recovery pages.
-document.addEventListener("DOMContentLoaded", () => {
-  const body = document.querySelector('.main-martor--container textarea[name="body"]');
-  const widget = body?.closest(".main-martor");
-  const fullscreen = widget?.querySelector(".martor-toolbar .markdown-toggle-maximize");
-  const preview = widget?.querySelector(".tab-pane.martor-preview");
-  if (!fullscreen || !preview) return;
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "btn btn-light subsection-select-all";
-  button.textContent = "Select all";
-  button.title = "Select all text";
-  fullscreen.before(button);
-
-  // Leave gestures, context menus and clipboard commands to Ace and the browser.
-  button.addEventListener("click", () => {
-    if (preview.classList.contains("active")) {
-      // Martor replaces the placeholder asynchronously when opening Preview.
-      if (body.value.trim() && !preview.classList.contains("martor-preview-stale")) {
-        window.getSelection()?.selectAllChildren(preview);
-      }
-      return;
-    }
-
-    const field = widget.querySelector(".martor-field.ace_editor");
-    if (!field || !window.ace) return;
-    const editor = window.ace.edit(field);
-    editor.focus();
-    editor.selectAll();
-  });
-});
