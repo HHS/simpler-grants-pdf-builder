@@ -1212,7 +1212,9 @@ def extract_basic_information_tagline(soup, top_heading_level):
         if text == "basic information" and level == section_level + 1:
             basic_level = level
             continue
-        if text != "tagline" or basic_level is None or level != basic_level + 1:
+        if basic_level is None or level != basic_level + 1:
+            continue
+        if not re.fullmatch(r"tagline(?:\s*:)?", text):
             continue
         paragraph = tag.find_next_sibling()
         value = ""

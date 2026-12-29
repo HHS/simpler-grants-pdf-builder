@@ -1032,7 +1032,7 @@ Author, subject, and keywords are required by the NOFO metadata guidance.
 
 ### TASK-BASIC-INFO — Change the title, number, related opportunity numbers, deadline, agency, or tagline
 
-New-template Tagline headings are imported into this existing field, not a
+New-template `Tagline` and `Tagline:` headings are imported into this existing field, not a
 Tagline subsection. Builder also removes a leading standalone `Tagline:`
 paragraph from an untitled Step 1 subsection while preserving following content.
 See [tagline import and re-import behavior](TAGLINE_IMPORT.md).
