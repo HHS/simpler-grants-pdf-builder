@@ -7,13 +7,12 @@ provisions and anything the importer warned about.
 
 ## Which workflow are you using?
 
-- **Saved NOFO:** On [main at cb5b34fd](https://github.com/HHS/simpler-grants-pdf-builder/tree/cb5b34fd),
-  the [Word export](DOCX_EXPORT.md) option uses `HHS_NOFO_POLICY_EXPORT_ENABLED`.
+- **Saved NOFO:** The [Word export](DOCX_EXPORT.md) option uses `HHS_NOFO_POLICY_EXPORT_ENABLED`.
   See [IMPORT-046](IMPORT_RULES.md#import-046--policy-language-compliance-tagging).
   Do not assume the additional checks below are deployed.
-- **Prepare for clearance:** This guide describes the combined pilot in
-  [#1545](https://github.com/HHS/simpler-grants-pdf-builder/pull/1545) and
-  [#1580](https://github.com/HHS/simpler-grants-pdf-builder/pull/1580).
+- **Prepare for clearance:** The examples below describe the proposed
+  [#1545 pilot](https://github.com/HHS/simpler-grants-pdf-builder/pull/1545)
+  with the [matching safeguards merged in #1580](https://github.com/HHS/simpler-grants-pdf-builder/pull/1580).
   Verify the deployed version first. The separate
   `HHS_NOFO_CLEARANCE_PILOT_ENABLED` switch permits active superusers to
   prepare a copy without saving a draft. Neither switch configures references.
@@ -53,14 +52,44 @@ even when nothing is flagged:
 >
 > This NOFO appears to use an earlier HHS template. Policy language checks were performed against currently configured HHS policy language. These checks do not verify that the NOFO includes all required sections, headings, or content in the order specified by the current HHS master template.
 
-Both families still get readability metrics for the full NOFO, current
-policy checks, inline flags and missing required warnings. Check the actual
+Both families use the same policy checks, inline flags and missing
+requirement warnings. Builder measures readability before omissions. Check the actual
 sections, headings, content and order against the master template yourself.
 Use **View HTML** in dev. Reserve Word verification for the restricted pilot.
 If preparation stops because content could be lost, keep the original and
 contact support; do not remove program text to get past the check.
 
 ## Reading the results
+
+### When Builder keeps a partial match
+
+Suppose a reference covers only the introduction to **Cooperative agreement
+terms**. The rest of the subsection describes the recipient’s responsibilities.
+Both clearance copies keep the entire subsection and show the same note:
+
+> Review “Cooperative agreement terms”. We kept the full subsection because it may include program text alongside standard HHS language.
+
+Look under **Items to review** in a saved NOFO’s clearance summary or on
+upload results. In the uploaded document’s clearance summary, look under
+**Check against the original Word document**. A partial match alone does
+not mean the author changed the approved wording.
+
+### When readability metrics are unavailable
+
+If analysis fails or any of the four values is missing, both workflows
+still run policy checks and allow clearance downloads where enabled.
+The HTML and Word summaries replace the metrics table with this notice:
+
+> **Readability metrics unavailable**
+>
+> Readability metrics could not be calculated for this NOFO. Policy language checks were still performed.
+
+Upload results also suggest trying later or using Microsoft Word. To retry,
+prepare a fresh copy or calculate metrics in Word using the full original
+NOFO. Downloading the same prepared upload again reuses its original results.
+The saved export page has no additional alert.
+
+### Interpreting policy findings
 
 | What you see | What to check |
 | --- | --- |
