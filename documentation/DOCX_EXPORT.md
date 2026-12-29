@@ -248,6 +248,10 @@ and appears in the summary. A confirmed match replaces that subsection body
 only; child subsections are evaluated separately. Use fixed whole-subsection
 references only. A fragment or placeholder match alone leaves the entire
 body visible and does not increase the omitted count.
+For a recognized earlier template, omission also requires a configured,
+matching parent. A provision at its former location can be flagged there
+and still be missing at its current location. Inline flags remain visible
+under empty headings in clearance copies only.
 
 - `<p>&nbsp;</p>` spacers marked `<!-- remove this if grabzit fixes their issue -->` in `composer_export.html` and `nofo_export_document.html` work around a GrabzIt layout issue.
 - Heading IDs and anchor links are shortened for DOCX by the `truncate_anchor_links_for_docx` template tags.

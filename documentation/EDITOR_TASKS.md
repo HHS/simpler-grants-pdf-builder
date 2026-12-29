@@ -125,6 +125,9 @@ is needed, contact the SimplerNOFOs team.
   link destinations against the approved source. Correct the NOFO if needed
   and regenerate the copy. A flag is a request for review, not proof of an error.
   If only part of a subsection matches, the full text stays in the copy.
+  For an earlier template, check retained text even if the wording looks
+  right: Builder may not be able to confirm its parent heading. If a heading
+  has a warning but no text, check whether the wording was deleted.
 
 
 - New CDC-, FDA-, OASH-, and ONC-group imports start with their agency theme and the **Text only** cover.
