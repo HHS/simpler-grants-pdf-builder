@@ -236,40 +236,32 @@ with verification off. Neither merge runs the check. Follow the
 [operator runbook](https://github.com/HHS/simpler-grants-gov/blob/main/documentation/infra/nofo-as-dev-verification.md)
 for the separate reviewed opt-in, manual dispatch and rollback.
 
-This task verifies the bytes of **one approved synthetic Word fixture**, not
-an import. It is not the scheduled job. No database, web application secrets,
-bucket listing, result upload or delete permission is needed.
+This manual task checks read access to two approved synthetic DEV samples.
+It does not list the bucket, parse Word, import, schedule work, or modify S3.
 
-1. Confirm the approvals under #952, the dedicated DEV ECS task role and
-   matching read permission on the single test object. Confirm private,
-   encrypted, task-local `/tmp` and teardown on task exit. Set
-   `ENVIRONMENT=infra-dev`, `DEBUG=False` and `AWS_REGION` for the bucket.
-2. Have the source owner supply the exact ETag and an independently calculated
-   SHA-256 of the original fixture. Inject one private task secret
-   `AS_VERIFY_SOURCE` with exactly four JSON string fields: `bucket` (plain
-   lowercase name with digits or hyphens), `key` (e.g. `incoming/check.docx`,
-   no subfolders), `etag` (32 hex digits without quotes, optionally followed
-   by a multipart suffix such as `-2`) and `sha256` (64 lowercase hex digits).
-   Never include the values in a ticket, workflow input or command line.
-3. The authorized DEV operator dispatches **Verify one Announcement Services
-   Word delivery - dev** on main once. The task runs
-   `poetry run python nofos/manage.py verify_as_word_retrieval`.
-   The command uses container credentials and a conditional GET. It checks the
-   response ETag, length and digest, using Builder's existing 15 MiB Word upload
-   bound for this check only. It neither parses the file nor prints identifiers.
-4. Record the exit status and content-free outcome. A zero exit verifies a
-   matching read and normal cleanup. Confirm task teardown separately. On
-   failure stop and reconcile the source, task configuration and permissions
-   privately. Never retry with an unpinned read or switch to an operator's
-   credentials. Remove the temporary access after the approved check.
+1. Keep connectivity off until #952 permits this check. Confirm both samples,
+   the dedicated DEV task role, private encrypted task storage and teardown.
+   Set `ENVIRONMENT=infra-dev`, `DEBUG=False` and `AWS_REGION` for the bucket.
+2. Inject `AS_VERIFY_SOURCE` from the private DEV parameter in the runbook.
+   It is the common ARN without the version suffix, for example
+   `arn:aws:s3:::example-fixture/incoming/SAMPLE`. The only keys checked
+   end in `_v7.docx` and `_v8.docx`. Never put actual identifiers in GitHub.
+3. An authorized operator runs **Verify Announcement Services Word samples - dev**.
+   For each key the command checks SSE-S3, size (1 byte through 15 MiB) and
+   ETag via HeadObject, then reads with If-Match and checks the byte count.
+   The helper computes SHA-256 locally. No partner digest is required; success
+   does not establish independent parity with the original export.
+4. Record only the outcome. Both reads must succeed. Confirm task teardown
+   and remove temporary access. On failure reconcile the keys, permissions
+   and metadata privately. Never fall back to an unconditional read.
 
 ### Check Word structure separately
 
 Confirm with the source owner which versions and structural differences to
 expect. Check the notification's file name and version against that agreement.
 For each version, obtain a separately approved, non-sensitive test copy
-through the agreed private channel and compare its SHA-256 with the source
-owner's digest. The retrieval task does not supply or retain this copy.
+through the agreed private channel. Only claim independent byte parity
+if compared with a digest from the original export. The retrieval task does not supply or retain this copy.
 
 In an approved test workspace, [import each copy as a new NOFO](../../EDITOR_TASKS.md#task-import-word).
 This step saves a test draft. Do not re-import over a designer's work.

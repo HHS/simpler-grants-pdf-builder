@@ -1,5 +1,4 @@
 import hashlib
-import json
 import os
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -88,35 +87,82 @@ class WordRetrievalTests(TestCase):
 
     def run_verification(self, source):
         stdout = StringIO()
-        with patch.dict(os.environ, AS_VERIFY_SOURCE=json.dumps(source)):
+        with patch.dict(os.environ, AS_VERIFY_SOURCE=source):
             call_command("verify_as_word_retrieval", stdout=stdout)
         return stdout.getvalue()
 
     @staticmethod
     def source():
-        return {
-            "bucket": BUCKET,
-            "key": KEY,
-            "etag": ETAG.strip('"'),
-            "sha256": hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
-        }
+        return f"arn:aws:s3:::{BUCKET}/incoming/SAMPLE"
+
+    def head(self, version, **changes):
+        key = f"incoming/SAMPLE_v{version}.docx"
+        self.stub.add_response(
+            "head_object",
+            {
+                "ETag": ETAG,
+                "ContentLength": 4,
+                "ServerSideEncryption": "AES256",
+                **changes,
+            },
+            {"Bucket": BUCKET, "Key": key},
+        )
+        return {"Key": key, "IfMatch": changes.get("ETag", ETAG)}
 
     @patch.dict(os.environ, ENVIRONMENT="infra-dev")
     @patch("boto3.Session")
-    def test_verification_checks_only_the_configured_fixture(self, session):
+    def test_verification_pins_each_sample_to_its_own_metadata(self, session):
         session.return_value.get_credentials.return_value.method = "container-role"
         session.return_value.client.return_value = self.s3
-        source = self.source()
-        stream = self.register(FIXTURE.read_bytes(), request={"IfMatch": ETAG})
-        self.assertEqual(
-            self.run_verification(source),
-            "AS retrieval verified: source pin, size and SHA-256 checks passed.\n",
+        first = self.register(b"data", request=self.head(7))
+        other = '"' + "a" * 32 + '"'
+        second = self.register(
+            b"next", request=self.head(8, ETag=other), response={"ETag": other}
         )
-        self.assertTrue(stream.closed)
+        self.assertEqual(
+            self.run_verification(self.source()),
+            "Both DEV samples passed conditional read and length checks.\n",
+        )
+        self.assertTrue(first.closed and second.closed)
 
-        self.register(b"other file", request={"IfMatch": ETAG})
-        with self.assertRaisesRegex(CommandError, "^Fixture digest mismatch\\.$"):
-            self.run_verification(source)
+    @patch.dict(os.environ, ENVIRONMENT="infra-dev")
+    @patch("boto3.Session")
+    def test_missing_second_sample_cannot_report_success_or_expose_key(self, session):
+        session.return_value.get_credentials.return_value.method = "container-role"
+        session.return_value.client.return_value = self.s3
+        first = self.register(b"data", request=self.head(7))
+        key = "incoming/SAMPLE_v8.docx"
+        self.stub.add_client_error(
+            "head_object",
+            service_error_code="NoSuchKey",
+            service_message=key,
+            http_status_code=404,
+            expected_params={"Bucket": BUCKET, "Key": key},
+        )
+        with self.assertRaisesRegex(
+            CommandError, "^AS retrieval verification failed\\.$"
+        ):
+            self.run_verification(self.source())
+        self.assertTrue(first.closed)
+
+    @patch.dict(os.environ, ENVIRONMENT="infra-dev")
+    @patch("boto3.Session")
+    def test_verification_stops_on_bad_metadata_or_changed_size(self, session):
+        session.return_value.get_credentials.return_value.method = "container-role"
+        session.return_value.client.return_value = self.s3
+        for bad in (
+            {"ETag": "*"},
+            {"ServerSideEncryption": "aws:kms"},
+            {"ContentLength": 15 * 1024 * 1024 + 1},
+        ):
+            self.head(7, **bad)
+            with self.assertRaisesRegex(
+                CommandError, "Unexpected DEV fixture metadata"
+            ):
+                self.run_verification(self.source())
+        self.register(b"extra", request=self.head(7))
+        with self.assertRaisesRegex(CommandError, "Fixture length changed"):
+            self.run_verification(self.source())
 
     @patch.dict(os.environ, ENVIRONMENT="infra-dev")
     @patch("boto3.Session")
@@ -132,20 +178,13 @@ class WordRetrievalTests(TestCase):
         with override_settings(DEBUG=True), self.assertRaises(CommandError):
             self.run_verification(source)
         for bad in (
-            {"bucket": ""},
-            {"key": "processed/output.docx"},
-            {"key": "incoming/../source.docx"},
-            {"key": "incoming/x.pdf"},
-            {"etag": "*"},
-            {"sha256": None},
-            {"unexpected": KEY},
+            "",
+            source + "*",
+            source + "/nested",
+            source.replace("incoming/", "processed/"),
         ):
             with self.subTest(bad=bad), self.assertRaises(CommandError):
-                self.run_verification({**source, **bad})
-        with patch.dict(os.environ, AS_VERIFY_SOURCE="not JSON"), self.assertRaises(
-            CommandError
-        ):
-            call_command("verify_as_word_retrieval")
+                self.run_verification(bad)
         session.assert_not_called()
 
     @patch.dict(os.environ, ENVIRONMENT="infra-dev")
