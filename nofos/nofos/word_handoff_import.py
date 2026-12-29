@@ -5,7 +5,7 @@ from hashlib import sha256
 from constance import config
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from .import_preparation import (
@@ -23,7 +23,13 @@ from .models import (
 )
 from .nofo import WORD_DOCUMENT_CONTENT_TYPE
 from .readability import record_readability_snapshot
-from .word_delivery import check_operator, enabled, fail, locked_observation
+from .word_delivery import (
+    _claim_next,
+    check_operator,
+    enabled,
+    fail,
+    locked_observation,
+)
 from .word_handoff_identity import link_handoff_to_nofo, lock_handoff
 
 
@@ -72,6 +78,43 @@ def _complete(obj, latest, result):
     obj.eligible_at = None
     obj.save(update_fields=["eligible_at"])
     return result
+
+
+def process_next_delivery(principal, *, retrieve, validate):
+    """Run one automated import on a dedicated, direct PostgreSQL worker session."""
+    enabled(principal)
+    if (
+        connection.vendor != "postgresql"
+        or connection.settings_dict["OPTIONS"].get("pool")
+        or not connection.get_autocommit()
+    ):
+        raise RuntimeError(
+            "Automated delivery requires unpooled PostgreSQL autocommit."
+        )
+
+    # A session lock spans retrieval and conversion without an open transaction.
+    # Closing the worker session releases it even on exceptions or worker exit.
+    session = connection.connection
+
+    def require_session(execute, sql, params, many, context):
+        if connection.connection is not session:
+            raise RuntimeError("Delivery lost its worker session.")
+        return execute(sql, params, many, context)
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(1299, 1303)")
+            if not cursor.fetchone()[0]:
+                return None
+        with connection.execute_wrapper(require_session):
+            attempt = _claim_next(principal)
+            if attempt is None:
+                return None
+            return process_delivery(
+                principal, attempt, retrieve=retrieve, validate=validate
+            )
+    finally:
+        connection.close()
 
 
 def process_delivery(principal, attempt, *, retrieve, validate):

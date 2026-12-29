@@ -182,7 +182,13 @@ request or remove saved drafts. An interrupted claim can expire.
    A different mapping is a conflict. A stale revision or expired five-minute
    lease cannot advance the cursor. To restart an invalid token, commit an
    empty page with no next token; do not reset observations.
-2. `claim_next` selects the oldest eligible observation in the trusted
+2. Run `word_handoff_import.process_next_delivery` once per automated worker
+   invocation on a dedicated direct PostgreSQL connection (autocommit, no
+   pooling). It closes that session on return. One database-wide advisory
+   lock covers automated retrieval through save across all sources and groups
+   (#1303). Busy or empty returns `None` without spending a retry. Manual
+   uploads do not acquire this lock. The worker selects the oldest eligible
+   observation in the trusted
    source/group, breaking ties by primary key. The new attempt ID fences
    retrieval through save. `eligible_at` means queued, leased until expiry or
    delayed after a transient failure. Null means completed (result) or stopped
@@ -190,7 +196,7 @@ request or remove saved drafts. An interrupted claim can expire.
    terminal failure on the same receipt. Rediscovery does not restart work.
    This queue is not a human
    acceptance workflow; do not advance the immutable receipt to “accepted.”
-3. Pass that attempt to `word_handoff_import.process_delivery`. Supply a
+3. Supply the worker with a
    context manager compatible with #1300's retrieve_word (bind the approved
    client, private scratch directory and byte limit) and a required validator
    that checks authorized location, scanning evidence, size and exact bytes.

@@ -122,7 +122,7 @@ def _blocked_siblings():
 
 
 @transaction.atomic
-def claim_next(principal):
+def _claim_next(principal):
     """Skip locked work. Expired claims consume the same budget as interruptions."""
     enabled(principal)
     now = timezone.now()

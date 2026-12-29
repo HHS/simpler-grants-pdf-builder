@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from datetime import timedelta
 from hashlib import sha256
 from io import BytesIO
-from threading import Barrier
+from threading import Barrier, Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -28,8 +28,8 @@ from nofos.models import (
 from nofos.tests_nofos.test_import_preparation import word_upload
 from nofos.word_delivery import (
     Source,
+    _claim_next,
     begin_page,
-    claim_next,
     commit_page,
     fail,
     operator_claim,
@@ -66,7 +66,7 @@ def process(attempt, data=None, principal=OWNER):
 
 def deliver(version="v7", principal=OWNER, data=None, pin="1"):
     observe(version, pin, principal)
-    attempt = claim_next(principal)
+    attempt = _claim_next(principal)
     if not attempt:
         attempt = WordHandoffAttempt.objects.get(
             observation__version_id=pin, observation__handoff__source_version=version
@@ -173,7 +173,7 @@ class WordDeliveryTests(TestCase):
         ):
             self.assertFalse(model.objects.exists())
         first = WordHandoffAttempt.objects.get()
-        self.assertIsNone(claim_next(OWNER))
+        self.assertIsNone(_claim_next(OWNER))
         operator = BloomUser.objects.create_user(
             email="operator@example.org",
             group="bloom",
@@ -233,9 +233,9 @@ class WordDeliveryTests(TestCase):
         user.is_superuser = True
         user.save()
         attempt = operator_claim(OWNER, obj.pk, user=user, reason="manual")
-        self.assertIsNone(claim_next(OWNER))
+        self.assertIsNone(_claim_next(OWNER))
         observe(pin="another")
-        self.assertIsNone(claim_next(OWNER))
+        self.assertIsNone(_claim_next(OWNER))
         draft = process(attempt).nofo
         draft.title = "Reviewed"
         draft.save()
@@ -288,33 +288,33 @@ class DiscoveryTests(TestCase):
     def test_oldest_first_and_retry_budget_survives_rediscovery(self):
         observe()
         observe("v8")
-        first = claim_next(OWNER)
+        first = _claim_next(OWNER)
         self.assertEqual(first.observation.handoff.source_version, "v7")
         fail(OWNER, first, "transient")
-        other = claim_next(OWNER)
+        other = _claim_next(OWNER)
         self.assertEqual(other.observation.handoff.source_version, "v8")
         fail(OWNER, other, "invalid_document")
-        self.assertIsNone(claim_next(OWNER))
+        self.assertIsNone(_claim_next(OWNER))
         now = timezone.now()
         for minutes in [2, 5]:
             with patch.object(
                 timezone, "now", return_value=now + timedelta(minutes=minutes)
             ):
-                retry = claim_next(OWNER)
+                retry = _claim_next(OWNER)
                 fail(OWNER, retry, "transient")
         observe()
         observe(pin="duplicate")
         with patch.object(timezone, "now", return_value=now + timedelta(days=1)):
-            self.assertIsNone(claim_next(OWNER))
+            self.assertIsNone(_claim_next(OWNER))
         self.assertEqual(first.observation.attempts.count(), 3)
 
     def test_stale_worker_cannot_commit_or_record_failure(self):
         observe()
-        old = claim_next(OWNER)
+        old = _claim_next(OWNER)
         with patch.object(
             timezone, "now", return_value=timezone.now() + timedelta(minutes=6)
         ):
-            new = claim_next(OWNER)
+            new = _claim_next(OWNER)
             with self.assertRaises(ValidationError):
                 intake._save_draft(OWNER, old, None, "")
             with self.assertRaises(ValidationError):
@@ -324,7 +324,7 @@ class DiscoveryTests(TestCase):
 
     def test_recheck_switch_before_save(self):
         observe()
-        attempt = claim_next(OWNER)
+        attempt = _claim_next(OWNER)
         with override_config(HHS_AS_WORD_INTAKE_ENABLED=False), self.assertRaises(
             PermissionDenied
         ):
@@ -344,7 +344,7 @@ class DiscoveryTests(TestCase):
             with patch.object(
                 timezone, "now", return_value=now + timedelta(minutes=minute)
             ):
-                attempt = claim_next(OWNER)
+                attempt = _claim_next(OWNER)
                 with self.assertRaises(ConnectionError):
                     intake.process_delivery(
                         OWNER,
@@ -352,7 +352,7 @@ class DiscoveryTests(TestCase):
                         retrieve=interrupted,
                         validate=lambda *_: self.fail("unexpected validation"),
                     )
-                self.assertIsNone(claim_next(OWNER))
+                self.assertIsNone(_claim_next(OWNER))
         self.assertEqual(
             calls,
             [dict(bucket="fixture", key="incoming/v7", version_id="1", etag=None)] * 3,
@@ -366,13 +366,13 @@ class DiscoveryTests(TestCase):
             raise TimeoutError
 
         observe()
-        attempt = claim_next(OWNER)
+        attempt = _claim_next(OWNER)
         with self.assertRaises(TimeoutError):
             intake.process_delivery(OWNER, attempt, retrieve=timeout, validate=timeout)
         attempt.observation.refresh_from_db()
         self.assertIsNotNone(attempt.observation.eligible_at)
         observe("v8")
-        other = claim_next(OWNER)
+        other = _claim_next(OWNER)
         with self.assertRaises(TimeoutError):
             intake.process_delivery(
                 OWNER,
@@ -387,7 +387,7 @@ class DiscoveryTests(TestCase):
 
     def test_unapproved_bytes_do_not_reach_parser(self):
         observe()
-        attempt = claim_next(OWNER)
+        attempt = _claim_next(OWNER)
         with patch.object(
             intake, "prepare_new_word_nofo", side_effect=AssertionError
         ), self.assertRaises(ValidationError):
@@ -399,11 +399,74 @@ class DiscoveryTests(TestCase):
                 ),
                 validate=lambda obj, data: False,
             )
-        self.assertIsNone(claim_next(OWNER))
+        self.assertIsNone(_claim_next(OWNER))
 
 
 @override_config(HHS_AS_WORD_INTAKE_ENABLED=True)
 class ConcurrentDeliveryTests(TransactionTestCase):
+    def run_delivery(self, principal, retrieve):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL advisory locks")
+        return intake.process_next_delivery(
+            principal, retrieve=retrieve, validate=lambda obj, body: True
+        )
+
+    def test_other_group_waits_without_claiming_even_after_lease_expiry(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Requires PostgreSQL advisory locks")
+        other = TrustedHandoffPrincipal("fixture", "cdc")
+        observe()
+        observe("v8", principal=other)
+        started, release = Event(), Event()
+
+        def blocked(**pin):
+            self.assertFalse(connection.in_atomic_block)
+            started.set()
+            self.assertTrue(release.wait(10))
+            raise TimeoutError
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(self.run_delivery, OWNER, blocked)
+            try:
+                self.assertTrue(started.wait(10))
+                self.assertIsNone(self.run_delivery(other, self.fail))
+                WordHandoffAttempt.objects.update(expires_at=timezone.now())
+                WordObservation.objects.filter(handoff__group="hrsa").update(
+                    eligible_at=timezone.now()
+                )
+                self.assertIsNone(self.run_delivery(OWNER, self.fail))
+                self.assertIsNone(self.run_delivery(other, self.fail))
+                self.assertEqual(WordHandoffAttempt.objects.count(), 1)
+            finally:
+                release.set()
+            with self.assertRaisesMessage(ValidationError, "Inactive attempt"):
+                first.result(timeout=10)
+
+        data = word_upload("design_pilot/full_fy27_review.docx").read()
+
+        def retrieve(**pin):
+            return nullcontext(
+                SimpleNamespace(file=BytesIO(data), sha256=sha256(data).hexdigest())
+            )
+
+        self.assertEqual(self.run_delivery(other, retrieve).nofo.group, "cdc")
+        self.assertEqual(self.run_delivery(OWNER, retrieve).nofo.group, "hrsa")
+
+    def test_reconnected_worker_cannot_save_under_a_lost_lock(self):
+        observe()
+        data = word_upload("design_pilot/full_fy27_review.docx").read()
+
+        def reconnect(**pin):
+            connection.close()
+            connection.ensure_connection()
+            return nullcontext(
+                SimpleNamespace(file=BytesIO(data), sha256=sha256(data).hexdigest())
+            )
+
+        with self.assertRaisesMessage(RuntimeError, "lost its worker session"):
+            self.run_delivery(OWNER, reconnect)
+        self.assertFalse(Nofo.objects.exists())
+
     def test_one_draft_for_two_workers(self):
         if connection.vendor != "postgresql":
             self.skipTest("Requires row locks")
@@ -415,7 +478,7 @@ class ConcurrentDeliveryTests(TransactionTestCase):
         def worker():
             try:
                 start.wait(timeout=10)
-                attempt = claim_next(OWNER)
+                attempt = _claim_next(OWNER)
                 claimed.wait(timeout=10)
                 return process(attempt).pk if attempt else None
             finally:
@@ -427,5 +490,5 @@ class ConcurrentDeliveryTests(TransactionTestCase):
         ids.discard(None)
         self.assertEqual(WordHandoffAttempt.objects.count(), 1)
         self.assertEqual(ids, {ExternalSourceHandoffResult.objects.get().pk})
-        self.assertIn(process(claim_next(OWNER)).pk, ids)
+        self.assertIn(process(_claim_next(OWNER)).pk, ids)
         self.assertEqual(Nofo.objects.count(), 1)
