@@ -73,12 +73,12 @@
                     <span aria-hidden="true">—</span>
                   {% endif %}
                 </td>
-                <td data-sort-value="{% if team_user.last_edited %}{{ team_user.last_edited|date:"YmdHi" }}{% else %}0{% endif %}">
-                  {% if team_user.last_edited %}
-                    {% if team_user.last_edited|date:"Y" == current_year %}
-                      {{ team_user.last_edited|date:"j M" }}
+                <td data-sort-value="{% if team_user.last_edited_at %}{{ team_user.last_edited_at|date:"YmdHi" }}{% else %}0{% endif %}">
+                  {% if team_user.last_edited_at %}
+                    {% if team_user.last_edited_at|date:"Y" == current_year %}
+                      {{ team_user.last_edited_at|date:"j M" }}
                     {% else %}
-                      {{ team_user.last_edited|date:"M Y" }}
+                      {{ team_user.last_edited_at|date:"M Y" }}
                     {% endif %}
                   {% else %}
                     No edits recorded

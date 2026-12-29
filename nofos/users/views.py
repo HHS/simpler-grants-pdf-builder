@@ -6,7 +6,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import PasswordChangeView
-from django.db.models import OuterRef, ProtectedError, Subquery
+from django.db.models import ProtectedError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse_lazy
@@ -19,8 +19,6 @@ from django.views.generic import (
     ListView,
     UpdateView,
 )
-
-from nofos.models import MetricsActor
 
 from .exports import export_nofo_report, get_filename
 from .forms import (
@@ -141,10 +139,7 @@ class BloomUserTeamView(BloomUserTeamAccessMixin, ListView):
     context_object_name = "team_users"
 
     def get_queryset(self):
-        actor = MetricsActor.objects.filter(user_id=OuterRef("pk"))
-        return self.get_manageable_users_queryset().annotate(
-            last_edited=Subquery(actor.values("last_edited_at"))
-        )
+        return self.get_manageable_users_queryset()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

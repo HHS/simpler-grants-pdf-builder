@@ -1,18 +1,17 @@
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.contenttypes.models import ContentType
-from django.core.management import call_command
 from django.test import RequestFactory, TestCase
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from easyaudit.models import CRUDEvent
 from freezegun import freeze_time
 from users.models import BloomUser
 from users.views import BloomUserTeamView
 
-from nofos.last_edited import advance_last_edit
-from nofos.models import MetricsActor, Nofo, Section, Subsection
+from nofos.models import Nofo, Section, Subsection
 
 
 @freeze_time("2026-12-28 16:00:00")
@@ -45,7 +44,7 @@ class LastEditedTests(TestCase):
         )
 
     def last_edit(self):
-        return MetricsActor.objects.get(user=self.editor).last_edited_at
+        return BloomUser.objects.get(pk=self.editor.pk).last_edited_at
 
     def test_saved_title_and_team_access(self):
         self.client.force_login(self.editor)
@@ -65,12 +64,14 @@ class LastEditedTests(TestCase):
         self.assertEqual(list(response.context["team_users"]), [self.editor])
 
     def test_sort_key_empty_state_and_single_query(self):
-        advance_last_edit(self.editor.pk, timezone.now() - timedelta(days=365))
+        BloomUser.objects.filter(pk=self.editor.pk).update(
+            last_edited_at=timezone.now() - timedelta(days=365)
+        )
         view = BloomUserTeamView()
         view.request = RequestFactory().get("/")
         view.request.user = self.other
         with self.assertNumQueries(1):
-            dates = {user.pk: user.last_edited for user in view.get_queryset()}
+            dates = {user.pk: user.last_edited_at for user in view.get_queryset()}
         self.assertEqual(dates, {self.editor.pk: self.last_edit(), self.admin.pk: None})
         self.client.force_login(self.other)
         response = self.client.get(reverse("users:user_team"))
@@ -87,32 +88,26 @@ class LastEditedTests(TestCase):
             changed_fields=json.dumps(fields),
         )
 
-    def test_history_keeps_each_editor_and_skips_import_days(self):
-        with freeze_time("2026-12-20 16:00:00"):
-            self.event(self.nofo, {"title": ["a", "b"]})
-        with freeze_time("2026-12-21 16:00:00"):
-            section = self.event(self.section, {"name": ["a", "b"]}, self.admin)
-            saved = self.event(self.subsection, {"body": ["a", "b"]})
-            self.event(self.subsection, {"body": ["b", "c"]}, self.admin)
-        with freeze_time("2026-12-22 16:00:00"):
-            self.event(self.nofo, {"action": "nofo_print"})
-            self.event(self.nofo, {"updated": ["a", "b"], "updated_by": [1, 2]})
-            self.event(self.section, {})
-        self.event(self.nofo, {"action": "nofo_reimport"})
-        self.event(self.subsection, {"body": ["x", "y"]})
-        call_command("backfill_team_edits")
-        self.assertEqual(self.last_edit(), saved.datetime)
-        self.assertEqual(
-            MetricsActor.objects.get(user=self.admin).last_edited_at, section.datetime
+    def test_changes_only_count_in_editor_requests_and_stay_with_each_user(self):
+        self.event(self.nofo, {"title": ["a", "b"]})
+        self.assertIsNone(self.last_edit())
+        url = reverse(
+            "nofos:subsection_edit",
+            args=[self.nofo.pk, self.section.pk, self.subsection.pk],
         )
-        advance_last_edit(self.editor.pk, timezone.now())
-        call_command("backfill_team_edits")
-        self.assertEqual(self.last_edit(), timezone.now())
+        request = RequestFactory().post(url)
+        request.resolver_match = resolve(url)
+        with patch("nofos.last_edited.get_current_request", return_value=request):
+            saved = self.event(self.subsection, {"body": ["a", "b"]})
+            with freeze_time("2026-12-29 16:00:00"):
+                other_save = self.event(self.section, {"name": ["a", "b"]}, self.admin)
+            with freeze_time("2026-12-27 16:00:00"):
+                self.event(self.subsection, {"body": ["b", "c"]})
+        self.assertEqual(self.last_edit(), saved.datetime)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.last_edited_at, other_save.datetime)
 
     def test_non_editor_requests_and_empty_changes_do_not_count(self):
-        from unittest.mock import patch
-
-        from django.urls import resolve
 
         for route, args, method, fields in [
             ("nofo_import", [], "post", {"title": ["a", "b"]}),

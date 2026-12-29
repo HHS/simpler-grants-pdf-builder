@@ -530,29 +530,3 @@ downloads are excluded everywhere, as on the dashboard. Add
 `Accept: application/json` for the same figures as JSON. This page and its
 dashboard card are unavailable to non-Bloom metrics viewers. Screenshots:
 [review evidence for #1432](review-evidence/1432/README.md).
-
-## Last edited on the team page
-
-On `/users/team`, administrators can sort **Last edited** separately from
-**Last sign-in**. The date covers the account’s most recent recorded change
-in the NOFO editor, including section and subsection changes. It does not
-measure time spent working. A return visit, import, reimport, preview or
-download does not advance it. **No edits recorded** means no qualifying
-save is available for that account.
-
-The team list keeps its existing account permissions. It reads one timestamp
-from each linked `MetricsActor`, including internal accounts, without changing
-dashboard eligibility. The timestamp survives document deletion. Deleting the
-account unlinks the actor. The list shows no document identifiers or content.
-
-After migrating and deploying, live recording works immediately. To include
-older changes, verify the [document audit index](#turning-the-card-on-and-off)
-with `python manage.py backfill_document_audit_index --check` and then run
-`python manage.py backfill_team_edits` once per environment. The command
-streams indexed field changes and only advances dates. It can safely be rerun.
-
-Older events lack the originating request. The backfill uses attributed
-updates and skips creation, deletion and days when that same person imported
-or reimported the same NOFO. This can omit genuine same-day edits. Missing
-audit records or import markers limit historical accuracy. New editor saves
-on import days count normally because the request identifies the action.

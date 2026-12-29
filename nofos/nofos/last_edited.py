@@ -3,11 +3,13 @@
 import json
 
 from django.db.models import Q
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 from easyaudit.middleware.easyaudit import get_current_request
 from easyaudit.models import CRUDEvent
+from users.models import BloomUser
 
 from .history_index import EXCLUDED_FIELDS
-from .models import MetricsActor
 
 # Imports and prints also save models. Only count changes from editor requests.
 EDITOR_ACTIONS = {
@@ -36,19 +38,11 @@ def changed_content(changes):
     )
 
 
-def advance_last_edit(user_id, when, using="default"):
-    # Overlapping requests and historical backfills must never move a date backward.
-    return (
-        MetricsActor.objects.using(using)
-        .filter(
-            Q(last_edited_at__isnull=True) | Q(last_edited_at__lt=when), user_id=user_id
-        )
-        .update(last_edited_at=when)
-    )
-
-
-def record_edit(event, using):
-    """Called for attributed NOFO, section and subsection audit writes only."""
+@receiver(post_save, sender=CRUDEvent)
+def record_edit(sender, instance, created, raw, using, **kwargs):
+    """Record only new audit events from Builder editor requests."""
+    if raw or not created or not instance.user_id:
+        return
     request = get_current_request()
     match = getattr(request, "resolver_match", None)
     if not match or match.namespace != "nofos" or request.method != "POST":
@@ -59,9 +53,20 @@ def record_edit(event, using):
         or name in EDITOR_ACTIONS
     ):
         return
-    if event.event_type == CRUDEvent.UPDATE:
-        if not changed_content(parse_changes(event.changed_fields)):
-            return
-    elif event.event_type not in (CRUDEvent.CREATE, CRUDEvent.DELETE):
+    content_type = instance.content_type
+    if content_type.app_label != "nofos" or content_type.model not in {
+        "nofo",
+        "section",
+        "subsection",
+    }:
         return
-    advance_last_edit(event.user_id, event.datetime, using)
+    if instance.event_type == CRUDEvent.UPDATE:
+        if not changed_content(parse_changes(instance.changed_fields)):
+            return
+    elif instance.event_type not in (CRUDEvent.CREATE, CRUDEvent.DELETE):
+        return
+    # Avoid a second audit event and never move the date backwards on overlapping saves.
+    BloomUser.objects.using(using).filter(
+        Q(last_edited_at__isnull=True) | Q(last_edited_at__lt=instance.datetime),
+        pk=instance.user_id,
+    ).update(last_edited_at=instance.datetime)

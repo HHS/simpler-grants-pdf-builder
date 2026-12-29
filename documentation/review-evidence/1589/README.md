@@ -12,4 +12,3 @@ in local Chromium at 1440 × 900, using Django with SQLite and synthetic account
 
 The screenshots show seeded dates. Django tests cover saving and reading dates.
 These checks do not establish production data coverage or accessibility conformance.
-See [how dates are recorded](../../BUILDER_METRICS.md#last-edited-on-the-team-page).

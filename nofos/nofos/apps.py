@@ -7,4 +7,5 @@ class NofosConfig(AppConfig):
 
     def ready(self):
         from . import history_index  # noqa: F401
+        from . import last_edited  # noqa: F401
         from . import metrics_signals  # noqa: F401
