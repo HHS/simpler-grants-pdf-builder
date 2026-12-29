@@ -1,5 +1,8 @@
+from datetime import UTC, datetime
+
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from users.models import BloomUser
 
 from nofos.models import Nofo
@@ -276,11 +279,9 @@ class BloomUserTeamDeleteViewTests(BloomUserTeamBaseTests):
     def test_superuser_cannot_access_delete_self_team_page(self):
         self.client.force_login(self.superuser)
 
-        response = self.client.post(
-            reverse("users:user_team_delete", args=[self.superuser.pk])
-        )
-
-        self.assertEqual(response.status_code, 404)
+        url = reverse("users:user_team_delete", args=[self.superuser.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url).status_code, 404)
 
     def test_superuser_cannot_access_delete_page_for_last_superuser(self):
         self.other_superuser.delete()
@@ -312,6 +313,36 @@ class BloomUserTeamDetailViewTests(BloomUserTeamBaseTests):
         self.assertContains(response, "ACF: Administration for Children and Families")
         self.assertContains(response, "Change group")
         self.assertContains(response, "Reset password")
+
+    def test_delete_link_opens_confirmation_without_deleting(self):
+        self.client.force_login(self.superuser)
+        pk = self.regular_user.pk
+        detail = self.client.get(reverse("users:user_team_detail", args=[pk]))
+        url = reverse("users:user_team_delete", args=[pk])
+        self.assertContains(detail, f'href="{url}"')
+        confirmation = self.client.get(url)
+        self.assertContains(confirmation, "Are you sure you want to delete this user?")
+        self.assertTrue(BloomUser.objects.filter(pk=pk).exists())
+
+    @timezone.override("UTC")
+    def test_activity_on_details_and_confirmation(self):
+        self.client.force_login(self.superuser)
+        user = self.regular_user
+        pages = ("users:user_team_detail", "users:user_team_delete")
+        for page in pages:
+            response = self.client.get(reverse(page, args=[user.pk]))
+            self.assertContains(response, "Never logged in")
+            self.assertContains(response, "No edits recorded")
+
+        user.last_login = datetime(2026, 12, 28, 9, 32, tzinfo=UTC)
+        user.last_edited_at = datetime(2026, 12, 29, 14, 14, tzinfo=UTC)
+        user.save(update_fields=["last_login", "last_edited_at"])
+        for page in pages:
+            response = self.client.get(reverse(page, args=[user.pk]))
+            self.assertContains(response, "Last sign-in")
+            self.assertContains(response, "28 December, 2026 — 9:32 AM")
+            self.assertContains(response, "Last edited")
+            self.assertContains(response, "29 December, 2026 — 2:14 PM")
 
     def test_superuser_row_only_shows_for_bloom_users(self):
         self.client.force_login(self.superuser)

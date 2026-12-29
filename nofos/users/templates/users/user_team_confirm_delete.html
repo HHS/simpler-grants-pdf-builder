@@ -20,7 +20,7 @@
   {% include "includes/page_heading.html" with title="Delete user" back_text="All users" back_href=back_href only %}
 
   <p>
-    Are you sure you absolutely sure you want to delete this user?
+    Are you sure you want to delete this user?
   </p>
 
   <table class="usa-table w-60">
@@ -43,17 +43,7 @@
       <th scope="row">Group</th>
       <td>{{ team_user.get_group_display }}</td>
     </tr>
-    <tr>
-      <th scope="row">Last sign-in</th>
-      <td>
-        {% if team_user.last_login %}
-            {{ team_user.last_login|date:"j F, Y — g:m A" }}
-        {% else %}
-          <span class="usa-sr-only">Never logged in</span>
-          <span aria-hidden="true">—</span>
-        {% endif %}
-      </td>
-    </tr>
+    {% include "users/includes/team_activity_rows.html" with team_user=team_user only %}
   </tbody>
 </table>
 
