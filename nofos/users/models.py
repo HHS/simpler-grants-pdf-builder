@@ -9,6 +9,7 @@ from .managers import BloomUserManager
 
 class BloomUser(AbstractUser):
     username = None
+    last_edited_at = models.DateTimeField(null=True, editable=False)
     first_name = None
     last_name = None
     full_name = models.CharField(blank=True, max_length=150, verbose_name="full name")

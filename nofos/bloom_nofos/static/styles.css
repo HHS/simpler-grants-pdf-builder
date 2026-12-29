@@ -2036,6 +2036,29 @@ main .back-link a::before,
   background-color: var(--color--light-grey);
 }
 
+.main-martor--container .martor-toolbar .btn.subsection-select-all {
+  color: var(--color--usa-link);
+  font-weight: 700;
+  white-space: nowrap;
+  min-height: 40px;
+}
+
+.main-martor--container .martor-toolbar .subsection-select-all:focus-visible {
+  outline: 3px solid var(--color--usa-link);
+  outline-offset: -3px;
+}
+
+/* Let controls wrap instead of clipping the end of the toolbar on phones. */
+.main-martor--container .martor-toolbar > .btn-group:has(.subsection-select-all) {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 32rem) {
+  .main-martor--container .main-martor .btn-group-sm:has(.subsection-select-all) > .btn {
+    padding-inline: clamp(0.32rem, 5vw - 0.9rem, 0.75rem);
+  }
+}
+
 .main-martor--container .main-martor .nav-tabs .btn-toolbar .btn.markdown-help {
   background-color: var(--color--usa-accent-warm);
 }

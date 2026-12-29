@@ -497,8 +497,6 @@ def _build_document(
 
     # Bulk create sections and retrieve them
     created_sections = SectionModel.objects.bulk_create(sections_to_create)
-    # Map created sections to their names for subsection linking
-    section_mapping = {section.name: section for section in created_sections}
 
     # Fetched once per document, not once per subsection. Only the live Nofo's
     # Subsection model carries this field - ContentGuideSubsection and
@@ -513,10 +511,8 @@ def _build_document(
         else None
     )
 
-    for section in sections:
-        model_section = section_mapping.get(section.get("name", "Section X"))
-        if not model_section:
-            continue
+    # bulk_create returns objects in input order. Titles need not be unique.
+    for section, model_section in zip(sections, created_sections, strict=True):
 
         section_start = len(subsections_to_create)
         for subsection in section.get("subsections", []):

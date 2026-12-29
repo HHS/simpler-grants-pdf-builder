@@ -73,7 +73,7 @@ same-user launcher doesn't isolate the operator's files or credentials.
 
 ### Optional offline print proof
 
-This is an opt-in tool for technical pilot workstations. Prince is the only
+This is an opt-in tool for approved workstations. Prince is the only
 supported renderer. Without it, use the usual HTML review and settings
 export, then check the final PDF in Builder.
 That final review is still necessary even with a local proof.
@@ -155,14 +155,14 @@ rejects inherited database/provider configuration.
 The profile requires a user-owned mode-0700 root, rejects a linked database or key
 file, generates a private session key, rejects ambient provider/AWS/database
 configuration and clears export credentials. The request middleware accepts only
-loopback requests to pilot, sign-in/out and static paths. Other Builder routes are
-unreachable in this profile. Without this profile, pilot views return 404.
+loopback requests to local design, sign-in/out and static paths. Other Builder routes are
+unreachable in this profile. Without this profile, local design views return 404.
 Python socket connection/send calls are denied as defense in depth. **These
 checks are not an OS sandbox or proof of containment for arbitrary agent code.**
 
 ## Recover a candidate after an outside content edit
 
-If the pilot reports that a candidate's content changed outside the pilot, stop
+If Builder reports that a candidate's content changed outside the local workflow, stop
 using that candidate and ask the developer running this local instance to clean
 it up. Uploading the identical file again checks the existing candidate’s
 integrity. A valid candidate reopens; an invalid candidate shows recovery guidance
@@ -183,7 +183,7 @@ print(run.pk, run.owner.email, run.source_name, run.nofo_id)
 
 Verify that these identify the affected candidate and the intended local
 account. This cleanup permanently removes its imported NOFO, saved
-design changes and candidate history. Keep the original Word file for reupload.
+design changes and candidate history. Keep the Word file used for this candidate for reupload.
 Only after verifying the record, run:
 
 ```python
@@ -195,7 +195,7 @@ with transaction.atomic():
 
 Deleting the associated NOFO also deletes its linked candidate through the
 existing cascade. Deleting only the candidate would leave the NOFO behind.
-Restart the server with the same profile, sign in and upload the original Word
+Restart the server with the same profile, sign in and upload the same Word
 file again. Other candidates and local accounts are retained.
 
 Alternatively, start with a fresh private scratch directory, run migrations and
@@ -228,7 +228,7 @@ pagination, and opening it is not an acceptance prerequisite.
 ### Record a local design acceptance
 
 The owner records the completed source-to-import and assets/links comparisons
-on the review page. Compare the original Word file with the saved content and
+on the review page. Compare the Word file used for this candidate with the saved content and
 metadata; explain allowed differences. Compare internal targets, local assets
 and stored external addresses without fetching external resources. The form
 records the reviewer's evidence; it does not turn the automated checks into
@@ -251,33 +251,29 @@ for the tested browser states and scope.
 Discard is an owner-only confirmation; opening the page or using Cancel does
 not write anything. Confirm removes the exact current unaccepted draft and
 its owned database artifacts, including the saved source copy and any old
-pilot audit snapshots linked to that draft. If it cannot finish, the database
+design audit snapshots linked to that draft. If it cannot finish, the database
 transaction rolls back. No rendering or PDF request is made. Accepted and sealed
 candidates, incoming handoff results, unrelated drafts, and the original Word
 file are not deleted.
 
-The pilot is synchronous. A successful discard invalidates the candidate key
+Discard runs synchronously. A successful discard invalidates the candidate key
 and keeps only a local owner-bound retry marker, not content or filename. It
 prevents duplicate confirms and identical-source retries by that owner from
 recreating the draft. To start again, import a revised Word file.
 SQLite free pages, filesystem backups or snapshots, login events, and copies
-outside the pilot are not guaranteed erased. The local operator controls
+outside the local workflow are not guaranteed erased. The local operator controls
 abandoned scratch directories and their eventual removal; no automatic
 scheduled purge or shared retention policy is implied.
 
 See the [December 3 discard verification](../review-evidence/1150/README.md)
 for browser evidence and failure-path coverage.
 
-No promotion, production transfer or model runtime is implemented.
-An ordinary human login is **not** a candidate-scoped credential;
-the optional HTTP interface uses separate expiring/revocable keys. Remaining
-runtime and human-authority boundaries must be implemented and
-independently reviewed before claiming #1147 complete or running agent/real-data
-work. Processing is synchronous, not a cancellable worker. Governed retention and
-full resource/time budgets are follow-up work; stopping the server does not erase
-the scratch database, source bytes or local audit records.
+The local host does not run a model or transfer a draft to production.
+An ordinary human login grants broader access than a candidate key. Use
+expiring, revocable keys for the optional HTTP interface. Only use documents
+approved for this environment. Stopping the server leaves the scratch database,
+source bytes and local audit records on disk. The operator owns cleanup.
 
-The revision fingerprint is a freshness check, not an archived immutable HTML
-artifact. Historical renderer reconstruction, broader fidelity support, trusted
-transfer and governed retention remain follow-ups under #1148/#1149/#1150. This slice
-does not close those issues or constitute operating approval.
+The revision fingerprint checks freshness. It does not archive rendered HTML
+or guarantee identical output in another environment. Follow the
+[import and verification steps](DESIGN_HANDOFF.md) in the receiving Builder.
