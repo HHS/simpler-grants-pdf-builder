@@ -128,8 +128,32 @@ h4 {
   color: var(--color--black);
 }
 
-.callout-box--icon .callout-box--contents svg {
-  fill: var(--color--white);
+.callout-box--icon {
+  background-color: var(--color--hrsa-blue);
+  color: var(--color--white);
+}
+
+.callout-box--icon .callout-box--title,
+.callout-box--icon .callout-box--contents :is(h4, h5, h6, a) {
+  color: var(--color--white);
+}
+
+.callout-box--icon a {
+  text-decoration: underline;
+}
+
+/* Thin icons use fixed colors instead of currentColor. Keep the outline
+   around the contact figure the same color as the box. */
+.callout-box--icon svg [fill="#264A64"] {
+  fill: currentColor;
+}
+
+.callout-box--icon svg [stroke="#264A64"] {
+  stroke: currentColor;
+}
+
+.callout-box--questions svg [stroke="#fff"] {
+  stroke: var(--color--hrsa-blue);
 }
 
 table th {
