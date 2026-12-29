@@ -22,7 +22,10 @@ from nofos.models import (
     Subsection,
 )
 from nofos.nofo import WORD_DOCUMENT_CONTENT_TYPE, _build_document
-from nofos.readability import ReadabilityMetricsUnavailable
+from nofos.readability import (
+    ReadabilityMetricsAnalysisError,
+    ReadabilityMetricsUnavailable,
+)
 from nofos.views import duplicate_nofo
 
 
@@ -453,7 +456,7 @@ class WordClearanceWorkflowTests(TestCase):
         self.assertFalse(Nofo.objects.exists())
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
-    def test_bad_input_and_missing_metrics(self):
+    def test_bad_input_still_blocks_clearance(self):
         self.assertContains(
             self.client.post(self.url), "Choose one Word", status_code=400
         )
@@ -465,21 +468,63 @@ class WordClearanceWorkflowTests(TestCase):
             "IMPORT-DOCX-CONVERSION",
             status_code=422,
         )
-        with patch(
-            "nofos.views.analyze_nofo_readability",
-            side_effect=ReadabilityMetricsUnavailable,
+        self.assertFalse(Nofo.objects.exists())
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
+    def test_metrics_failure_keeps_html_and_policy_checks(self, converter):
+        for failure in (
+            ReadabilityMetricsUnavailable,
+            ReadabilityMetricsAnalysisError({"message": "Analysis failed"}),
+            None,
         ):
-            self.assertContains(
-                self.client.post(self.url, {"nofo-import": self.upload()}),
-                "temporarily unavailable",
-                status_code=503,
-            )
-        with patch("nofos.views.analyze_nofo_readability", return_value={}):
-            self.assertContains(
-                self.client.post(self.url, {"nofo-import": self.upload()}),
-                "complete sentences",
-                status_code=422,
-            )
+            with self.subTest(failure=failure), patch(
+                "nofos.views.analyze_nofo_readability",
+                side_effect=failure,
+                return_value={"metrics": {"word_count": {"value": 42}}},
+            ):
+                result = self.client.post(self.url, {"nofo-import": self.upload()})
+                self.assertContains(result, "Readability metrics unavailable")
+                self.assertContains(result, "view your clearance document as HTML")
+                self.assertContains(result, "View HTML")
+                self.assertNotContains(result, "Total Words")
+                copy = self.client.post(
+                    self.url, {"report": result.context["report_token"]}
+                )
+                self.assertContains(
+                    copy, "Policy language checks were still performed."
+                )
+                self.assertContains(copy, "Missing requirement")
+                self.assertNotContains(copy, self.intact)
+                self.assertNotContains(copy, "Total Words")
+                self.assertFalse(Nofo.objects.exists())
+        converter.assert_not_called()
+
+    @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
+    @override_settings(DEPLOYMENT_ENVIRONMENT="prod", IS_PROD=True)
+    @patch(
+        "nofos.views.analyze_nofo_readability",
+        side_effect=ReadabilityMetricsUnavailable,
+    )
+    @patch("bloom_nofos.utils.GrabzItClient.GrabzItClient")
+    def test_metrics_failure_allows_word_download(self, converter, analyze):
+        converter.return_value.SaveTo.return_value = self.source.read_bytes()
+        result = self.client.post(self.url, {"nofo-import": self.upload()})
+        self.assertContains(result, "You can still download your clearance document.")
+        self.assertContains(
+            result,
+            "Try again later or use Microsoft Word to calculate readability metrics.",
+        )
+        self.assertContains(result, "Download for Clearance")
+        response = self.client.post(
+            self.url, {"report": result.context["report_token"]}
+        )
+        self.assertIn(".docx", response["Content-Disposition"])
+        html = converter.return_value.HTMLToDOCX.call_args.args[0]
+        self.assertIn("Readability metrics unavailable", html)
+        self.assertIn("Policy language checks were still performed.", html)
+        self.assertNotIn("Total Words", html)
+        self.assertNotIn("Try again later", html)
         self.assertFalse(Nofo.objects.exists())
 
 
@@ -964,7 +1009,12 @@ class NofoExportPolicyLanguageRenderingTests(TestCase):
             resp = self.client.get(self.export_url + "?policy_stripped=1")
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
-        self.assertNotIn("Readability metrics", body)
+        self.assertIn("Readability metrics unavailable", body)
+        self.assertIn("Policy language checks were still performed.", body)
+        self.assertNotIn("Total Words", body)
+        self.assertNotContains(
+            self.client.get(self.export_url), "Readability metrics unavailable"
+        )
         self.assertIn("Clearance Review Summary", body)
 
     # --- Buttons: label, style, aria-label, modal notice --------------------

@@ -1189,8 +1189,13 @@ your full NOFO. You don’t need to run the Readability Checker separately.
    and retry with the corrected file. If Builder cannot preserve your
    program text, check **Basic information** for extra instructions, duplicate
    fields or conflicting values and contact support. Matching fields from
-   GrantSolutions appear once in the copy. If metrics are unavailable,
-   try again later or use the support link.
+   GrantSolutions appear once in the copy.
+
+If you see **Readability metrics unavailable**, you can still download
+the clearance copy. Both workflows include a notice in place of the
+metrics table and keep the policy checks. Prepare a new copy later to
+retry the calculation, or use Microsoft Word to calculate readability
+metrics for the original NOFO.
 
 **Already have a saved NOFO?** If enabled, select **Export Word doc** and
 then **Download for Clearance**. This uses your saved revision, not a new upload.

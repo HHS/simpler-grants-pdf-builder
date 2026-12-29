@@ -422,19 +422,32 @@ class NofosDetailView(DetailView):
         return context
 
 
+def _clearance_metrics(nofo):
+    """Show a complete table or a notice without blocking either clearance copy."""
+    try:
+        report = analyze_nofo_readability(nofo)
+    except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
+        return None
+
+    metrics = (report or {}).get("metrics") or {}
+    for key in (
+        "word_count",
+        "flesch_reading_ease",
+        "flesch_kincaid_grade_level",
+        "passive_sentence_percentage",
+    ):
+        if (metrics.get(key) or {}).get("value") is None:
+            return None
+    return report
+
+
 def clearance_context(nofo, *, upload=False):
     # Recheck current wording even if import-time tagging was off or is stale.
     prefetch_related_objects([nofo], "sections__subsections")
     refresh_policy_language_tags(nofo)
     warnings = _retain_uncertain_subsections(nofo) if upload else []
     summary = get_policy_language_export_summary(nofo)
-    try:
-        metrics = analyze_nofo_readability(nofo)
-    except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
-        if upload:
-            raise
-        # Saved NOFOs still support the historical summary without metrics.
-        metrics = None
+    metrics = _clearance_metrics(nofo)
     return {
         "clearance_summary": summary,
         "clearance_metrics": metrics,
@@ -595,17 +608,6 @@ def _clearance_html(upload, group):
                 f"Word conversion flagged {prepared.warning_count} formatting "
                 f"{'issue' if prepared.warning_count == 1 else 'issues'}. Compare the formatting with the original."
             )
-        metrics = (context["clearance_metrics"] or {}).get("metrics", {})
-        if any(
-            metrics.get(key, {}).get("value") is None
-            for key in (
-                "word_count",
-                "flesch_reading_ease",
-                "flesch_kincaid_grade_level",
-                "passive_sentence_percentage",
-            )
-        ):
-            raise ValidationError("Incomplete metrics", code="incomplete_metrics")
         if nofo.introductory_page_family:
             context.update(get_nofo_document_context(nofo))
         context.update(
@@ -713,22 +715,12 @@ def prepare_clearance(request):
     try:
         html, context = _clearance_html(files[0], request.user.group)
     except ValidationError as error:
-        if getattr(error, "code", None) == "incomplete_metrics":
-            return form(
-                problem="We couldn’t calculate all four metrics. Check for complete sentences and try again.",
-                status=422,
-            )
         if getattr(error, "code", None) == "partial_omission":
             return form(
                 problem="We stopped because we couldn’t keep all the program text. Keep your original and contact support.",
                 status=422,
             )
         return clearance_import_error(request, error, files[0])
-    except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
-        return form(
-            problem="Readability metrics are temporarily unavailable. Try again later or contact support.",
-            status=503,
-        )
     if not can_prepare_clearance(request.user):
         raise Http404
     report = signing.dumps(html, salt=salt, compress=True)

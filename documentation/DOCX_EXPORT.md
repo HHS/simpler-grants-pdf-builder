@@ -62,8 +62,15 @@ checkpoint. Missing opportunity names or numbers stop the upload rather
 than exporting provisional identifiers. The review copy carries warnings
 about retained boxes, list numbering and Word formatting. The summary measures the imported NOFO before omissions using
 the existing clearance fields (including Reading Ease, not the standalone
-report's words per sentence). The pilot requires all four values and configured
-standard language. Only recognized matches are abbreviated. The template
+report's words per sentence). The pilot requires configured standard language.
+
+If analysis fails or any of the four values is missing, both workflows
+replace the metrics table with **Readability metrics unavailable** in
+the HTML and Word clearance summary. Policy checks still run. Upload
+results also show a warning with retry guidance. Saved NOFOs have no
+additional page alert. Prepare a fresh copy to recalculate metrics.
+
+Only recognized matches are abbreviated. The template
 rebuilds Basic information from fields. The upload copy includes the
 opportunity name from the imported title. This does not change the saved
 NOFO export or readability inputs. GrantSolutions exports can repeat these

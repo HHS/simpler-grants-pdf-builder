@@ -51,6 +51,16 @@
         <td>{{ clearance_metrics.metrics.passive_sentence_percentage.value|default_if_none:"—" }}</td>
       </tr>
     </table>
+  {% elif results_page %}
+    <div class="usa-alert usa-alert--warning margin-top-4" role="alert">
+      <div class="usa-alert__body">
+        <h2 class="usa-alert__heading text-bold">Readability metrics unavailable</h2>
+        <p class="usa-alert__text">We couldn't calculate readability metrics for this NOFO. You can still {% if preview %}view your clearance document as HTML{% else %}download your clearance document{% endif %}. Try again later or use Microsoft Word to calculate readability metrics.</p>
+      </div>
+    </div>
+  {% else %}
+    <h3>Readability metrics unavailable</h3>
+    <p>Readability metrics could not be calculated for this NOFO. Policy language checks were still performed.</p>
   {% endif %}
 
   {% if clearance_warnings %}
