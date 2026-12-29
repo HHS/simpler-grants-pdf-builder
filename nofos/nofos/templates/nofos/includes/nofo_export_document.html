@@ -1,7 +1,7 @@
 {% load martortags add_footnote_ids add_captions_to_tables add_classes_to_lists add_classes_to_paragraphs convert_paragraphs_to_hrs truncate_anchor_links_for_docx policy_language_export %}
 <div id="download_target" class="nofo_view">
 {% load introductory_page_links %}
-  {% if clearance_upload %}
+  {% if strip_policy_language %}
     {% include "nofos/includes/nofo_export_clearance_summary.html" %}
   {% endif %}
   {% if not nofo.has_imported_introduction %}
@@ -12,9 +12,6 @@
       {% include "includes/byb_page.html" with nofo=nofo step_2_section=step_2_section for_readability_metrics=True only %}
     {% endif %}
   {% endif %}
-  {% endif %}
-  {% if strip_policy_language and not clearance_upload %}
-    {% include "nofos/includes/nofo_export_clearance_summary.html" %}
   {% endif %}
   <!-- Render each section with all its subsections -->
   {% for section in nofo.sections.all|dictsort:"order" %}

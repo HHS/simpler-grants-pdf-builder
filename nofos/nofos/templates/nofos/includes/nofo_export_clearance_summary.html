@@ -68,7 +68,16 @@
       <ul>{% for warning in clearance_warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
     {% endif %}
   {% endif %}
-  {% if results_page %}<h2 class="font-heading-lg margin-top-4 margin-bottom-2">Standard HHS language</h2>{% else %}<h3>Department Governance language handling</h3>{% endif %}
+  {% if results_page %}
+    {% include "nofos/includes/clearance_template_warning.html" with nofo=nofo only %}
+    <h2 class="font-heading-lg margin-top-4 margin-bottom-2">Standard HHS language</h2>
+  {% else %}
+    {% if nofo.introductory_page_family == "legacy" %}
+      <h3>Template review recommended</h3>
+      <p>This NOFO appears to use an earlier HHS template. Policy language checks were performed against currently configured HHS policy language. These checks do not verify that the NOFO includes all required sections, headings, or content in the order specified by the current HHS master template.</p>
+    {% endif %}
+    <h3>Department Governance language handling</h3>
+  {% endif %}
   <ul>
     <li>
       {% if results_page %}

@@ -639,8 +639,9 @@ def prepare_clearance(request):
                 "error": error,
                 "problem": problem,
                 "upload_hint": (
-                    "Choose a completed FY27 Word NOFO or a Word export from the "
-                    f"GrantSolutions Announcement Module (.docx, up to {WORD_UPLOAD_BYTES // MIB} MB)."
+                    "Choose a completed Word NOFO or a Word export from the "
+                    "GrantSolutions Announcement Module. Current and earlier templates "
+                    f"are accepted (.docx, up to {WORD_UPLOAD_BYTES // MIB} MB)."
                 ),
             },
             status=status,

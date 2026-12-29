@@ -47,6 +47,9 @@
 
 {% block content %}
   <div class="usa-section">
+    {% if policy_export_enabled %}
+      {% include "nofos/includes/clearance_template_warning.html" with nofo=nofo only %}
+    {% endif %}
     {% include "nofos/includes/nofo_export_document.html" %}
   </div>
 {% endblock %}

@@ -82,7 +82,7 @@ class WordClearanceWorkflowTests(TestCase):
             content_type=WORD_DOCUMENT_CONTENT_TYPE,
         )
 
-    def upload_with_replacement(self, target, replacement):
+    def upload_with_replacement(self, target, replacement, *, legacy=False):
         stream = BytesIO()
         with ZipFile(self.source) as original, ZipFile(stream, "w") as changed:
             for item in original.infolist():
@@ -90,6 +90,10 @@ class WordClearanceWorkflowTests(TestCase):
                 if item.filename == "word/document.xml":
                     self.assertEqual(data.count(target), 1)
                     data = data.replace(target, replacement)
+                    if legacy:
+                        data = data.replace(
+                            b"Before You Get Started", b"Before You Begin"
+                        )
                 changed.writestr(item, data)
         return SimpleUploadedFile(
             self.source.name, stream.getvalue(), content_type=WORD_DOCUMENT_CONTENT_TYPE
@@ -131,6 +135,7 @@ class WordClearanceWorkflowTests(TestCase):
     def test_word_to_clearance_html_without_conversion(self, converter):
         form = self.client.get(self.url)
         self.assertContains(form, "Prepare for clearance")
+        self.assertContains(form, "Current and earlier templates are accepted")
         self.assertContains(form, "Word downloads are disabled")
         self.assertContains(form, "How we handle your document")
         self.assertNotContains(form, "outside service")
@@ -366,20 +371,75 @@ class WordClearanceWorkflowTests(TestCase):
     def test_basic_information_fields_already_in_copy_are_not_repeated(self):
         end = b"Basic information</w:t></w:r></w:p>"
         name = "Opportunity name: Synthetic FY27 Community Learning Pilot"
-        upload = self.upload_with_replacement(
-            end,
+        repeated = (
             end
             + f"<w:p><w:r><w:t>{name}</w:t></w:r></w:p>".encode()
             + b"<w:p><w:r><w:t>Opportunity number: SYNTHETIC-FY27-FULL-01</w:t></w:r></w:p>"
-            + b"<w:p><w:r><w:t>Tagline: _________</w:t></w:r></w:p>",
+            + b"<w:p><w:r><w:t>Tagline: _________</w:t></w:r></w:p>"
+        )
+        for legacy in (True, False):
+            with self.subTest(legacy=legacy):
+                upload = self.upload_with_replacement(end, repeated, legacy=legacy)
+                result = self.client.post(self.url, {"nofo-import": upload})
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(
+                    "This NOFO appears to use an earlier template"
+                    in result.content.decode(),
+                    legacy,
+                )
+                copy = self.client.post(
+                    self.url, {"report": result.context["report_token"]}
+                )
+                doc = BeautifulSoup(copy.content, "html.parser").select_one(
+                    "#download_target"
+                )
+                self.assertEqual(
+                    "Template review recommended" in doc.get_text(), legacy
+                )
+                self.assertEqual(doc.get_text().count(name), 1)
+                self.assertNotIn("_________", doc.get_text())
+                self.assertFalse(Nofo.objects.exists())
+
+    @override_config(
+        HHS_NOFO_CLEARANCE_PILOT_ENABLED=True, HHS_NOFO_POLICY_EXPORT_ENABLED=True
+    )
+    def test_legacy_notice_without_policy_flags_for_upload_and_saved_export(self):
+        PolicyLanguageSlot.objects.exclude(name="Missing requirement").delete()
+        PolicyLanguageSlot.objects.update(required=False)
+        upload = self.upload_with_replacement(
+            b"Before You Get Started", b"Before You Begin"
         )
         result = self.client.post(self.url, {"nofo-import": upload})
-        self.assertEqual(result.status_code, 200)
-        copy = self.client.post(self.url, {"report": result.context["report_token"]})
-        doc = BeautifulSoup(copy.content, "html.parser").select_one("#download_target")
-        self.assertEqual(doc.get_text().count(name), 1)
-        self.assertNotIn("_________", doc.get_text())
-        self.assertFalse(Nofo.objects.exists())
+        self.assertContains(result, "This NOFO appears to use an earlier template")
+        self.assertContains(result, "View HTML")
+        preview = self.client.post(self.url, {"report": result.context["report_token"]})
+        upload.seek(0)
+        self.client.post(reverse("nofos:nofo_import"), {"nofo-import": upload})
+        url = reverse("nofos:nofo_export", args=[Nofo.objects.get().pk])
+        page = self.client.get(url)
+        self.assertContains(page, "Download for Clearance")
+        self.assertContains(page, "This NOFO appears to use an earlier template")
+        self.assertNotContains(page, "Template review recommended")
+        for response in (preview, self.client.get(url, {"policy_stripped": "1"})):
+            doc = BeautifulSoup(response.content, "html.parser").select_one(
+                "#download_target"
+            )
+            self.assertNotIn("grants management office", doc.get_text())
+            self.assertEqual(doc.find("h2").text, "Clearance Review Summary")
+            summary = doc.select_one(".clearance-summary")
+            self.assertIn("No sections were flagged for review.", summary.text)
+            self.assertIn("Readability metrics", summary.text)
+            self.assertEqual(
+                [h.text for h in summary.find_all("h3")][-2:],
+                [
+                    "Template review recommended",
+                    "Department Governance language handling",
+                ],
+            )
+        with override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=False):
+            self.assertNotContains(
+                self.client.get(url), "This NOFO appears to use an earlier template"
+            )
 
     @override_config(HHS_NOFO_CLEARANCE_PILOT_ENABLED=True)
     def test_basic_information_program_text_is_not_silently_lost(self):
@@ -682,6 +742,18 @@ class NofoExportPolicyLanguageRenderingTests(TestCase):
         self.assertIn("Download for Clearance", body)
         self.assertNotIn("PRE-DECISIONAL", body)
         self.assertIn(self.sam_slot.variants.first().canonical_text, body)
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_current_and_unknown_families_do_not_trigger_legacy_warnings(self):
+        for family in ("get_started", ""):
+            self.nofo.introductory_page_family = family
+            self.nofo.save()
+            response = self.client.get(self.export_url, {"policy_stripped": "1"})
+            self.assertContains(response, "Download for Clearance")
+            self.assertNotContains(
+                response, "This NOFO appears to use an earlier template"
+            )
+            self.assertNotContains(response, "Template review recommended")
 
     # --- Flag on, stripped export: the actual feature -----------------------
 
