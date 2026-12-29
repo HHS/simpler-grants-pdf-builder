@@ -93,6 +93,9 @@ class WordDeliveryTests(TestCase):
             with self.assertRaises(ValidationError) as error:
                 deliver(data=b"different", pin="changed")
             self.assertEqual(error.exception.code, "source_conflict")
+        conflict = WordHandoffAttempt.objects.get(failure="source_conflict")
+        self.assertEqual(conflict.sha256, sha256(b"different").hexdigest())
+        self.assertEqual(deliver().nofo.title, "Designer edit")
         self.assertIsNone(ImportAttempt.objects.get().user_id)
         self.assertIsNone(NofoReadabilityCheckpoint.objects.get().saved_by_id)
         self.assertNotEqual(deliver("v8").nofo_id, draft.pk)
@@ -113,6 +116,19 @@ class WordDeliveryTests(TestCase):
             deliver()
         self.assertEqual(error.exception.code, "review_required")
         self.assertEqual(Nofo.objects.count(), 1)
+
+        self.client.force_login(
+            BloomUser.objects.create_user(
+                email="editor@example.org",
+                password=None,
+                group="hrsa",
+                force_password_reset=False,
+            )
+        )
+        response = self.client.get(
+            reverse("nofos:nofo_edit", kwargs={"pk": Nofo.objects.get().pk})
+        )
+        self.assertContains(response, "Check the source version")
 
     def test_manual_link_during_preparation_wins(self):
         prepare = intake.prepare_new_word_nofo
@@ -218,11 +234,12 @@ class WordDeliveryTests(TestCase):
         user.save()
         attempt = operator_claim(OWNER, obj.pk, user=user, reason="manual")
         self.assertIsNone(claim_next(OWNER))
+        observe(pin="another")
+        self.assertIsNone(claim_next(OWNER))
         draft = process(attempt).nofo
         draft.title = "Reviewed"
         draft.save()
         observe()
-        self.assertIsNone(claim_next(OWNER))
         self.assertEqual(deliver(pin="another").nofo.title, "Reviewed")
         self.assertEqual(Nofo.objects.count(), 1)
 
@@ -286,6 +303,7 @@ class DiscoveryTests(TestCase):
                 retry = claim_next(OWNER)
                 fail(OWNER, retry, "transient")
         observe()
+        observe(pin="duplicate")
         with patch.object(timezone, "now", return_value=now + timedelta(days=1)):
             self.assertIsNone(claim_next(OWNER))
         self.assertEqual(first.observation.attempts.count(), 3)
@@ -313,6 +331,30 @@ class DiscoveryTests(TestCase):
             intake._save_draft(OWNER, attempt, None, "")
         self.assertFalse(Nofo.objects.exists())
 
+    def test_only_retrieval_timeouts_retry(self):
+        def timeout(*args, **kwargs):
+            raise TimeoutError
+
+        observe()
+        attempt = claim_next(OWNER)
+        with self.assertRaises(TimeoutError):
+            intake.process_delivery(OWNER, attempt, retrieve=timeout, validate=timeout)
+        attempt.observation.refresh_from_db()
+        self.assertIsNotNone(attempt.observation.eligible_at)
+        observe("v8")
+        other = claim_next(OWNER)
+        with self.assertRaises(TimeoutError):
+            intake.process_delivery(
+                OWNER,
+                other,
+                retrieve=lambda **kw: nullcontext(
+                    SimpleNamespace(file=BytesIO(b"x"), sha256=sha256(b"x").hexdigest())
+                ),
+                validate=timeout,
+            )
+        other.observation.refresh_from_db()
+        self.assertIsNone(other.observation.eligible_at)
+
     def test_unapproved_bytes_do_not_reach_parser(self):
         observe()
         attempt = claim_next(OWNER)
@@ -332,41 +374,19 @@ class DiscoveryTests(TestCase):
 
 @override_config(HHS_AS_WORD_INTAKE_ENABLED=True)
 class ConcurrentDeliveryTests(TransactionTestCase):
-    def test_two_pins_for_one_submission_converge(self):
-        if connection.vendor != "postgresql":
-            self.skipTest("Requires row locks")
-        observe()
-        observe(pin="second")
-        ready = Barrier(2)
-        prepare = intake.prepare_new_word_nofo
-
-        def prepare_both(upload):
-            ready.wait(timeout=10)
-            return prepare(upload)
-
-        def worker():
-            try:
-                return process(claim_next(OWNER)).pk
-            finally:
-                connections.close_all()
-
-        with patch.object(intake, "prepare_new_word_nofo", prepare_both):
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                results = [pool.submit(worker) for _ in range(2)]
-                ids = {f.result(timeout=30) for f in results}
-        self.assertEqual(ids, {ExternalSourceHandoffResult.objects.get().pk})
-        self.assertEqual(Nofo.objects.count(), 1)
-
     def test_one_draft_for_two_workers(self):
         if connection.vendor != "postgresql":
             self.skipTest("Requires row locks")
         observe()
+        observe(pin="second")
         start = Barrier(2)
+        claimed = Barrier(2)
 
         def worker():
             try:
                 start.wait(timeout=10)
                 attempt = claim_next(OWNER)
+                claimed.wait(timeout=10)
                 return process(attempt).pk if attempt else None
             finally:
                 connections.close_all()
@@ -377,4 +397,5 @@ class ConcurrentDeliveryTests(TransactionTestCase):
         ids.discard(None)
         self.assertEqual(WordHandoffAttempt.objects.count(), 1)
         self.assertEqual(ids, {ExternalSourceHandoffResult.objects.get().pk})
+        self.assertIn(process(claim_next(OWNER)).pk, ids)
         self.assertEqual(Nofo.objects.count(), 1)

@@ -225,7 +225,9 @@ request or remove saved drafts. An interrupted claim can expire.
    source/group, breaking ties by primary key. The new attempt ID fences
    retrieval through save. `eligible_at` means queued, leased until expiry or
    delayed after a transient failure. Null means completed (result) or stopped
-   (failure). Rediscovery does not restart work. This queue is not a human
+   (failure). A different pin cannot bypass an active claim, backoff or
+   terminal failure on the same receipt. Rediscovery does not restart work.
+   This queue is not a human
    acceptance workflow; do not advance the immutable receipt to “accepted.”
 3. Pass that attempt to `word_handoff_import.process_delivery`. Supply a
    context manager compatible with #1300's retrieve_word (bind the approved
@@ -245,8 +247,11 @@ request or remove saved drafts. An interrupted claim can expire.
 text or raw object keys in alerts. Only an explicit transport timeout
 (`transient`) gets backoff at one and two minutes; abandoned leases record
 `processing_timeout` on reclaim. Stop after three automatic attempts.
-Other errors stop immediately. Do not assume a generic retrieval error is
-transient. On uncertain commit, check the existing result first.
+Other errors stop immediately. Only a transport adapter that identifies a
+retryable timeout should raise `TimeoutError`. The proposed #1486 helper
+currently wraps SDK timeouts as generic retrieval errors; those stop for review
+until the adapter distinguishes them. Validation timeouts are not transport
+failures. On uncertain commit, check the existing result first.
 
 An authenticated, active Builder superuser can use the internal `operator_claim`
 operation through a trusted adapter with the verified principal, observation ID,
@@ -260,10 +265,8 @@ obtain a distinct corrected source version. Never overwrite edits. Pause
 intake for any prior unlinked manual import until an authorized reviewer
 establishes its exact source and link. There is no safe automatic title match.
 
-PostgreSQL 17.11 foundation check (from `nofos/`):
-`python manage.py test nofos.tests_nofos.test_word_handoff_results.HandoffResultPostgresRaceTests`
-passed before integration. Run `nofos.tests_nofos.test_word_handoff_import`
-on PostgreSQL for page rollback, competing claims, two pins, recovery and edits.
+See [local verification and editor screenshots](../../review-evidence/1301/README.md)
+for PostgreSQL checks, competing claims, two pins, recovery and edits.
 The #1301 estimate remains provisional pending operator integration and review;
 no delivery date is implied.
 

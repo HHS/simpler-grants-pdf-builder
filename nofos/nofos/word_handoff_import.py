@@ -29,7 +29,12 @@ from .word_handoff_identity import link_handoff_to_nofo, lock_handoff
 
 def _existing(receipt, digest):
     attempts = WordHandoffAttempt.objects.filter(observation__handoff=receipt)
-    if attempts.exclude(sha256="").exclude(sha256=digest).exists():
+    if (
+        attempts.exclude(failure="source_conflict")
+        .exclude(sha256="")
+        .exclude(sha256=digest)
+        .exists()
+    ):
         raise ValidationError(
             "Source version has changed bytes.", code="source_conflict"
         )
@@ -59,14 +64,7 @@ def _bind(principal, attempt, digest):
         return _complete(obj, latest, result)
 
 
-def _complete(obj, latest, result, *, created=False):
-    if not created:
-        # Either pin can win a race. Keep the original review guidance on replay.
-        latest.warnings = (
-            WordHandoffAttempt.objects.filter(result=result)
-            .values_list("warnings", flat=True)
-            .first()
-        )
+def _complete(obj, latest, result):
     if not config.HHS_AS_WORD_INTAKE_ENABLED or latest.expires_at <= timezone.now():
         raise ValidationError("Delivery stopped.", code="stale_claim")
     latest.result = result
@@ -100,11 +98,17 @@ def process_delivery(principal, attempt, *, retrieve, validate):
         ) as word:
             data = word.file.read()
             digest = sha256(data).hexdigest()
-            if not data or digest != word.sha256 or validate(obj, data) is not True:
+            if not data or digest != word.sha256:
                 raise ValidationError("Unverified source.", code="invalid_source")
     except TimeoutError:
         fail(principal, attempt, "transient")
         raise
+    except Exception:
+        fail(principal, attempt, "retrieval_or_validation_failed")
+        raise
+    try:
+        if validate(obj, data) is not True:
+            raise ValidationError("Unverified source.", code="invalid_source")
     except Exception:
         fail(principal, attempt, "retrieval_or_validation_failed")
         raise
@@ -128,6 +132,7 @@ def process_delivery(principal, attempt, *, retrieve, validate):
                     if code in {"source_conflict", "review_required"}
                     else "invalid_document"
                 ),
+                digest=digest if code == "source_conflict" else None,
             )
         raise
     except Exception:
@@ -184,4 +189,4 @@ def _save_draft(principal, attempt, prepared, digest):
     result = link_handoff_to_nofo(
         principal=principal, handoff_id=receipt.pk, nofo_id=draft.pk
     )
-    return _complete(obj, latest, result, created=True)
+    return _complete(obj, latest, result)

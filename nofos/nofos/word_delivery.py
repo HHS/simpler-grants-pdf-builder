@@ -9,6 +9,7 @@ from constance import config
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from .models import WordDiscovery, WordObservation
@@ -111,17 +112,34 @@ def _start(obj, operator=None, reason=""):
     )
 
 
+def _blocked_siblings():
+    # A different pin must not bypass an active lease, backoff or terminal stop.
+    return WordObservation.objects.filter(
+        Q(eligible_at__isnull=False) | ~Q(failure=""),
+        handoff_id=OuterRef("handoff_id"),
+        attempts__isnull=False,
+    ).exclude(pk=OuterRef("pk"))
+
+
 @transaction.atomic
 def claim_next(principal):
     """Skip locked work. Expired claims consume the same budget as interruptions."""
     enabled(principal)
     now = timezone.now()
-    pending = WordObservation.objects.filter(
-        handoff__source_system=principal.source_system,
-        handoff__group=principal.authorized_group,
-        eligible_at__lte=now,
-    ).order_by("observed_at", "pk")
-    while obj := pending.select_for_update(skip_locked=True, of=("self",)).first():
+    pending = (
+        WordObservation.objects.select_related("handoff")
+        .filter(
+            ~Exists(_blocked_siblings()),
+            handoff__source_system=principal.source_system,
+            handoff__group=principal.authorized_group,
+            eligible_at__lte=now,
+        )
+        .order_by("observed_at", "pk")
+    )
+    while obj := pending.select_for_update(skip_locked=True).first():
+        # Recheck after acquiring the receipt lock: another pin may have just won.
+        if not pending.filter(pk=obj.pk).exists():
+            continue
         last = obj.attempts.order_by("-pk").first()
         if last and not last.failure:
             last.failure = "processing_timeout"
@@ -149,10 +167,12 @@ def locked_observation(principal, attempt):
 
 
 @transaction.atomic
-def fail(principal, attempt, code):
+def fail(principal, attempt, code, *, digest=None):
     obj, _, latest = locked_observation(principal, attempt)
     latest.failure = obj.failure = code
-    latest.save(update_fields=["failure"])
+    if digest:
+        latest.sha256 = digest
+    latest.save(update_fields=["failure", "sha256"])
     count = obj.attempts.count()
     obj.eligible_at = None
     if code == "transient" and not latest.operator_id and count < MAX_ATTEMPTS:
@@ -174,6 +194,10 @@ def operator_claim(principal, observation_id, *, user, reason):
     obj = WordObservation.objects.select_for_update().get(pk=observation_id)
     lock_handoff(principal, obj.handoff_id)
     operator = check_operator(user.pk)
+    if WordObservation.objects.filter(Exists(_blocked_siblings()), pk=obj.pk).exists():
+        raise ValidationError(
+            "Another delivery needs attention.", code="review_required"
+        )
     pending = obj.eligible_at is not None and not obj.attempts.exists()
     retryable = obj.eligible_at is None and obj.failure in {
         "processing_timeout",

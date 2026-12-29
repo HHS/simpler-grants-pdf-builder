@@ -136,6 +136,7 @@ from .mixins import (
 )
 from .models import (
     THEME_CHOICES,
+    ExternalSourceHandoffCurrent,
     ImportAttempt,
     Nofo,
     NofoReadabilityCheckpoint,
@@ -683,18 +684,23 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        source = (
-            WordHandoffAttempt.objects.select_related("observation__handoff")
+        selection = (
+            ExternalSourceHandoffCurrent.objects.select_related("handoff")
             .filter(
                 result__nofo=self.object,
-                result__current_selection__isnull=False,
-                observation__handoff__group=self.object.group,
+                handoff__group=self.object.group,
+                handoff__observations__isnull=False,
             )
             .order_by("pk")
             .first()
         )
-        if source:
-            receipt = source.observation.handoff
+        if selection:
+            receipt = selection.handoff
+            source = (
+                WordHandoffAttempt.objects.filter(result_id=selection.result_id)
+                .order_by("pk")
+                .first()
+            )
             context["word_source"] = receipt
             context["conversion_count"] = (
                 self.object.import_attempts.filter(is_reimport=False, error_code="")
@@ -703,7 +709,7 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
             )
             context["source_warnings"] = [
                 messages.Message(messages.WARNING, w["message"], extra_tags=w["tags"])
-                for w in source.warnings
+                for w in (source.warnings if source else [])
             ]
             context["source_conflict"] = receipt.observations.filter(
                 failure__in=["source_conflict", "review_required"]
