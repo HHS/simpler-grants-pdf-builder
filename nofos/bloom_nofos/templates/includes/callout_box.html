@@ -8,15 +8,15 @@
   {{ body|introductory_page_links:nofo|replace_unicode_with_icon|add_footnote_ids|add_classes_to_paragraphs|mark_note_lead_in }}
 </div>
 {% else %}
-{% show_contact_callout_icon subsection.body body break_colons as show_contact_icon %}
-<div {% if not subsection.name %}id="{{ subsection.html_id }}"{% endif %} class="callout-box{% if show_contact_icon %} callout-box--icon callout-box--questions{% endif %}{% if 'Adobe Reader' in subsection.body %} callout-box--icon callout-box--keyboard{% endif %}{% if subsection.html_class %} {{ subsection.html_class }}{% endif %}">
+{% contact_callout subsection.body body subsection.name break_colons as contact %}
+<div {% if not subsection.name %}id="{{ subsection.html_id }}"{% endif %} class="callout-box{% if contact.icon %} callout-box--icon callout-box--questions{% endif %}{% if 'Adobe Reader' in subsection.body %} callout-box--icon callout-box--keyboard{% endif %}{% if subsection.html_class %} {{ subsection.html_class }}{% endif %}">
   {% if subsection.name %}
     {% with "callout-box--title "|add:subsection.html_class as class %}
       {% include "includes/heading.html" with tag=subsection.tag content=subsection.name id=subsection.html_id class=class only %}
     {% endwith %}
   {% endif %}
   <div class="callout-box--contents">
-    {% if show_contact_icon %}
+    {% if contact.icon %}
       {% if "thin" in nofo.icon_style %}
         {% include "includes/icons/thin/7-contact.svg" %}
       {% else %}
@@ -29,8 +29,13 @@
         {% include "includes/icons/00-adobe-pdf.svg" %}
       {% endif %}
     {% endif %}
-    {% if break_colons and not subsection|is_application_due_date_callout %}
-      {{ body|callout_box_contents }}
+    {% if contact.heading %}
+      <div class="callout-box--contact-text">
+        <h4>{{ contact.heading }}</h4>
+        {{ contact.body|callout_box_contents }}
+      </div>
+    {% elif break_colons and not subsection|is_application_due_date_callout %}
+      {{ contact.body|callout_box_contents }}
     {% else %}
       {{ body }}
     {% endif %}

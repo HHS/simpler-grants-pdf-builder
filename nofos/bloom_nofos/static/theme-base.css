@@ -1124,6 +1124,14 @@ section.section .section--title-page::before {
   font-size: 12pt;
 }
 
+/* Keep the question and its paragraph together beside the contact icon. */
+.callout-box--questions .callout-box--contents .callout-box--contact-text h4 {
+  margin: 0;
+  font: inherit;
+  font-weight: bold;
+  color: inherit;
+}
+
 .nofo--cover-page--callout-box {
   display: inline-block;
   margin-right: -15px; /* same as right margin, right-align text */
