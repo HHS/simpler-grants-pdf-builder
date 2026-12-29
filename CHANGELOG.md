@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.75.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.74.0...nofos-v3.75.0) (2026-12-29)
+
+
+### Features
+
+* add Select all to the subsection editor and preview ([#1588](https://github.com/HHS/simpler-grants-pdf-builder/issues/1588)) ([0a0d6c4](https://github.com/HHS/simpler-grants-pdf-builder/commit/0a0d6c488b10536907cc6c7cc508343e3d928f62))
+* check Word readiness and expand formatting repairs in design-nofo ([#1579](https://github.com/HHS/simpler-grants-pdf-builder/issues/1579)) ([f7489b1](https://github.com/HHS/simpler-grants-pdf-builder/commit/f7489b142f9b12c086de748324f3801deb981f1c))
+* default the NOFO list to All groups for Bloom users ([#1560](https://github.com/HHS/simpler-grants-pdf-builder/issues/1560)) ([d30c9a3](https://github.com/HHS/simpler-grants-pdf-builder/commit/d30c9a3113dd558acd550c5aad8e0a929e77808d))
+* let design-nofo return a verified Word copy with matching settings ([#1574](https://github.com/HHS/simpler-grants-pdf-builder/issues/1574)) ([60ed7c9](https://github.com/HHS/simpler-grants-pdf-builder/commit/60ed7c9e8e985f94d1d2df111ea210f60912f1db))
+* show Last edited on the team page ([#1590](https://github.com/HHS/simpler-grants-pdf-builder/issues/1590)) ([cb5b34f](https://github.com/HHS/simpler-grants-pdf-builder/commit/cb5b34fd6b1982d85a3bb7ced5a294c1ae750f8f))
+* show team member activity and link to delete confirmation from user details ([#1604](https://github.com/HHS/simpler-grants-pdf-builder/issues/1604)) ([8d97c1e](https://github.com/HHS/simpler-grants-pdf-builder/commit/8d97c1e20cbfb98c9c884afef2d9f880bc616bb1))
+
+
+### Bug Fixes
+
+* accept a trailing colon on the Tagline heading during Word import ([#1598](https://github.com/HHS/simpler-grants-pdf-builder/issues/1598)) ([b6441d1](https://github.com/HHS/simpler-grants-pdf-builder/commit/b6441d181d689f58d796900cedc97be0fa96b8b6))
+* adopt hhs-nofo-metrics 0.8.2 for the PDF reader update ([#1581](https://github.com/HHS/simpler-grants-pdf-builder/issues/1581)) ([00c3347](https://github.com/HHS/simpler-grants-pdf-builder/commit/00c33474290fd7278baf06db5009d7eadc3a3503))
+* backport the CPython HTTP response fix to NOFO Builder ([#1563](https://github.com/HHS/simpler-grants-pdf-builder/issues/1563)) ([d8dd12f](https://github.com/HHS/simpler-grants-pdf-builder/commit/d8dd12facac2935023c3239d5d7d111999d35ea6))
+* distinguish help and Adobe Reader callouts in HRSA White ([#1606](https://github.com/HHS/simpler-grants-pdf-builder/issues/1606)) ([2d6b130](https://github.com/HHS/simpler-grants-pdf-builder/commit/2d6b1302480555e6d1a201e885f8ab8e275a7047))
+* identify removed users in NOFO history ([#1562](https://github.com/HHS/simpler-grants-pdf-builder/issues/1562)) ([669126c](https://github.com/HHS/simpler-grants-pdf-builder/commit/669126cff7dc801d68d58790ec47e5f829fdb654))
+* keep subsections under their original parent when section titles repeat ([#1583](https://github.com/HHS/simpler-grants-pdf-builder/issues/1583)) ([249be0b](https://github.com/HHS/simpler-grants-pdf-builder/commit/249be0bc78b89229bf7c02c37b66412845d673c8))
+* load subsection admin section choices on demand ([#1566](https://github.com/HHS/simpler-grants-pdf-builder/issues/1566)) ([a02ab83](https://github.com/HHS/simpler-grants-pdf-builder/commit/a02ab83ba3c55c70c03445760a5321fa718a8842))
+* preserve outgoing web links below imported headings ([#1593](https://github.com/HHS/simpler-grants-pdf-builder/issues/1593)) ([48c84ad](https://github.com/HHS/simpler-grants-pdf-builder/commit/48c84ad43d7f1763a3f0343fa33409f9d1edf83a))
+* remove the subsection Select all toolbar button ([#1591](https://github.com/HHS/simpler-grants-pdf-builder/issues/1591)) ([9bec6d6](https://github.com/HHS/simpler-grants-pdf-builder/commit/9bec6d680c5847af87ebf4e682d93723999eeafd))
+* show 11:59 p.m. Eastern Time on the eRA Before you begin page ([#1558](https://github.com/HHS/simpler-grants-pdf-builder/issues/1558)) ([dc0e07f](https://github.com/HHS/simpler-grants-pdf-builder/commit/dc0e07f2525bab69dbaf75a9ddb0da3b3f883323))
+* use the opportunity number as the short name on design import ([#1575](https://github.com/HHS/simpler-grants-pdf-builder/issues/1575)) ([b53d7b9](https://github.com/HHS/simpler-grants-pdf-builder/commit/b53d7b965f20450e6faa77b0eb7be2e5f5229471))
+* verify policy headings, prose and links before clearance omission ([#1580](https://github.com/HHS/simpler-grants-pdf-builder/issues/1580)) ([7c1b56a](https://github.com/HHS/simpler-grants-pdf-builder/commit/7c1b56a7aa74068e5d552d7e0299750ee3f701df))
+
+
+### Documentation
+
+* clarify the AI-assisted NOFO design workflow ([#1570](https://github.com/HHS/simpler-grants-pdf-builder/issues/1570)) ([dd76aaa](https://github.com/HHS/simpler-grants-pdf-builder/commit/dd76aaa0aea2376c61435c415e3c8ecae1a03d5d))
+* describe the proposed manual workflow for new and revised NOFOs ([#1577](https://github.com/HHS/simpler-grants-pdf-builder/issues/1577)) ([a4be0c0](https://github.com/HHS/simpler-grants-pdf-builder/commit/a4be0c0bb27eef3670922c0f90b811741246d609))
+* explain how to review and verify NOFO layout changes ([#1572](https://github.com/HHS/simpler-grants-pdf-builder/issues/1572)) ([97a91f5](https://github.com/HHS/simpler-grants-pdf-builder/commit/97a91f5288df73b355cc263f117ebd940dea2878))
+* guide NOFO design repairs and defer final pagination until after edits ([#1576](https://github.com/HHS/simpler-grants-pdf-builder/issues/1576)) ([d646da6](https://github.com/HHS/simpler-grants-pdf-builder/commit/d646da6fccb46dea188e7f096518cc1da270fa64))
+* guide the design-nofo skill through an applicant-focused review ([#1573](https://github.com/HHS/simpler-grants-pdf-builder/issues/1573)) ([d7f3a03](https://github.com/HHS/simpler-grants-pdf-builder/commit/d7f3a03e66f6dd784df9740cc396662ab4e4429d))
+* strengthen visual review guidance in NOFO Design Standards ([#1571](https://github.com/HHS/simpler-grants-pdf-builder/issues/1571)) ([a165922](https://github.com/HHS/simpler-grants-pdf-builder/commit/a16592200312b0c3b89c6001fb6623055fc4356e))
+
+
+### Miscellaneous Chores
+
+* bump sqlparse from 0.6.0 to 0.6.1 ([#1578](https://github.com/HHS/simpler-grants-pdf-builder/issues/1578)) ([fd4a124](https://github.com/HHS/simpler-grants-pdf-builder/commit/fd4a1245f04c7c9e3ff3db3590b92b8fd5faa430))
+* update Mammoth, boto3, botocore and Black ([#1565](https://github.com/HHS/simpler-grants-pdf-builder/issues/1565)) ([ed73e69](https://github.com/HHS/simpler-grants-pdf-builder/commit/ed73e69447f68f958a67f92da62993ad30b0c4ce))
+
 ## [3.74.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.73.0...nofos-v3.74.0) (2026-12-16)
 
 
