@@ -76,11 +76,16 @@ class LinkClassificationViewTests(TestCase):
         self.assertEqual(response.context["missing_destination_links"], [])
         soup = BeautifulSoup(response.content, "html.parser")
         panel = soup.find(id="tabpanel-1")
-        self.assertIn("1 link issue to review", panel.summary.get_text())
+        self.assertIn("1 link issue to fix", panel.summary.get_text())
         self.assertIn("Link to a blank paragraph", panel.li.get_text())
         self.assertEqual(panel.li.a["href"], "#links")
         with self.assertRaises(DesignRequestError):
             design_link.review(self.nofo, ["links", "#original", "#eligibility"])
+
+        response = self.save_body(
+            source, "[Eligibility](#original) and [Requirements](#original)"
+        )
+        self.assertContains(response, "2 link issues to fix")
 
         response = self.save_body(
             target, '<a id="original"></a>Public agencies may apply.'
