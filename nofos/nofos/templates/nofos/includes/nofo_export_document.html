@@ -96,7 +96,7 @@
                 {% with tag=subsection.tag content=subsection.name id=subsection.html_id|truncate_heading_ids_for_docx %}
                   {% include "includes/heading.html" with tag=tag content=content id=id only %}
                 {% endwith %}
-                {% if subsection.body %}
+                {% if subsection.body or strip_policy_language and subsection|policy_language_export_note %}
                   <div class="{% if not subsection.name %}margin-top-2 {% endif %}styled-subsection-body">
                     {% if strip_policy_language and subsection|can_omit_policy_language %}
                       <p>&nbsp;</p><table class="policy-language-stripped-box"><tr><td><em>Standard HHS Department Governance language — omitted from this abbreviated review copy.</em></td></tr></table>

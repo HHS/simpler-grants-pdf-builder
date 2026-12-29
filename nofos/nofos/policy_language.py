@@ -196,17 +196,22 @@ def detect_policy_language_status(
     spans = []
     for versions in candidate_slots.values():
         current = next((s for s in versions if s.is_current), versions[0])
+        expected = _heading(current.parent_heading)
+        current_context = expected in ("", parent)
         whole = []
         for version in versions:
+            if _heading(version.parent_heading) not in ("", parent):
+                continue
             if version.match_scope == "span_within_subsection":
-                spans.append((version, current))
-            elif _heading(version.parent_heading) in ("", parent):
+                spans.append((version, current if current_context else version))
+            else:
                 whole.append(version)
         if not name or not whole:
             continue
-        expected = _heading(current.parent_heading)
         approved = current in whole and _approved(current, name)
-        historical = any(_approved(s, name) for s in whole if not s.is_current)
+        historical = next(
+            (s for s in whole if not s.is_current and _approved(s, name)), None
+        )
         if not approved and not historical:
             # Require a configured parent and an exact fixed body. A common
             # fragment, wildcard or new child heading isn't evidence of a rename.
@@ -225,7 +230,10 @@ def detect_policy_language_status(
                 renames.append(current)
             continue
 
-        aligned.append(current)
+        # Keep the review flag at an old location without counting it as
+        # evidence that the provision exists under its new parent.
+        target = current if current_context else historical
+        aligned.append(target)
         match = _check_slot_versions(whole, body.text)
         if match:
             status, slot = match
@@ -234,7 +242,7 @@ def detect_policy_language_status(
                     status = "possible_rename"
                 elif not body.prose or not body.links_match(slot):
                     status = "may_be_altered"
-            verified.append((status, current))
+            verified.append((status, target))
 
     if len(verified) == 1:
         return verified[0]
@@ -244,15 +252,15 @@ def detect_policy_language_status(
         if len(renames) == 1:
             return "possible_rename", renames[0]
         return "may_be_altered", None
-    for version, current in sorted(spans, key=lambda pair: not pair[0].is_current):
-        if aligned and current != aligned[0]:
+    for version, target in sorted(spans, key=lambda pair: not pair[0].is_current):
+        if aligned and target != aligned[0]:
             continue
         if _matches_any_variant(version, body.text):
             if not version.is_current:
-                return "matches_prior_version", current
-            if not body.prose or not body.links_match(current):
-                return "may_be_altered", current
-            return "intact", current
+                return "matches_prior_version", target
+            if not body.prose or not body.links_match(target):
+                return "may_be_altered", target
+            return "intact", target
     if aligned:
         return "may_be_altered", aligned[0]
     return "none", None
@@ -331,7 +339,7 @@ def get_policy_language_export_note(subsection):
     )
 
 
-def tag_section(section_name, subsections, candidate_slots):
+def tag_section(section_name, subsections, candidate_slots, *, require_parent=False):
     """Walk the headings in document order, resetting context at each section."""
     ancestors = []
     for subsection in sorted(subsections, key=lambda s: s.order or 0):
@@ -345,6 +353,13 @@ def tag_section(section_name, subsections, candidate_slots):
             candidate_slots,
             parent_heading=ancestors[-1].name if ancestors else section_name,
         )
+        if (
+            require_parent
+            and status == "intact"
+            and slot.match_scope == "whole_subsection"
+            and not _heading(slot.parent_heading)
+        ):
+            status = "may_be_altered"
         subsection.policy_language_status = status
         subsection.policy_language_slot = slot
         if heading:
@@ -382,7 +397,12 @@ def refresh_policy_language_tags(nofo):
     """
     candidate_slots = get_candidate_slots()
     for section in nofo.sections.all():
-        tag_section(section.name, section.subsections.all(), candidate_slots)
+        tag_section(
+            section.name,
+            section.subsections.all(),
+            candidate_slots,
+            require_parent=nofo.introductory_page_family == "legacy",
+        )
 
 
 def get_missing_required_slots(nofo):

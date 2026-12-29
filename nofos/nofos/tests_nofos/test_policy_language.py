@@ -196,14 +196,24 @@ class WholePolicyMatchingTests(TestCase):
         )
         old.variants.create(canonical_text="Legacy text.")
         self.check("Intro. Legacy text. Outro.", "matches_prior_version", "Other")
-        old.match_scope = "whole_subsection"
         old.parent_heading = "Step 2"
-        old.save()
-        self.check("Legacy text.", "matches_prior_version", "Legacy", "Step 2")
-        self.slot.match_scope = "span_within_subsection"
-        self.slot.save()
-        self.check("Legacy text.", "none", "Other")
-        self.check("Legacy text.", "matches_prior_version", "Legacy", "Step 2")
+        for prior, current in (
+            ("span_within_subsection", "whole_subsection"),
+            ("whole_subsection", "whole_subsection"),
+            ("whole_subsection", "span_within_subsection"),
+        ):
+            with self.subTest(prior=prior, current=current):
+                old.match_scope = prior
+                old.save()
+                self.slot.match_scope = current
+                self.slot.save()
+                self.check("Legacy text.", "none", "Other")
+                self.assertEqual(
+                    detect_policy_language_status(
+                        "Legacy", "Legacy text.", parent_heading="Step 2"
+                    ),
+                    ("matches_prior_version", old),
+                )
 
     def test_historical_heading_is_not_an_alias(self):
         old = PolicyLanguageSlot.objects.create(

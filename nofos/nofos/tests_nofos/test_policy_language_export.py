@@ -309,6 +309,100 @@ class NofoExportPolicyLanguageRenderingTests(TestCase):
         response = self.client.get(self.export_url + "?policy_stripped=1")
         self.assertContains(response, self.sam_slot.variants.get().canonical_text)
 
+    def _check_single_provision(self, *, omitted):
+        response = self.client.get(self.export_url + "?policy_stripped=1")
+        soup = BeautifulSoup(response.content, "html.parser")
+        summary = " ".join(soup.select_one(".clearance-summary").get_text(" ").split())
+        self.assertEqual(
+            len(soup.select(".policy-language-stripped-box")), int(omitted)
+        )
+        self.assertEqual(
+            len(soup.select(".policy-language-flag-box")), int(not omitted)
+        )
+        self.assertIn("1 section matched" if omitted else "0 sections matched", summary)
+        self.assertIn(
+            "No sections were flagged" if omitted else "1 section flagged", summary
+        )
+        return soup, summary
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_clearance_checks_parent_and_links_before_omission(self):
+        section = self.nofo.sections.get()
+        section.subsections.all().delete()
+        slot = self.altered_slot
+        slot.link_policy = "required"
+        slot.required_link_label = "guide"
+        slot.approved_destination = "https://example.org/guide"
+        slot.variants.update(canonical_text="Read the guide.")
+        item = section.subsections.create(name=slot.name, tag="h3", order=1)
+        section.subsections.create(
+            name="Local rules", tag="h4", order=2, body="Submit a local form."
+        )
+        fixed = "Read the [guide](https://example.org/guide)."
+        for family, parent, body, omitted in (
+            ("get_started", "", fixed, True),
+            ("legacy", section.name, fixed, True),
+            ("legacy", "", fixed, False),
+            ("legacy", section.name, fixed.replace("/guide", "/other"), False),
+            ("legacy", section.name, fixed + " File by Friday.", False),
+            ("legacy", section.name, "", False),
+        ):
+            with self.subTest(family=family, parent=parent, body=body):
+                self.nofo.introductory_page_family = family
+                self.nofo.save()
+                slot.parent_heading = parent
+                slot.save()
+                item.body = body
+                item.save()
+                soup, summary = self._check_single_provision(omitted=omitted)
+                self.assertIn("Submit a local form.", soup.get_text())
+                heading = soup.find("h3", string=slot.name)
+                self.assertIsNotNone(heading)
+                if omitted:
+                    self.assertNotIn("Read the guide.", soup.get_text())
+                else:
+                    self.assertIn("May be altered", summary)
+                    self.assertIn("Review:", heading.find_next("table").get_text())
+                    if body:
+                        self.assertIn("Read the guide.", soup.get_text())
+                    else:
+                        plain = self.client.get(self.export_url)
+                        self.assertContains(plain, slot.name)
+                        self.assertNotContains(plain, "Review: This section")
+
+    @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
+    def test_historical_parent_keeps_review_flag_and_current_requirement_missing(self):
+        self.nofo.introductory_page_family = "legacy"
+        self.nofo.save()
+        section = self.nofo.sections.get()
+        section.subsections.all().delete()
+        slot = self.altered_slot
+        slot.parent_heading = "Current parent"
+        slot.save()
+        old = PolicyLanguageSlot.objects.create(
+            slot_key=slot.slot_key,
+            name=slot.name,
+            slot_type="fixed",
+            parent_heading=section.name,
+            is_current=False,
+            superseded_by=slot,
+        )
+        old.variants.create(canonical_text="Earlier wording.")
+        item = section.subsections.create(name=slot.name, tag="h3", order=1)
+        for body, flag in (
+            ("Earlier wording.", "Matches a prior canonical version"),
+            ("Unrelated text.", "May be altered"),
+        ):
+            with self.subTest(body=body):
+                item.body = body
+                item.save()
+                soup, summary = self._check_single_provision(omitted=False)
+                self.assertIn(flag, summary)
+                self.assertIn(
+                    slot.name, soup.select_one(".policy-language-flag-note").get_text()
+                )
+                self.assertIn(body, soup.get_text())
+
     @override_config(HHS_NOFO_POLICY_EXPORT_ENABLED=True)
     def test_repeated_heading_under_wrong_parent_remains_visible(self):
         self.altered_slot.parent_heading = "Parent A"

@@ -597,6 +597,7 @@ def _build_document(
                 model_section.name,
                 subsections_to_create[section_start:],
                 policy_language_slots,
+                require_parent=document.introductory_page_family == "legacy",
             )
 
     SubsectionModel.objects.bulk_create(subsections_to_create)
