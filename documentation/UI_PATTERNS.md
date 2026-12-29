@@ -627,7 +627,7 @@ they don't get the site menu, the skip link or the `.site-header` styles:
 | NOFO **View HTML** (`nofos:nofo_view`) | [`nofo_view.html`](../nofos/nofos/templates/nofos/nofo_view.html) | **NOFO Builder**, **NOFO admin link** (superusers), **Edit this NOFO**, **Print** |
 | NOFO Word export (`nofos:nofo_export`) | [`nofo_export.html`](../nofos/nofos/templates/nofos/nofo_export.html) | **NOFO Builder**, **Edit this NOFO**, **Download**, **Download for Clearance** (when its switch is on) |
 | Composer Word export (`composer:composer_export`) | [`composer_export.html`](../nofos/composer/templates/composer/composer_export.html) | **NOFO Composer**, **Content Guide Preview**, **Download** |
-| NOFO PDF and design pilot document | [`nofo_pdf.html`](../nofos/nofos/templates/nofos/nofo_pdf.html), [`design_pilot_document.html`](../nofos/nofos/templates/nofos/design_pilot_document.html) | None (the header block is empty) |
+| NOFO PDF and local design preview | [`nofo_pdf.html`](../nofos/nofos/templates/nofos/nofo_pdf.html), [`design_pilot_document.html`](../nofos/nofos/templates/nofos/design_pilot_document.html) | None (the header block is empty) |
 
 The view and export pages are document toolbars: the page is the document, and
 its actions (**Print**, **Download**) must stay visible, not sit behind **Menu**.

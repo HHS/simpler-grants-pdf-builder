@@ -43,6 +43,7 @@ At render time, `add_class_to_points_columns()` styles a scoring column when its
 It copies `col--points` to the header and the column's non-empty body cells. The CSS then shrinks the column to fit its content (`width: 1%`) and keeps body cells on one line (`white-space: nowrap`), so "10 points" doesn't wrap onto two lines. The header can still wrap. The PDF, HTML view and saved-content preview on the NOFO edit page all use this CSS.
 
 Martor's live subsection Preview does not run this table-class filter, so its body cells do not receive the class. Do not assume the live Preview fully matches the saved-content or PDF rendering.
+See [When Preview differs from the PDF](SUBSECTION_EDITOR.md#when-preview-differs-from-the-pdf) for troubleshooting steps.
 
 The column is left to wrap normally (no `col--points` class) when:
 - the header has `col--wrap`, which users add to opt out

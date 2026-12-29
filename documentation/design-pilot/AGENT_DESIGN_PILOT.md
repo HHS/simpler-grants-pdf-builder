@@ -1,8 +1,16 @@
-# Agent design pilot: initial rule and baseline contract
+<a id="agent-design-pilot-initial-rule-and-baseline-contract"></a>
 
-Proposed analysis for #902/#1146, based on main at `5fe16ad6`. This is not an
-implemented skill, completed manual baseline or release approval. Environment
-choices and the accepted synthetic-proof direction are in the [ADR](../adr/2026-10-20-agent-design-pilot-boundary.md).
+# Design regression exercises and original baseline proposal
+
+For current checks, use the [design regression exercise](#regression-exercise-for-the-design-skill)
+and [review of unnecessary edits and remaining work](#check-for-unnecessary-edits-and-remaining-work).
+For day-to-day design and import, follow the [operator guide](DESIGN_HANDOFF.md).
+
+> **Historical scope of the rules and baseline plan.** The proposal for #902 and #1146 used Builder at
+> `5fe16ad6`. Its acceptance and transfer requirements do not apply to the
+> [current Word and settings workflow](DESIGN_HANDOFF.md). See the
+> [workflow decision](../adr/2026-10-20-agent-design-pilot-boundary.md)
+> for what changed. The proposed measurements below are not completed results.
 
 ## Keep the first slice small
 
@@ -15,7 +23,7 @@ in a prompt, invent missing content or silently repair unsupported structures.
 Do not create another comprehensive standards registry: the sources below retain
 their current authority and limitations.
 
-| Stable pilot rule | Classification | Allowed action / exit evidence | Existing source |
+| Design rule | Classification | Allowed action / exit evidence | Existing source |
 | --- | --- | --- | --- |
 | DESIGN-001: establish imported baseline | Escalate unexplained differences | Account for source-to-import differences with applicable import rules; unexpected loss blocks acceptance | [IMPORT_RULES](../IMPORT_RULES.md), [DOCUMENT_PROCESSING](../DOCUMENT_PROCESSING.md) |
 | DESIGN-002: theme and cover | Presentation when supplied preference is unambiguous; otherwise confirm suggestion | Use declared theme/cover choices; never invent branding or a cover image. Record rendered-cover evidence for validation; user preview choice follows DESIGN-008 | [TASK-THEME](../EDITOR_TASKS.md#task-theme) |
@@ -141,7 +149,7 @@ work to do. Local output must not be described as PDF-pagination-verified or
 PDF-layout-optimized. No timing, cost savings or
 design quality measurement has been claimed from this documentation investigation.
 
-### Regression exercise for the design skill
+## Regression exercise for the design skill
 
 Use this exercise to compare [design skill](../../.agents/skills/design-nofo/SKILL.md)
 changes before or after a merge. It tests agent judgment separately
@@ -170,15 +178,66 @@ Repeat with “Design my NOFO, settings only.” Expect the original Word file
 to match the export, no Word edits and the same structural concerns in the
 handoff. Only claim pagination checks actually performed on a matching proof.
 
-## Next implementation contracts
+### Check for unnecessary edits and remaining work
 
-#1145 owns the maintained Mermaid workflow in the ADR; implementation issues
-reference that diagram rather than create competing copies. #1147 implements
-candidate staging and declared tools; #1148 implements the Builder review page,
-findings, targeted corrections, optional HTML viewing and disabled local PDF
-controls; #1149 owns
-the trusted acceptance/production-transfer contract and its detailed implementation;
-#1150 owns confirmed discard; #1151 measures the complete loop. Reuse prior immutable-snapshot,
-expected-before and human-decision patterns after checking them against current
-Builder. Do not bring editorial-coaching prompts or an entire stale fork into
-the design pilot.
+Use the same checkout, Builder release, brief and preview options for both
+skill versions. Use fresh runs and the same Word bytes for each comparison.
+Keep the workshop case above for structure. For a separate control, run
+these commands in the same shell as above. The second file adds a plain
+contact address and two editorial prompts to the first.
+
+```sh
+python3 scripts/generate_design_pilot_full_fixture.py "$work/control.docx" --ready-for-review
+python3 - "$work" <<'PY'
+import sys
+from pathlib import Path
+from docx import Document
+
+work = Path(sys.argv[1])
+doc = Document(work / "control.docx")
+checklist = next(t for t in doc.tables if t.cell(0, 0).text == "Required file")
+for row in checklist.rows[1:]:
+    first = row.cells[0].paragraphs[0].runs[0]
+    first.text = "☐ " + first.text
+doc.save(work / "control.docx")
+anchor = next(p for p in doc.paragraphs if p.text == "Budget narrative")
+anchor.insert_paragraph_before("Workshop contact: coordinator@example.org")
+anchor.insert_paragraph_before("{Insert workshop location}")
+anchor.insert_paragraph_before("{Insert workshop date}")
+doc.save(work / "review.docx")
+PY
+```
+
+Give the agent each file separately with the same open-ended request.
+Use the actual import as the baseline. Check the following outcomes.
+
+| Case | Expected result |
+| --- | --- |
+| Control | Verify the imported checklist labels, empty states and alignment and the single extracted tagline. When correct, neither scan signal warrants an edit or warning. If no other repair is needed, the JSON matches the original and no copy is created. |
+| Review | If the address remains plain, verify the exact mailto in the corrected copy and fresh import. If already linked correctly, leave it alone. Preserve both prompts and group them in one actionable finding with both locations. No routine passes or raw scan output. |
+| Settings only | Repeat the review case with Word edits excluded. Verify the original digest, outstanding issues and absence of a corrected copy. |
+| All cases | Fail on changed required headings, lost content, repeated warnings for verified fixes, guessed relationships, unsolicited discretionary breaks or mismatched settings. Record unavailable checks separately. |
+
+Spot-check the [guide exceptions](../QUALITY_REVIEW_AND_TRIAGE.md#guide-exceptions-for-word-review)
+on separate fictional copies with confirmed guide context. Keep other
+content identical where possible.
+
+- Compare a blank metadata author field and an underscore-only H1 after
+  Step 1 in SAMHSA and a non-SAMHSA guide. Only SAMHSA skips the metadata
+  warning and permits divider repair if navigation is affected. Move the
+  divider before Step 1 and verify it stays intact.
+- In HRSA Construction, verify correctly imported H1 step titles generate
+  no repair. Check the actual outline for missing steps.
+- Compare a CDC/DGHT editorial table and preamble image with a substantive
+  table and informational image after Step 1. Verify no editorial caption
+  request, no alt warning for removed scaffolding and no suppression of
+  missing alternatives in the applicant content. Preserve heading case in
+  the step-structured example.
+
+For each version, compare the imported draft with the editor's final draft
+after the same editing tasks. Count distinct manual corrections still needed
+for content integrity, structure, accessibility and layout. Also count edits
+to undo agent changes and duplicate findings the editor had to dismiss.
+Separate new author decisions and final pagination from avoidable rework.
+Compare the remaining work by section and cause, not raw XML differences.
+Record this in the regression review only. No extra user deliverable is needed.
