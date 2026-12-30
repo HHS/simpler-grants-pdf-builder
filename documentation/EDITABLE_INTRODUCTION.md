@@ -29,6 +29,8 @@ Whitespace/bookmarks and recognized Metadata before the introduction are safe.
 For a recognized FY27 structure, Builder also accepts the GrantSolutions cover
 when the deadline, agency, opportunity name and number match the selected
 Metadata block, and a linked table of contents that repeats document headings.
+For branded covers, the first logo must identify the OpDiv in Metadata and
+the second must identify HHS.
 See [IMPORT-065](IMPORT_RULES.md#import-065--editable-introductory-content)
 for the exact checks. Move other prose or headings into the appropriate section.
 

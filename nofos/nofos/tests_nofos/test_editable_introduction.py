@@ -277,7 +277,24 @@ class EditableIntroductionProcessingTests(SimpleTestCase):
                 self.assertNotIn(
                     "Notice of Funding Opportunity", result.soup.get_text()
                 )
+        for code, name in (
+            ("CDC", "Centers for Disease Control and Prevention"),
+            ("SAMHSA", "Substance Abuse and Mental Health Services Administration"),
+            ("HRSA", "Health Resources and Services Administration"),
+        ):
+            branded = cover.replace("HRSA", code)
+            for opdiv in (code, name):
+                with self.subTest(opdiv=opdiv):
+                    document = source.replace("HRSA", code).replace(
+                        f"OpDiv: {code}", f"OpDiv: {opdiv}"
+                    )
+                    self.assertEqual(
+                        self.process(branded + contents + document).sections,
+                        self.process(document).sections,
+                    )
         for prefix in (
+            cover.replace('alt="HRSA"', 'alt="CDC"'),
+            cover.replace('alt="HHS"', 'alt="HRSA"'),
             cover.replace("October 30", "October 31"),
             cover.replace("HRSA-27-001", "HRSA-27-002"),
             cover.replace('alt="HRSA"', 'alt="Application timeline"'),

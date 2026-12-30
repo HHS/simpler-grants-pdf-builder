@@ -1,6 +1,7 @@
 """Builder-owned introductory page selection and source destination capture."""
 
 from bs4 import NavigableString
+from django.conf import settings
 
 INTRO_ANCHOR = "section--before-you-begin"
 FAMILY_ATTRIBUTE = "data-nofo-introductory-family"
@@ -55,13 +56,14 @@ def _redundant_front_matter(paragraphs, soup, headings):
             for img in p.find_all("img")
         ]
         if images:
-            if images != [(2, "HRSA"), (6, "HHS")]:
-                return False
-            # The HRSA export has two standalone marks in fixed positions.
-            if normalized(fields.get("opdiv", "")) not in {
-                "hrsa",
-                "health resources and services administration",
-            }:
+            # Only discard the two standalone marks for the declared OpDiv and HHS.
+            opdiv = normalized(fields.get("opdiv", ""))
+            if not any(
+                images == [(2, code.upper()), (6, "HHS")]
+                and opdiv in (code, normalized(label.partition(":")[2]))
+                for code, label in settings.GROUP_CHOICES
+                if ":" in label
+            ):
                 return False
             expected.insert(2, "")
             expected.append("")
