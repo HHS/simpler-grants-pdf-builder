@@ -205,6 +205,74 @@ Verification under #954 must include multiple listing pages and more pending fil
   Missing/expired source becomes a stable actionable failure; no hidden local
   archive exists to rescue it.
 
+## One-object retrieval building block (#1300)
+
+`nofos.as_word_retrieval.retrieve_word` is an internal, read-only building
+block for a source already selected by a trusted caller. It uses the existing
+S3 SDK, requires a non-null S3 VersionId or one exact ETag, checks the response
+pin, bounds the streamed bytes, and computes SHA-256 before yielding a seekable
+file. The caller supplies the approved private scratch filesystem and byte
+limit. The S3 stream closes before the file is handed over; the temporary
+file closes on success or failure when the caller leaves the context.
+
+The helper translates SDK connection interruptions, request timeouts,
+throttling and selected temporary service errors to a sanitized
+`TemporaryWordRetrievalError` (a `ConnectionError`). The caller owns the
+retry budget and must reuse the same pin. Other retrieval failures, including
+missing objects, permission failures and changed pins, stop for review.
+The manual verification command still makes only one attempt.
+
+The committed Word fixture exercises this path with an SDK stub and no AWS
+credentials or network calls. This slice does not enable a job, discover
+submissions, establish the export size limit, validate Word or scanning
+evidence, create a Builder record, or modify the source. It is not evidence of
+deployed access or approval to copy real files out of the AWS environment.
+
+### Manual DEV receipt check (#1302)
+
+Merge and deploy the Builder command to DEV first. Infrastructure maintainers
+then merge [SGG #13986](https://github.com/HHS/simpler-grants-gov/pull/13986)
+with verification off. Neither merge runs the check. Follow the
+[operator runbook](https://github.com/HHS/simpler-grants-gov/blob/main/documentation/infra/nofo-as-dev-verification.md)
+for the separate reviewed opt-in, manual dispatch and rollback.
+
+This manual task checks read access to two approved synthetic DEV samples.
+It does not list the bucket, parse Word, import, schedule work, or modify S3.
+
+1. Keep connectivity off until #952 permits this check. Confirm both samples,
+   the dedicated DEV task role, private encrypted task storage and teardown.
+   Set `ENVIRONMENT=infra-dev`, `DEBUG=False` and `AWS_REGION` for the bucket.
+2. Inject `AS_VERIFY_SOURCE` from the private DEV parameter in the runbook.
+   It is the common ARN without the version suffix, for example
+   `arn:aws:s3:::example-fixture/incoming/SAMPLE`. The only keys checked
+   end in `_v7.docx` and `_v8.docx`. Never put actual identifiers in GitHub.
+3. An authorized operator runs **Verify Announcement Services Word samples - dev**.
+   For each key the command checks SSE-S3, size (1 byte through 15 MiB) and
+   ETag via HeadObject, then reads with If-Match and checks the byte count.
+   The helper computes SHA-256 locally. No partner digest is required; success
+   does not establish independent parity with the original export.
+4. Record only the outcome. Both reads must succeed. Confirm task teardown
+   and remove temporary access. On failure reconcile the keys, permissions
+   and metadata privately. Never fall back to an unconditional read.
+
+### Check Word structure separately
+
+Confirm with the source owner which versions and structural differences to
+expect. Check the notification's file name and version against that agreement.
+For each version, obtain a separately approved, non-sensitive test copy
+through the agreed private channel. Only claim independent byte parity
+if compared with a digest from the original export. The retrieval task does not supply or retain this copy.
+
+In an approved test workspace, [import each copy as a new NOFO](../../EDITOR_TASKS.md#task-import-word).
+This step saves a test draft. Do not re-import over a designer's work.
+Compare the opportunity number, section order, headings, lists, tables and
+conversion warnings with each original. Check that the expected differences
+between versions survived. Follow the agreed cleanup procedure for the drafts.
+
+Report access, naming/version and Word structure separately for each version.
+Mark any untested item as pending. A successful read of one object says
+nothing about a second version, and a manual import does not prove delivery.
+
 ## Where the bytes live
 
 | Copy or record | Proposed location and lifetime | Controls and recovery |
