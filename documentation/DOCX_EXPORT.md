@@ -1,5 +1,7 @@
 # Word (DOCX) export workflow
 
+For clearance omissions, review flags and reference coverage, see the [policy language guide](POLICY_LANGUAGE.md).
+
 This page explains how a "Download Word" request becomes a `.docx` file, which systems see NOFO content along the way, and where (and for how long) that content is stored.
 
 For why we chose GrabzIt over other converters, see the ADR: [HTML to DOCX solution](adr/2026-01-12-html-to-docx-solution.md). For which environments may use GrabzIt credentials, see [`DEPLOYMENT.md` § Word export environment isolation](../DEPLOYMENT.md#word-export-environment-isolation).

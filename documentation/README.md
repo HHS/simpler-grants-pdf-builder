@@ -24,6 +24,7 @@ Link durable guides or topic indexes from this page; individual evidence records
 - [EDITOR_TASKS.md](EDITOR_TASKS.md) — Instructions for common NOFO Builder tasks, including prerequisites and support contacts
 - [SUBSECTION_EDITOR.md](SUBSECTION_EDITOR.md) — How Martor and Ace work in Builder, where to customize the toolbar, and how to test editor changes
 - [DOCX_EXPORT.md](DOCX_EXPORT.md) — How Word (DOCX) export works with GrabzIt, and where data is stored
+- [POLICY_LANGUAGE.md](POLICY_LANGUAGE.md) — Review clearance findings, verify coverage and maintain policy references
 - [GROUPS.md](GROUPS.md) — How user groups and permissions work
 - [DOCUMENT_HISTORY.md](DOCUMENT_HISTORY.md) - Indexed history pagination, deleted-item retention, backfill and rollout verification
 - [IMPORT_ERROR_CODES.md](IMPORT_ERROR_CODES.md) — What each blocking import error code (`IMPORT-NO-SECTIONS`, `IMPORT-OPDIV-BLANK`, …) means and what to tell someone who hits one
