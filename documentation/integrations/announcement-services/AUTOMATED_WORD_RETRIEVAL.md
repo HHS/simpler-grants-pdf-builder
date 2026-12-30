@@ -166,6 +166,76 @@ Recover expired processing claims through the durable attempt record. A stale wo
 
 Verification under #954 must include multiple listing pages and more pending files than one invocation can import, completed files at the beginning of the prefix, an arrival before the current cursor, crashes on either side of checkpoint commit, an invalid token, overlapping runs, delayed retries, expired claims and stale workers. Verify eventual discovery and processing of every eligible retained submission without duplicate drafts. Validate concurrency and recovery against PostgreSQL.
 
+### Internal delivery contract (#1299, #1301)
+
+These functions are not a scheduled worker or an upload endpoint. Leave
+`HHS_AS_WORD_INTAKE_ENABLED` off (Constance default) until a trusted adapter,
+approved locations, destination mapping, scanning and manual reconciliation
+are in place. Switching off blocks new claims and stops draft creation at the
+next enablement check without restarting workers. It does not cancel an AWS
+request or remove saved drafts. An interrupted claim can expire.
+
+1. In `word_delivery.py`, call `begin_page` for the configured principal,
+   bucket and prefix. List outside the transaction using its token. Call
+   `commit_page` with the same cursor, normalized Source entries and next
+   token. Each bucket/key plus version ID or conditional ETag is one observation.
+   A different mapping is a conflict. A stale revision or expired five-minute
+   lease cannot advance the cursor. To restart an invalid token, commit an
+   empty page with no next token; do not reset observations.
+2. Run `word_handoff_import.process_next_delivery` once per automated worker
+   invocation on a dedicated direct PostgreSQL connection (autocommit, no
+   pooling). It closes that session on return. One database-wide advisory
+   lock covers automated retrieval through save across all sources and groups
+   (#1303). Busy or empty returns `None` without spending a retry. Manual
+   uploads do not acquire this lock. The worker selects the oldest eligible
+   observation in the trusted
+   source/group, breaking ties by primary key. The new attempt ID fences
+   retrieval through save. `eligible_at` means queued, leased until expiry or
+   delayed after a transient failure. Null means completed (result) or stopped
+   (failure). A different pin cannot bypass an active claim, backoff or
+   terminal failure on the same receipt. Rediscovery does not restart work.
+   This queue is not a human
+   acceptance workflow; do not advance the immutable receipt to “accepted.”
+3. Supply the worker with a
+   context manager compatible with #1300's retrieve_word (bind the approved
+   client, private scratch directory and byte limit) and a required validator
+   that checks authorized location, scanning evidence, size and exact bytes.
+   Never infer approval from a successful download. No external asset writes
+   are supported. Replaying a committed attempt returns its authorized result
+   before download. New pins must be validated and compared by SHA-256.
+4. Word preparation runs outside the lock. The receipt lock serializes final
+   checks, normal draft creation, audit, import history, enabled readability
+   checkpoint and linkage. Automated imports have no fictional user. Operator
+   interventions record the actual operator and reason separately. Manual
+   uploads retain their best-effort checkpoint behavior. See
+   [designer instructions](../../EDITOR_TASKS.md#task-review-grantsolutions).
+
+**Recovery.** Use restricted observation IDs and failure codes, never document
+text or raw object keys in alerts. Before the retrieval helper yields its verified
+copy, a transport `ConnectionError` or `TimeoutError` triggers backoff at one
+and two minutes (`transient`). The #1486 helper maps SDK interruptions,
+throttling and selected temporary service responses to this contract.
+Abandoned leases record `processing_timeout` on reclaim. Stop after three
+automatic attempts. Other errors, including authorization, missing sources,
+pin changes and failures after retrieval, stop for review. On uncertain commit, check the existing result first.
+
+An authenticated, active Builder superuser can use the internal `operator_claim`
+operation through a trusted adapter with the verified principal, observation ID,
+user and non-sensitive reason. Use it for a pending manual handoff or one
+additional attempt after resolving `retrieval_or_validation_failed`,
+`invalid_document`, `processing_failed` or exhausted timeouts. Run the same
+validated delivery, never a second ordinary upload. No operator screen or
+scheduler is added. For `review_required` or `source_conflict` do not retry:
+verify the actual version with the sender and reconcile the selected draft or
+obtain a distinct corrected source version. Never overwrite edits. Pause
+intake for any prior unlinked manual import until an authorized reviewer
+establishes its exact source and link. There is no safe automatic title match.
+
+See [local verification and editor screenshots](../../review-evidence/1301/README.md)
+for PostgreSQL checks, competing claims, two pins, recovery and edits.
+The #1301 estimate remains provisional pending operator integration and review;
+no delivery date is implied.
+
 ### Exact source, retries and persistence
 
 - Map FON to generic `source_record_id`; preserve the actual AM version as an

@@ -132,7 +132,8 @@ def replace_handoff_result(
     return result
 
 
-def _locked_scope(principal, handoff_id, nofo_id):
+def lock_handoff(principal, handoff_id):
+    """Verify scope while holding the receipt lock in the caller's transaction."""
     _validate_principal(principal)
     handoff = ExternalSourceHandoff.objects.select_for_update().get(pk=handoff_id)
     if (
@@ -140,6 +141,11 @@ def _locked_scope(principal, handoff_id, nofo_id):
         or handoff.group != principal.authorized_group
     ):
         raise PermissionDenied("This handoff is outside the principal's scope.")
+    return handoff
+
+
+def _locked_scope(principal, handoff_id, nofo_id):
+    handoff = lock_handoff(principal, handoff_id)
     nofo = Nofo.objects.select_for_update().get(pk=nofo_id)
     if nofo.group != handoff.group:
         raise PermissionDenied("The NOFO is outside the handoff's OpDiv scope.")

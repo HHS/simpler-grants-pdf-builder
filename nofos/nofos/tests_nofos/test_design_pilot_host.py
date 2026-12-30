@@ -760,7 +760,10 @@ class ConnectedDesignPilotTests(TestCase):
                 response, "Word import options and group defaults", status_code=422
             )
             self.assertEqual(Nofo.objects.count(), 1)
-            with patch("nofos.views.create_nofo_audit_event", side_effect=RuntimeError):
+            with patch(
+                "nofos.import_preparation.create_nofo_audit_event",
+                side_effect=RuntimeError,
+            ):
                 self.assertEqual(submit().status_code, 500)
             self.assertEqual(Nofo.objects.count(), 1)
             response = self.client.post(

@@ -22,6 +22,21 @@ Edit “{{ nofo|nofo_name }}”
 {% block content %}
 {% include "includes/alerts.html" with messages=messages success_heading=success_heading error_heading=error_heading stick_to_bottom=True only %}
 {% include "nofos/includes/word_import_review.html" with messages=messages is_reimport=True only %}
+{% if word_source %}
+  <p>Imported from GrantSolutions: {{ word_source.source_record_id }} (version {{ word_source.source_version }})</p>
+  {% if conversion_count %}
+    <p>Word conversion warnings at import: {{ conversion_count }}. Compare this draft with the original Word document before sharing it.</p>
+  {% endif %}
+  {% if source_conflict %}
+    <div class="usa-alert usa-alert--warning margin-y-3" role="alert">
+      <div class="usa-alert__body">
+        <h2 class="usa-alert__heading text-bold">Check the source version</h2>
+        <p class="usa-alert__text">A delivery needs review. Your draft was not replaced. Contact Builder support before re-importing.</p>
+      </div>
+    </div>
+  {% endif %}
+  {% include "nofos/includes/word_import_review.html" with messages=source_warnings is_reimport=True only %}
+{% endif %}
 
 <!-- WARNING MESSAGE FOR ARCHIVED/SUCCESSOR NOFOS -->
 {% if nofo.archived %}

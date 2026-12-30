@@ -747,6 +747,14 @@ CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 READABILITY_OBSERVATION_ENVIRONMENT = env.str("ENVIRONMENT", default="")
 
 CONSTANCE_CONFIG = {
+    "HHS_AS_WORD_INTAKE_ENABLED": (
+        False,
+        "Allow configured Announcement Services workers to discover and import Word "
+        "deliveries. Requires authorized source mapping, scanning and reconciliation "
+        "of manual imports. Disable to stop new work and in-flight draft saves; "
+        "existing drafts remain available. Does not start a worker.",
+        bool,
+    ),
     "HHS_NOFO_DESIGN_REPLAY_ENABLED": (
         False,
         "Allow authorized operators to import optional design settings with the "

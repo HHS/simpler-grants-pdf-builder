@@ -5,12 +5,14 @@ from dataclasses import dataclass
 from .content_processing import DEFAULT_NOFO_OPPORTUNITY_NUMBER
 from .document_processing import ProcessedDocumentContent, process_document_content
 from .introductory_page import introductory_family_from_soup
+from .models import ImportAttempt
 from .nofo import (
     add_final_subsection_to_step_3,
     add_headings_to_document,
     add_line_breaks_to_key_dates_values,
     add_page_breaks_to_headings,
     create_nofo,
+    get_theme_warning_opdiv,
     is_hrsa_nofo_import,
     normalize_fy27_key_facts_spacing,
     parse_uploaded_file_as_html_string,
@@ -18,6 +20,7 @@ from .nofo import (
     suggest_nofo_opdiv,
     suggest_nofo_title,
 )
+from .utils import create_nofo_audit_event
 
 
 @dataclass
@@ -133,3 +136,21 @@ def create_imported_nofo(
     if design_import and nofo.number and nofo.number != DEFAULT_NOFO_OPPORTUNITY_NUMBER:
         nofo.short_name = nofo.number
     return nofo
+
+
+def record_new_import(nofo, *, user, warning_count):
+    """Record a successful new draft, not reimports or temporary candidates."""
+    create_nofo_audit_event("nofo_import", nofo, user=user)
+    ImportAttempt.objects.create(
+        nofo=nofo, user=user, filename=nofo.filename, warning_count=warning_count
+    )
+
+
+def theme_warning(nofo):
+    source = get_theme_warning_opdiv(nofo.opdiv)
+    if nofo.group in {"cdc", "fda", "oash"} and source and source != nofo.group:
+        return (
+            f"The document’s OpDiv identifies {source.upper()}. "
+            f"NOFO Builder applied the {nofo.group.upper()} theme "
+            "based on your group. Check that you uploaded the intended document."
+        )

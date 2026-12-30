@@ -106,6 +106,8 @@ from .import_preparation import (
     create_imported_nofo,
     prepare_new_word_nofo,
     prepare_upload,
+    record_new_import,
+    theme_warning,
 )
 from .link_destination import body_revision, render_link_body, replace_link_destination
 from .metrics import (
@@ -134,11 +136,13 @@ from .mixins import (
 )
 from .models import (
     THEME_CHOICES,
+    ExternalSourceHandoffCurrent,
     ImportAttempt,
     Nofo,
     NofoReadabilityCheckpoint,
     Section,
     Subsection,
+    WordHandoffAttempt,
 )
 from .nofo import (
     END_NOTES_PLACEHOLDER_BODY,
@@ -164,7 +168,6 @@ from .nofo import (
     get_nofo_action_links,
     get_side_nav_links,
     get_subsection_action_availability,
-    get_theme_warning_opdiv,
     has_external_destination,
     has_saved_note_references,
     is_external_link,
@@ -681,6 +684,36 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        selection = (
+            ExternalSourceHandoffCurrent.objects.select_related("handoff")
+            .filter(
+                result__nofo=self.object,
+                handoff__group=self.object.group,
+                handoff__observations__isnull=False,
+            )
+            .order_by("pk")
+            .first()
+        )
+        if selection:
+            receipt = selection.handoff
+            source = (
+                WordHandoffAttempt.objects.filter(result_id=selection.result_id)
+                .order_by("pk")
+                .first()
+            )
+            context["word_source"] = receipt
+            context["conversion_count"] = (
+                self.object.import_attempts.filter(is_reimport=False, error_code="")
+                .values_list("warning_count", flat=True)
+                .first()
+            )
+            context["source_warnings"] = [
+                messages.Message(messages.WARNING, w["message"], extra_tags=w["tags"])
+                for w in (source.warnings if source else [])
+            ]
+            context["source_conflict"] = receipt.observations.filter(
+                failure__in=["source_conflict", "review_required"]
+            ).exists()
         context["readability_metrics_enabled"] = config.HHS_NOFO_METRICS_ENABLED
         context["readability_word_export_enabled"] = context[
             "readability_metrics_enabled"
@@ -1294,31 +1327,15 @@ class NofosImportNewView(BaseNofoImportView):
                                 "without the suggestion and import again. Then use Check links."
                             ) from None
 
-                create_nofo_audit_event(
-                    event_type="nofo_import", document=nofo, user=user
-                )
-                log_import_attempt(
-                    request,
-                    filename=filename,
-                    nofo=nofo,
-                    warning_count=warning_count,
-                )
+                record_new_import(nofo, user=user, warning_count=warning_count)
                 save_automatic_checkpoint(
                     request, nofo, NofoReadabilityCheckpoint.TRIGGER_IMPORT
                 )
 
-            source_opdiv = get_theme_warning_opdiv(nofo.opdiv)
-            if (
-                nofo.group in {"cdc", "fda", "oash"}
-                and source_opdiv
-                and source_opdiv != nofo.group
-            ):
+            if warning := theme_warning(nofo):
                 messages.warning(
                     request,
-                    f"The document’s OpDiv identifies {source_opdiv.upper()}. "
-                    f"NOFO Builder applied the {nofo.group.upper()} theme "
-                    "based on your group. "
-                    "Check that you uploaded the intended document.",
+                    warning,
                     extra_tags="import-opdiv-mismatch",
                 )
 
