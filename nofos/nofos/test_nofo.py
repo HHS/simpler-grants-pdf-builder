@@ -4643,6 +4643,14 @@ class HTMLSuggestDeadlineTests(TestCase):
 
 
 class HTMLSuggestThemeTests(TestCase):
+    def test_opdiv_name_in_longer_text_still_guides_theme_selection(self):
+        self.assertEqual(
+            suggest_nofo_theme(
+                "UNKNOWN-001", "HHS: Administration for Children & Families"
+            ),
+            "portrait-acf-white",
+        )
+
     def test_ihs_opdiv_selects_light_theme_before_number_heuristics(self):
         for opdiv in (
             "Indian Health Service",

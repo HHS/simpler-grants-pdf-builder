@@ -278,12 +278,15 @@ class EditableIntroductionProcessingTests(SimpleTestCase):
                     "Notice of Funding Opportunity", result.soup.get_text()
                 )
         for code, name in (
+            ("ACF", "Administration for Children and Families"),
+            ("CMS", "Centers for Medicare and Medicaid Services"),
+            ("FDA", "Food & Drug Administration"),
             ("CDC", "Centers for Disease Control and Prevention"),
             ("SAMHSA", "Substance Abuse and Mental Health Services Administration"),
             ("HRSA", "Health Resources and Services Administration"),
         ):
             branded = cover.replace("HRSA", code)
-            for opdiv in (code, name):
+            for opdiv in (code, name, f"{name} ({code})"):
                 with self.subTest(opdiv=opdiv):
                     document = source.replace("HRSA", code).replace(
                         f"OpDiv: {code}", f"OpDiv: {opdiv}"
@@ -292,6 +295,16 @@ class EditableIntroductionProcessingTests(SimpleTestCase):
                         self.process(branded + contents + document).sections,
                         self.process(document).sections,
                     )
+        # Even a matching opportunity number cannot resolve ambiguous metadata.
+        for opdiv in (
+            "Health Resources and Services Administration (CDC)",
+            "Centers for Disease Control and Prevention (HRSA)",
+            "HRSA and CDC",
+            "HRSA program instructions",
+            "",
+        ):
+            with self.subTest(opdiv=opdiv), self.assertRaises(ContentProcessingError):
+                self.process(cover + source.replace("OpDiv: HRSA", f"OpDiv: {opdiv}"))
         for prefix in (
             cover.replace('alt="HRSA"', 'alt="CDC"'),
             cover.replace('alt="HHS"', 'alt="HRSA"'),

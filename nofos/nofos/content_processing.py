@@ -27,6 +27,7 @@ from .endnotes import (
 )
 from .nofo_markdown import MISSING_ALT_TEXT_ATTR, PRESERVE_BOOKMARK_TARGET_ATTR, md
 from .note_paragraphs import NOTE_CALLOUT_MARKER, normalize_note_labels
+from .opdivs import matches_opdiv
 from .resumed_lists import repair_resumed_lists
 from .typed_bullets import repair_typed_bullets
 
@@ -1346,12 +1347,9 @@ def join_nested_lists(soup):
 def is_acf_nofo_metadata(nofo_number="", opdiv=""):
     """Return whether imported metadata identifies an ACF NOFO."""
     number = sanitize_imported_text(nofo_number).casefold()
-    opdiv_text = sanitize_imported_text(opdiv).casefold()
-
     return bool(
         re.search(r"(?:^|-)acf(?:-|$)", number)
-        or "administration for children and families" in opdiv_text
-        or re.search(r"\bacf\b", opdiv_text)
+        or matches_opdiv(sanitize_imported_text(opdiv), "ACF", exact=False)
     )
 
 

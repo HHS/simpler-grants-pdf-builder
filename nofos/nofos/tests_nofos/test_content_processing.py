@@ -94,7 +94,8 @@ branded = (
     '<p><img alt="HHS" src="hhs.png"></p>'
     '<h1>Before You Get Started</h1><p>Source instructions.</p>'
     '<h1>Step 1: Review the opportunity</h1><h2>Basic information</h2>'
-    '<h1>Metadata</h1><p>OpDiv: CDC</p><p>Agency: Example Bureau</p>'
+    '<h1>Metadata</h1><p>OpDiv: Centers for Disease Control &amp; Prevention (CDC)</p>'
+    '<p>Agency: Example Bureau</p>'
     '<p>Application deadline: October 30</p><p>Opportunity name: Example grant</p>'
     '<p>Opportunity number: SYNTHETIC-001</p>'
 )

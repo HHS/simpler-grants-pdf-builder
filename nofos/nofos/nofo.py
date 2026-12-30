@@ -125,6 +125,7 @@ from .models import (
     Subsection,
 )
 from .nofo_markdown import MISSING_ALT_TEXT_ATTR, PRESERVE_BOOKMARK_TARGET_ATTR, md
+from .opdivs import matches_opdiv
 from .pdf_metadata import normalize_pdf_metadata_value
 from .policy_language import get_candidate_slots, tag_section
 from .templatetags.add_footnote_ids import add_footnote_ids
@@ -1800,67 +1801,29 @@ def suggest_nofo_before_you_begin(
 
 
 def is_samhsa_opdiv(opdiv):
-    opdiv_lower = (opdiv or "").lower()
-    return (
-        "substance abuse and mental health services administration" in opdiv_lower
-        or re.search(r"\bsamhsa\b", opdiv_lower) is not None
-    )
+    return matches_opdiv(opdiv, "SAMHSA", exact=False)
 
 
 FDA_NOFO_NUMBER_PATTERN = re.compile(r"^(?:rfa|par|pa|pas|rfp)-fd-\d{2}-\d+", re.I)
 
 
 def get_theme_warning_opdiv(opdiv):
-    opdiv_lower = (opdiv or "").lower()
-    if "centers for disease control and prevention" in opdiv_lower or re.search(
-        r"\bcdc\b", opdiv_lower
-    ):
-        return "cdc"
-
-    if re.search(r"\b(?:food (?:and|&) drug administration|fda)\b", opdiv_lower):
-        return "fda"
-
-    if re.search(
-        r"\b(?:office of the assistant secretary for health|oash)\b", opdiv_lower
-    ):
-        return "oash"
-
+    for code in ("CDC", "FDA", "OASH"):
+        if matches_opdiv(opdiv, code, exact=False):
+            return code.lower()
     return None
 
 
 def suggest_nofo_theme(nofo_number, opdiv=""):
-    opdiv_lower = (opdiv or "").lower()
     agency = get_theme_warning_opdiv(opdiv)
     if agency == "cdc":
         return "portrait-cdc-blue"
     if agency:
         return GROUP_DEFAULT_THEMES[agency]
 
-    if "national institutes of health" in opdiv_lower or re.search(
-        r"\bnih\b", opdiv_lower
-    ):
-        return "portrait-nih-white"
-
-    if "health resources and services administration" in opdiv_lower or re.search(
-        r"\bhrsa\b", opdiv_lower
-    ):
-        return "portrait-hrsa-white"
-
-    if is_samhsa_opdiv(opdiv):
-        return "portrait-samhsa-white"
-
-    if "administration for community living" in opdiv_lower or re.search(
-        r"\bacl\b", opdiv_lower
-    ):
-        return "portrait-acl-white"
-
-    if "indian health service" in opdiv_lower or re.search(r"\bihs\b", opdiv_lower):
-        return "portrait-ihs-white"
-
-    if re.search(
-        r"\b(?:centers for medicare (?:&|and) medicaid services|cms)\b", opdiv_lower
-    ):
-        return "portrait-cms-white"
+    for code in ("NIH", "HRSA", "SAMHSA", "ACL", "IHS", "CMS"):
+        if matches_opdiv(opdiv, code, exact=False):
+            return f"portrait-{code.lower()}-white"
 
     if FDA_NOFO_NUMBER_PATTERN.match(nofo_number):
         if is_acf_nofo_metadata("", opdiv):

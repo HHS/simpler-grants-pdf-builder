@@ -2,7 +2,7 @@
 
 from bs4 import NavigableString
 
-from .opdivs import OPDIV_NAMES
+from .opdivs import OPDIV_NAMES, matches_opdiv
 
 INTRO_ANCHOR = "section--before-you-begin"
 FAMILY_ATTRIBUTE = "data-nofo-introductory-family"
@@ -58,11 +58,10 @@ def _redundant_front_matter(paragraphs, soup, headings):
         ]
         if images:
             # Only discard the two standalone marks for the declared OpDiv and HHS.
-            opdiv = normalized(fields.get("opdiv", ""))
             code = images[0][1]
             if code not in OPDIV_NAMES or images != [(2, code), (6, "HHS")]:
                 return False
-            if opdiv not in (code.casefold(), normalized(OPDIV_NAMES[code])):
+            if not matches_opdiv(fields.get("opdiv"), code):
                 return False
             expected.insert(2, "")
             expected.append("")
