@@ -449,6 +449,10 @@ document is organized.
 
 - Use callout boxes sparingly. When too much is highlighted, nothing stands
   out. The checkbox is disabled for headingless introductory prose.
+- In the portrait Step 1 sidebar, start an unnamed contact box with a bold
+  question and link to Contacts and Support in the same paragraph. Builder
+  presents the question as a level-four heading in HTML and PDF. Keep the
+  question in the body so you don’t repeat it as a subsection name.
 - Both **Application Due Date** and **Application deadline** can identify
   imported deadline sidebar callouts. Check the saved content and PDF rather
   than changing the heading just to make it match a different template.

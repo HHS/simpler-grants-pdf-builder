@@ -199,6 +199,7 @@ section.nofo--cover-page.nofo--cover-page--hero {
   color: var(--color--samhsa-blue);
 }
 
+.section--content--right-col .callout-box--contents .callout-box--contact-text,
 .section--content--right-col .callout-box--contents p {
   color: var(--color--samhsa-blue);
 }

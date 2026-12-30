@@ -1,4 +1,5 @@
 import re
+from typing import NamedTuple
 
 from bs4 import BeautifulSoup, NavigableString
 
@@ -499,6 +500,77 @@ def is_application_due_date_callout(subsection):
     )
 
 
+HELP_CONTACTS_CALLOUT = re.compile(
+    r"^need (?:any )?help\? (?:please )?(?:see|visit|go to|refer to) "
+    r"(?:the )?contacts? and support(?= (?:section|for)\b|[.!?,;:]|$)",
+    re.IGNORECASE,
+)
+
+
+# Older NOFOs can have a title, plain text, or incomplete Markdown and no link.
+LEGACY_QUESTIONS = (
+    "Questions?",
+    "Have questions?",
+    "**Have questions?",
+    "**Have** **questions?**",
+)
+
+
+class ContactCallout(NamedTuple):
+    floating: bool
+    icon: bool
+    heading: str = ""
+    body: str = ""
+
+
+def classify_contact_callout(markdown_body, name="", sidebar=True, rendered_body=None):
+    """Share the placement and presentation rules without changing stored content."""
+    legacy = not name and markdown_body.strip().startswith(LEGACY_QUESTIONS)
+    if rendered_body is None:
+        # Placement only. Skip Markdown conversion for unrelated sidebar boxes.
+        if name or legacy or "?" not in markdown_body:
+            return ContactCallout(legacy, False)
+        from martor.templatetags.martortags import safe_markdown
+
+        rendered_body = safe_markdown(markdown_body)
+
+    soup = BeautifulSoup(rendered_body, "html.parser")
+    paragraph = soup.find()
+    text = ""
+    if paragraph and paragraph.name == "p":
+        text = " ".join(paragraph.get_text().split())
+        lead = next((node for node in paragraph.contents if str(node).strip()), None)
+        if (
+            sidebar
+            and not name
+            and getattr(lead, "name", None) in ("strong", "b")
+            and lead.get_text().strip().endswith("?")
+            and not lead.find("a")
+            and paragraph.find(
+                "a", href=re.compile(r"^#(?:[0-9]+--)?contacts-and-support$", re.I)
+            )
+        ):
+            heading = lead.get_text().strip()
+            following = lead.next_sibling
+            lead.extract()
+            if getattr(following, "name", None) == "br":
+                following.decompose()
+            return ContactCallout(True, True, heading, str(soup))
+
+    # Preserve icon-only treatment for legacy questions and inline help.
+    icon = bool(
+        re.search(r"\bquestions\?", markdown_body, re.I)
+        or (not sidebar and HELP_CONTACTS_CALLOUT.match(text))
+    )
+    # Keep the original line break on bold legacy questions without a link.
+    if sidebar and legacy and paragraph and paragraph.name == "p":
+        strong = paragraph.find("strong")
+        if strong and strong.get_text().strip().endswith("?"):
+            strong.insert_after(soup.new_tag("br"))
+            rendered_body = str(soup)
+    return ContactCallout(legacy, icon, body=rendered_body)
+
+
 def is_floating_callout_box(subsection):
     if not subsection.callout_box:
         return False
@@ -509,26 +581,13 @@ def is_floating_callout_box(subsection):
     # edits too, without changing the legacy title/body matching below.
     if is_application_due_date_callout(subsection):
         return True
-    # maybe not the best idea long-term but it works for now
-    floating_subsection_strings = [
-        "Key facts",
-        "Key Facts",
-        "Key dates",
-        "Key Dates",
-        "Questions?",
-        "Have questions?",
-        "**Have questions?",
-        "**Have** **questions?**",
-    ]
-
+    titles = ("Key facts", "Key Facts", "Key dates", "Key Dates")
     if subsection.name:
-        return subsection.name.strip() in floating_subsection_strings
-
-    for subsection_string in floating_subsection_strings:
-        if subsection.body.strip().startswith(subsection_string):
-            return True
-
-    return False
+        return subsection.name.strip() in titles + LEGACY_QUESTIONS
+    return (
+        subsection.body.strip().startswith(titles)
+        or classify_contact_callout(subsection.body).floating
+    )
 
 
 def match_numbered_sublist(text):
