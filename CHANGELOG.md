@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog, and this project adheres to Semantic
 Versioning since version 1.0.0.
 
+## [3.75.1](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.75.0...nofos-v3.75.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* accept matching GrantSolutions covers and contents on FY27 Word import ([#1602](https://github.com/HHS/simpler-grants-pdf-builder/issues/1602)) ([2be73e8](https://github.com/HHS/simpler-grants-pdf-builder/commit/2be73e84d40957105bc811febca7cff6eb6faf2a))
+* expose Step 1 contact questions as headings in HTML and tagged PDFs ([#1608](https://github.com/HHS/simpler-grants-pdf-builder/issues/1608)) ([352c65d](https://github.com/HHS/simpler-grants-pdf-builder/commit/352c65dc1f32a27e15a246db3429fbcb8e0f0315))
+* preserve referenced Word bookmarks in otherwise empty paragraphs ([#1599](https://github.com/HHS/simpler-grants-pdf-builder/issues/1599)) ([d39fed8](https://github.com/HHS/simpler-grants-pdf-builder/commit/d39fed89b89f87d3ba23fe09393196d99b5f44fa))
+
+
+### Documentation
+
+* explain clearance policy checks and reference maintenance ([#1585](https://github.com/HHS/simpler-grants-pdf-builder/issues/1585)) ([7fa9044](https://github.com/HHS/simpler-grants-pdf-builder/commit/7fa90445038e0b73e1b18fba6c4197c41887e9bd))
+
 ## [3.75.0](https://github.com/HHS/simpler-grants-pdf-builder/compare/nofos-v3.74.0...nofos-v3.75.0) (2026-12-29)
 
 
