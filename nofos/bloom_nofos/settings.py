@@ -22,6 +22,8 @@ import environ
 from django.utils.timezone import now
 from pythonjsonlogger import jsonlogger
 
+from nofos.opdivs import OPDIV_NAMES
+
 from .aws import generate_iam_auth_token_func, is_aws_db
 from .logs import (
     CustomJsonFormatter,
@@ -871,21 +873,7 @@ DJANGO_MIRROR_DEFAULTS = {
 
 GROUP_CHOICES = [
     ("bloom", "Bloomworks"),
-    ("acf", "ACF: Administration for Children and Families"),
-    ("acl", "ACL: Administration for Community Living"),
-    ("aspr", "ASPR: Administration for Strategic Preparedness and Response"),
-    ("cdc", "CDC: Centers for Disease Control and Prevention"),
-    ("cms", "CMS: Centers for Medicare & Medicaid Services"),
-    ("fda", "FDA: Food and Drug Administration"),
-    ("hrsa", "HRSA: Health Resources and Services Administration"),
-    ("ihs", "IHS: Indian Health Service"),
-    ("nih", "NIH: National Institutes of Health"),
-    ("oash", "OASH: Office of the Assistant Secretary for Health"),
-    (
-        "onc",
-        "ONC: Office of the National Coordinator for Health Information Technology",
-    ),
-    ("samhsa", "SAMHSA: Substance Abuse and Mental Health Services Administration"),
+    *((code.lower(), f"{code}: {name}") for code, name in OPDIV_NAMES.items()),
     ("staging", "Staging environment"),
 ]
 

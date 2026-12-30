@@ -1,7 +1,8 @@
 """Builder-owned introductory page selection and source destination capture."""
 
 from bs4 import NavigableString
-from django.conf import settings
+
+from .opdivs import OPDIV_NAMES
 
 INTRO_ANCHOR = "section--before-you-begin"
 FAMILY_ATTRIBUTE = "data-nofo-introductory-family"
@@ -58,12 +59,10 @@ def _redundant_front_matter(paragraphs, soup, headings):
         if images:
             # Only discard the two standalone marks for the declared OpDiv and HHS.
             opdiv = normalized(fields.get("opdiv", ""))
-            if not any(
-                images == [(2, code.upper()), (6, "HHS")]
-                and opdiv in (code, normalized(label.partition(":")[2]))
-                for code, label in settings.GROUP_CHOICES
-                if ":" in label
-            ):
+            code = images[0][1]
+            if code not in OPDIV_NAMES or images != [(2, code), (6, "HHS")]:
+                return False
+            if opdiv not in (code.casefold(), normalized(OPDIV_NAMES[code])):
                 return False
             expected.insert(2, "")
             expected.append("")
