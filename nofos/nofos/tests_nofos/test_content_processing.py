@@ -86,6 +86,23 @@ assert "Metadata" not in [section["name"] for section in result.sections]
 assert "Keep appendix." in str(result.sections)
 assert "Application due date" in str(result.sections)
 
+# Matching a branded cover must not require Builder settings.
+branded = (
+    '<p>Notice of Funding Opportunity</p><p>Application due October 30</p>'
+    '<p><img alt="CDC" src="cdc.png"></p><p>Example Bureau</p>'
+    '<p>Example grant</p><p>Opportunity number: SYNTHETIC-001</p>'
+    '<p><img alt="HHS" src="hhs.png"></p>'
+    '<h1>Before You Get Started</h1><p>Source instructions.</p>'
+    '<h1>Step 1: Review the opportunity</h1><h2>Basic information</h2>'
+    '<h1>Metadata</h1><p>OpDiv: Centers for Disease Control &amp; Prevention (CDC)</p>'
+    '<p>Agency: Example Bureau</p>'
+    '<p>Application deadline: October 30</p><p>Opportunity name: Example grant</p>'
+    '<p>Opportunity number: SYNTHETIC-001</p>'
+)
+processed = process_document_content(branded, builder_import=True, editable_intro="detect")
+assert "Notice of Funding Opportunity" not in processed.soup.get_text()
+assert "Source instructions." in str(processed.sections)
+
 # Existing ACF-specific repair remains available without metadata defaults or ORM.
 from nofos.content_processing import repair_acf_required_alignment_lists
 from bs4 import BeautifulSoup
