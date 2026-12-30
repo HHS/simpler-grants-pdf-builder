@@ -362,6 +362,9 @@ Edit “{{ nofo|nofo_name }}”
                 {% for broken_link in broken_links %}
                   <li>Broken internal link: <a href="#{{ broken_link.subsection.html_id }}">{{ broken_link.link_text }}</a> ({{ broken_link.section.name }}, {{ broken_link.subsection|subsection_name_or_order }})</li>
                 {% endfor %}
+                {% for issue in blank_bookmark_links %}
+                  <li>Link to a blank paragraph: <a href="#{{ issue.location_html_id }}">{{ issue.link_text|default:"Review link" }}</a> ({{ issue.section.name }}, {{ issue.subsection|subsection_name_or_order }})</li>
+                {% endfor %}
                 {% for issue in email_link_warnings %}
                   <li>
                     Email link needed for <strong>{{ issue.address }}</strong> in
@@ -370,6 +373,9 @@ Edit “{{ nofo|nofo_name }}”
                   </li>
                 {% endfor %}
               </ol>
+              {% if blank_bookmark_links %}
+                <p class="usa-alert__text">Check where each link to a blank paragraph lands in View HTML. Update the link to point to the intended heading or text.</p>
+              {% endif %}
               {% if email_link_warnings %}
                 <p class="usa-alert__text">For each email link issue, follow the link to the subsection, then select Edit. Use the Markdown in the warning to replace the address or its existing link.</p>
               {% endif %}

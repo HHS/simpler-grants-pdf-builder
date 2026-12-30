@@ -153,11 +153,11 @@ from .nofo import (
     count_page_breaks_nofo,
     count_page_breaks_subsection,
     extract_page_break_context,
-    find_broken_links,
     find_endnote_issues,
     find_external_link,
     find_external_links,
     find_incorrectly_nested_heading_levels,
+    find_internal_link_issues,
     find_matches_with_context,
     find_same_or_higher_heading_levels_consecutive,
     find_subsections_with_nofo_field_value,
@@ -693,7 +693,9 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
         context["assistance_listing_enabled"] = (
             config.HHS_NOFO_ASSISTANCE_LISTING_ENABLED
         )
-        context["broken_links"] = find_broken_links(self.object)
+        context["broken_links"], context["blank_bookmark_links"] = (
+            find_internal_link_issues(self.object)
+        )
         if pending := self.pending_link(self.object):
             try:
                 repair = design_link.review(
@@ -706,8 +708,10 @@ class NofosEditView(GroupAccessObjectMixin, DetailView):
             else:
                 self.request.session.pop("design_link", None)
         context["email_link_warnings"] = find_email_link_warnings(self.object)
-        context["link_warning_count"] = len(context["broken_links"]) + len(
-            context["email_link_warnings"]
+        context["link_warning_count"] = (
+            len(context["broken_links"])
+            + len(context["blank_bookmark_links"])
+            + len(context["email_link_warnings"])
         )
         context["external_links"] = find_external_links(self.object, with_status=False)
         context["missing_destination_links"] = [

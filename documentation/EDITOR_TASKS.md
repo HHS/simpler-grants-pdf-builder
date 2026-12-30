@@ -193,6 +193,8 @@ is needed, contact the SimplerNOFOs team.
   from already saved NOFOs automatically.
 - Import repairs Word email links stored as file paths when the path ends in
   the displayed email address. Other broken links still need review.
+- Builder keeps a linked bookmark even in an otherwise blank final paragraph.
+  **Check links** flags these destinations for [review](#task-link-fix-broken).
 - If a heading contains a web link, check the paragraph below it after import.
   Builder keeps the heading as plain text and puts the link underneath unless
   the same destination already appears in that heading’s body.
@@ -815,6 +817,12 @@ try to keep the group together.
 5. Select **Save subsection**.
 6. Return to **Check links**, confirm the warning cleared, and follow the repaired
    link to verify it opens the intended heading.
+
+**Link to a blank paragraph** means the bookmark exists but the paragraph
+has no text. Follow the link in **View HTML** and compare it with the source.
+Use the steps above to point the link to the intended heading, or move the
+bookmark to meaningful content in Word and reimport. Builder does not suggest
+automatic repairs for these links.
 
 After importing Word with design settings, you may see **Review a suggested
 link repair** above **Before publishing**. Compare the link text, current

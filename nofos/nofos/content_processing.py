@@ -8,6 +8,7 @@ import hashlib
 import logging
 import re
 import unicodedata
+from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlparse
@@ -1757,6 +1758,15 @@ def unwrap_empty_elements(soup):
             el.unwrap()
 
 
+def _bookmark_references(soup):
+    referenced_ids = {
+        link["href"][1:]
+        for link in soup.find_all("a", href=True)
+        if link["href"].startswith("#") and link["href"][1:]
+    }
+    return referenced_ids, Counter(node["id"] for node in soup.find_all(id=True))
+
+
 def decompose_empty_tags(soup):
     """
     This function mutates the soup!
@@ -1766,21 +1776,35 @@ def decompose_empty_tags(soup):
     Iterates over all body descendants, `p`, and `li` tags, removing any that have no textual content.
     Intended to clean up HTML extracted from PDFs or other sources that may contain many meaningless tags.
 
-    It will, however, keep in place: brs, hrs, and tags that contain imgs.
+    Keep breaks, rules, images and paragraphs containing referenced bookmarks.
     """
     body_descendents = soup.select("body > *")
 
     for tag in body_descendents:
-        if not tag.get_text().strip() and tag.name not in ["br", "hr", "img"]:
+        # Handle all paragraphs together below, including direct children of body.
+        if not tag.get_text().strip() and tag.name not in ["br", "hr", "img", "p"]:
             # images have no content but should not be stripped out
             if len(tag.find_all("img")) == 0:
                 tag.decompose()
 
+    referenced_ids, id_counts = _bookmark_references(soup)
+
     def _decompose_empty_elements(element):
         if not element.get_text().strip():
             children = element.find_all(recursive=False)  # Get children
-            if not any(child.name == "img" for child in children):
-                element.decompose()
+            if any(child.name == "img" for child in children):
+                return
+            if element.name == "p":
+                # Leave only unambiguous destinations for preserve_bookmark_targets.
+                keep = False
+                for anchor in element.find_all("a", id=True, href=False):
+                    if anchor["id"] in referenced_ids and id_counts[anchor["id"]] == 1:
+                        keep = True
+                    else:
+                        anchor.unwrap()
+                if keep:
+                    return
+            element.decompose()
 
     # remove all list items and paragraphs that are empty
     elements = soup.find_all(["li", "p"])
@@ -2280,16 +2304,7 @@ def preserve_bookmark_targets(soup):
     of the item so normal Markdown list conversion does not discard them.
     Native Word footnote/endnote IDs retain their existing raw-list handling.
     """
-    referenced_ids = {
-        link["href"][1:]
-        for link in soup.find_all("a", href=True)
-        if link["href"].startswith("#") and link["href"][1:]
-    }
-
-    id_counts = {}
-    for target in soup.find_all(id=True):
-        target_id = target["id"]
-        id_counts[target_id] = id_counts.get(target_id, 0) + 1
+    referenced_ids, id_counts = _bookmark_references(soup)
 
     for item in soup.find_all("li", id=True):
         target_id = item["id"]

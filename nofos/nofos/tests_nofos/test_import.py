@@ -15,6 +15,7 @@ from users.models import BloomUser
 from nofos.document_processing import process_document_content
 from nofos.models import ImportAttempt, Nofo, Section, Subsection
 from nofos.nofo import (
+    find_broken_links,
     get_as_markdown,
     get_sections_from_soup,
     get_subsections_from_sections,
@@ -28,6 +29,7 @@ from nofos.nofo import (
 )
 from nofos.nofo_markdown import md
 from nofos.templatetags.replace_unicode_with_icon import replace_unicode_with_icon
+from nofos.tests_nofos.test_leading_word_title import paragraph, title_docx
 
 
 class TestParseNofoFile(TestCase):
@@ -536,6 +538,66 @@ class TestHrsaExpenseTableImport(TestCase):
         nofo = Nofo.objects.get(number="TEMPLATE-001")
         body = Subsection.objects.get(section__nofo=nofo, name="Construction").body
         self.assertNotIn("table--fixed-layout", body)
+
+
+class WordBookmarkImportTests(TestCase):
+    def test_link_resolves_only_where_the_source_supplies_a_destination(self):
+        user = BloomUser.objects.create_user(
+            email="bookmark@example.com",
+            password=None,
+            group="bloom",
+            force_password_reset=False,
+        )
+        self.client.force_login(user)
+        bookmark = '<w:bookmarkStart w:id="0" w:name="eligibility-original"/><w:bookmarkEnd w:id="0"/>'
+        for location in ("trailing", "heading", "missing"):
+            with self.subTest(location=location):
+                upload = title_docx(
+                    paragraph("Opdiv: CDC")
+                    + paragraph("Opportunity number: TEST-1597")
+                    + paragraph("Step 1: Review the Opportunity", "Heading1")
+                    + paragraph("Summary", "Heading2")
+                    + '<w:p><w:hyperlink w:anchor="eligibility-original"><w:r><w:t>Check eligibility</w:t></w:r></w:hyperlink></w:p>'
+                    + '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>'
+                    + (bookmark if location == "heading" else "")
+                    + "<w:r><w:t>Eligibility</w:t></w:r></w:p>"
+                    + paragraph("Public agencies may apply.")
+                    + (f"<w:p>{bookmark}</w:p>" if location == "trailing" else "")
+                )
+                response = self.client.post(
+                    reverse("nofos:nofo_import"), {"nofo-import": upload}
+                )
+                self.assertEqual(response.status_code, 302)
+                nofo = Nofo.objects.latest("created")
+                exported = self.client.get(reverse("nofos:nofo_export", args=[nofo.pk]))
+                self.assertEqual(exported.status_code, 200)
+                soup = BeautifulSoup(exported.content, "html.parser")
+                href = soup.find("a", string="Check eligibility")["href"]
+                targets = soup.find_all(id=href[1:])
+                broken = [link["link_href"] for link in find_broken_links(nofo)]
+                edit = self.client.get(reverse("nofos:nofo_edit", args=[nofo.pk]))
+                self.assertEqual(
+                    [
+                        link["link_href"]
+                        for link in edit.context["blank_bookmark_links"]
+                    ],
+                    ["#eligibility-original"] if location == "trailing" else [],
+                )
+                if location == "missing":
+                    self.assertEqual(targets, [])
+                    self.assertEqual(broken, ["#eligibility-original"])
+                    continue
+                self.assertEqual(broken, [])
+                self.assertEqual(len(targets), 1)
+                if location == "heading":
+                    self.assertEqual(targets[0].get_text(), "Eligibility")
+                else:
+                    self.assertEqual(href, "#eligibility-original")
+                    self.assertEqual(targets[0].get_text(), "")
+                    self.assertEqual(
+                        targets[0].parent.find_previous_sibling("p").get_text(),
+                        "Public agencies may apply.",
+                    )
 
 
 class TestNofoImportOpdiv(TestCase):

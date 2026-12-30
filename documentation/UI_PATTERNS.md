@@ -88,9 +88,9 @@ above.
 
 In the NOFO edit page's publishing checks, use one alert heading and one
 expandable list per warning panel. **Check links** uses short labels in its
-list to distinguish broken internal links from email link issues. The email
-repair instructions appear once after the numbered list, inside the disclosure.
-Broken internal links appear first, followed by email link issues.
+list to distinguish broken internal links, links to blank paragraphs and email
+link issues, in that order. Instructions for each type appear at most once
+after the numbered list, inside the disclosure.
 See the [link warning review](review-evidence/email-link-warnings/README.md).
 
 ## Form save feedback
