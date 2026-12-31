@@ -63,6 +63,7 @@ class InvalidHostTests(SimpleTestCase):
                 "section": None,
                 "current": None,
                 "checker_available": False,
+                "clearance_available": False,
                 "reports_available": False,
             },
         )

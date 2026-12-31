@@ -17,6 +17,11 @@
       },
     });
 
+    if (form.hasAttribute("data-clearance-report") && resp.ok &&
+        !resp.headers.get("Content-Disposition")?.includes("attachment")) {
+      throw new Error("Expected a Word attachment");
+    }
+
     if (!resp.ok) {
       const text = await resp.text().catch(() => "");
       const error = new Error(text || `Request failed (${resp.status})`);

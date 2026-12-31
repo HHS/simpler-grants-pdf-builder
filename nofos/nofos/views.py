@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import time
 import uuid
 from contextlib import nullcontext
@@ -20,6 +21,8 @@ from bloom_nofos.logs import log_exception
 from bloom_nofos.utils import (
     cast_to_boolean,
     generate_docx_download_response,
+    generate_html_docx_download_response,
+    is_grabzit_word_export_enabled,
     with_word_download_outcome,
 )
 from bloom_nofos.views import checker_access
@@ -39,11 +42,13 @@ from django.db.models import Q, prefetch_related_objects
 from django.forms.models import model_to_dict
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils import dateformat, dateparse, timezone
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -69,6 +74,7 @@ from .audits import (
     get_audit_events_page,
     safe_get_changed_fields,
 )
+from .content_processing import DEFAULT_NOFO_OPPORTUNITY_NUMBER
 from .design_candidate import DesignRequestError
 from .document_processing import get_sections_and_subsections_from_soup
 from .email_link_warnings import find_email_link_warnings
@@ -137,6 +143,7 @@ from .models import (
     ImportAttempt,
     Nofo,
     NofoReadabilityCheckpoint,
+    PolicyLanguageSlot,
     Section,
     Subsection,
 )
@@ -145,6 +152,7 @@ from .nofo import (
     END_NOTES_SECTION_HTML_ID,
     END_NOTES_SECTION_NAME,
     WORD_DOCUMENT_CONTENT_TYPE,
+    _is_underscore_placeholder,
     add_headings_to_document,
     add_page_breaks_to_headings,
     builder_import_content,
@@ -189,6 +197,9 @@ from .note_paragraphs import normalize_note_labels
 from .pdf_metadata import PDF_METADATA_FIELDS, is_missing_pdf_metadata_value
 from .pdf_service import PDFGenerationError, generate_nofo_pdf
 from .policy_language import (
+    PLACEHOLDER_PATTERN,
+    _subsection_plain_text,
+    _variant_matches,
     get_policy_language_export_summary,
     refresh_policy_language_tags,
 )
@@ -201,6 +212,7 @@ from .readability import (
     save_automatic_checkpoint,
 )
 from .readability_history import checkpoint_rows
+from .readability_upload_limits import MIB, WORD_UPLOAD_BYTES
 from .readability_word_export import (
     add_builder_report_header,
     builder_salt,
@@ -215,6 +227,7 @@ from .subsection_conflicts import (
     recovery_values,
     saved_values,
 )
+from .templatetags.policy_language_export import export_basic_information
 from .utils import create_nofo_audit_event, create_subsection_html_id, user_is_nih_group
 from .word_download_metrics import record_word_download
 
@@ -409,6 +422,327 @@ class NofosDetailView(DetailView):
         return context
 
 
+def _clearance_metrics(nofo):
+    """Show a complete table or a notice without blocking either clearance copy."""
+    try:
+        report = analyze_nofo_readability(nofo)
+    except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
+        return None
+
+    metrics = (report or {}).get("metrics") or {}
+    for key in (
+        "word_count",
+        "flesch_reading_ease",
+        "flesch_kincaid_grade_level",
+        "passive_sentence_percentage",
+    ):
+        if (metrics.get(key) or {}).get("value") is None:
+            return None
+    return report
+
+
+def clearance_context(nofo, *, upload=False):
+    # Recheck current wording even if import-time tagging was off or is stale.
+    prefetch_related_objects([nofo], "sections__subsections")
+    refresh_policy_language_tags(nofo)
+    warnings = _retain_uncertain_subsections(nofo, upload=upload)
+    summary = get_policy_language_export_summary(nofo)
+    metrics = _clearance_metrics(nofo)
+    return {
+        "clearance_summary": summary,
+        "clearance_metrics": metrics,
+        "clearance_warnings": warnings,
+    }
+
+
+def can_prepare_clearance(user):
+    return (
+        user.is_authenticated
+        and user.is_active
+        and user.is_superuser
+        and config.HHS_NOFO_CLEARANCE_PILOT_ENABLED
+    )
+
+
+def _basic_information_repeated_in_copy(nofo, body):
+    """Allow only simple field paragraphs already represented in the export."""
+    fields = {
+        label.casefold(): " ".join(str(value).split())
+        for label, value in export_basic_information(
+            nofo, clearance_upload=True
+        ).items()
+    }
+    source = BeautifulSoup(markdownify(body), "html.parser")
+    if not source.p or source.find(
+        lambda tag: tag.name not in {"p", "strong", "em", "b", "i"}
+    ):
+        return False
+    seen = set()
+    for row in source.contents:
+        if not row.name and not row.strip():
+            continue
+        if row.name != "p":
+            return False
+        label, separator, value = " ".join(row.get_text().split()).partition(":")
+        key = label.strip().casefold()
+        if not separator or key in seen:
+            return False
+        seen.add(key)
+        if key == "tagline" and _is_underscore_placeholder(value.strip()):
+            continue
+        if fields.get(key) != value.strip():
+            return False
+    return True
+
+
+def _retain_uncertain_subsections(nofo, *, upload):
+    """Keep partial matches visible in both clearance copies before counting."""
+    warnings = []
+    for section in nofo.sections.all():
+        for subsection in section.subsections.all():
+            # The template rebuilds this heading from fields for both the
+            # copy and metrics. It never renders a body directly under it.
+            if (
+                (subsection.body or "").strip()
+                and (subsection.name or "").lower() == "basic information"
+                and subsection == nofo.get_first_subsection()
+            ):
+                if upload and not _basic_information_repeated_in_copy(
+                    nofo, subsection.body
+                ):
+                    raise ValidationError(
+                        "Unrendered Basic information body", code="partial_omission"
+                    )
+                # Rebuilt fields cannot carry a retained-body notice.
+                continue
+            if subsection.policy_language_status != "intact":
+                continue
+            slot = subsection.policy_language_slot
+            text = _subsection_plain_text(subsection.body)
+            if slot.match_scope == "whole_subsection" and any(
+                not PLACEHOLDER_PATTERN.search(variant.canonical_text)
+                and _variant_matches(variant.canonical_text, text, slot.match_scope)
+                for variant in slot.variants.all()
+            ):
+                continue
+            # Keep the slot so it isn't reported missing. A partial match
+            # does not establish that the approved wording was altered.
+            subsection.policy_language_status = "none"
+            name = subsection.name or section.name
+            warnings.append(
+                f"Review “{name}”. We kept the full subsection because it may "
+                "include program text alongside standard HHS language."
+            )
+    return warnings
+
+
+def clearance_import_error(request, error, upload):
+    """Use the import catalog, but send authors back to clearance, not the editor."""
+    retry = {
+        "retry_url": request.path,
+        "retry_label": "Try preparing for clearance again",
+    }
+    if isinstance(error, MistaggedHeadingError):
+        return render_mistagged_heading_error(request, error, **retry)
+    fields = getattr(error, "error_dict", {})
+    if any(item.code == "blank" for item in fields.get("opdiv", [])):
+        return render_import_error(request, "IMPORT-OPDIV-BLANK", **retry)
+    if fields:
+        return render_import_error(
+            request,
+            "IMPORT-CREATE-INVALID",
+            error_details=document_validation_details(error),
+            **retry,
+        )
+    codes = {
+        **SHARED_PARSE_VALIDATION_ERROR_CODES,
+        **BUILDER_PARSE_VALIDATION_ERROR_CODES,
+    }
+    code = codes.get(getattr(error, "code", None), "IMPORT-VALIDATION-OTHER")
+    return render_import_error(
+        request, code, error_details=parse_error_details(error, code, upload), **retry
+    )
+
+
+def _clearance_html(upload, group):
+    prepared = prepare_new_word_nofo(upload, capture_debug=False)
+    content = prepared.content
+    apply_import_section_defaults(content.sections)
+    # The existing templates and matcher traverse saved related objects.
+    # Roll back the entire graph before any network call, including on errors.
+    with transaction.atomic():
+        try:
+            nofo = create_imported_nofo(
+                soup=content.soup,
+                sections=content.sections,
+                group=group,
+                imported_tagline=content.imported_tagline,
+                word_import=True,
+            )
+        except ValueError as error:
+            # Heading ID generation can reject punctuation-only headings.
+            prefix = "html_id blank for section: "
+            if not str(error).startswith(prefix):
+                raise
+            heading = str(error).removeprefix(prefix)
+            raise ValidationError(
+                f"Give the section heading “{heading}” a name with letters or numbers."
+            ) from None
+        # Clearance skips the editor where ordinary imports confirm these defaults.
+        missing = []
+        if not nofo.title or re.fullmatch(
+            r"NOFO: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", nofo.title
+        ):
+            missing.append("Opportunity name:")
+        if not nofo.number or nofo.number == DEFAULT_NOFO_OPPORTUNITY_NUMBER:
+            missing.append("Opportunity number:")
+        if missing:
+            raise ValidationError(
+                [
+                    f"Add the missing value on the same line as “{field}” in Metadata "
+                    "or on page 1 if your template has no Metadata section."
+                    for field in missing
+                ]
+            )
+        context = clearance_context(nofo, upload=True)
+        context["clearance_warnings"].extend(prepared.review_warnings)
+        context["clearance_warnings"].extend(prepared.list_review_warnings)
+        if prepared.warning_count:
+            context["clearance_warnings"].append(
+                f"Word conversion flagged {prepared.warning_count} formatting "
+                f"{'issue' if prepared.warning_count == 1 else 'issues'}. Compare the formatting with the original."
+            )
+        if nofo.introductory_page_family:
+            context.update(get_nofo_document_context(nofo))
+        context.update(
+            nofo=nofo,
+            clearance_upload=True,
+            strip_policy_language=True,
+            export_css=(
+                settings.BASE_DIR / "bloom_nofos/static/theme-export.css"
+            ).read_text(),
+        )
+        html = render_to_string("nofos/clearance_document.html", context)
+        transaction.set_rollback(True)
+    return html, context
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def prepare_clearance(request):
+    if not can_prepare_clearance(request.user):
+        raise Http404
+    preview = settings.DEPLOYMENT_ENVIRONMENT in {"dev", "infra-dev"} or (
+        not settings.DEPLOYMENT_ENVIRONMENT and settings.DEBUG and not settings.IS_PROD
+    )
+
+    def form(error=None, status=200, *, problem=None):
+        return render(
+            request,
+            "nofos/prepare_clearance.html",
+            {
+                "preview": preview,
+                "error": error,
+                "problem": problem,
+                "upload_hint": (
+                    "Choose a completed Word NOFO or a Word export from the "
+                    "GrantSolutions Announcement Module. Current and earlier templates "
+                    f"are accepted (.docx, up to {WORD_UPLOAD_BYTES // MIB} MB)."
+                ),
+            },
+            status=status,
+        )
+
+    if request.method == "GET":
+        return form()
+    if not preview and (
+        settings.DEPLOYMENT_ENVIRONMENT != "prod"
+        or not is_grabzit_word_export_enabled(request.get_host())
+    ):
+        return form(
+            problem="Word download is unavailable. Please try again later.", status=503
+        )
+    if (
+        not preview
+        and PolicyLanguageSlot.objects.filter(slot_key__startswith="DEMO-").exists()
+    ) or not PolicyLanguageSlot.objects.filter(
+        is_current=True, variants__isnull=False
+    ).exists():
+        return form(
+            problem="We can’t check standard language right now. Please try again later.",
+            status=503,
+        )
+
+    # Keep the prepared copy in the no-store page, not a draft, session row
+    # or worker-local cache. Only this login and environment can return it.
+    salt = f"clearance.{settings.DEPLOYMENT_ENVIRONMENT}.{request.user.pk}.{request.session.session_key}"
+    if "report" in request.POST:
+        try:
+            html = signing.loads(request.POST["report"], salt=salt, max_age=3600)
+        except signing.BadSignature:
+            return form(
+                problem="These results expired or are no longer available. Choose the Word file and prepare it again.",
+                status=410,
+            )
+        if preview:
+            return HttpResponse(
+                html,
+                headers={
+                    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"
+                },
+            )
+        started = time.monotonic()
+        response = generate_html_docx_download_response(
+            request=request, html=html, filename_base="NOFO clearance review"
+        )
+        record_word_download(
+            request, source="nofo_clearance", response=response, started=started
+        )
+        if response.status_code != 200:
+            return form(
+                problem="We couldn’t create the Word file. Go back to the results and try the download again.",
+                status=response.status_code,
+            )
+        return response
+
+    files = request.FILES.getlist("nofo-import")
+    if (
+        len(files) != 1
+        or not files[0].name.lower().endswith(".docx")
+        or files[0].content_type != WORD_DOCUMENT_CONTENT_TYPE
+    ):
+        return form("Choose one Word document (.docx).", 400)
+    if files[0].size > WORD_UPLOAD_BYTES:
+        return form(
+            f"Choose a Word document no larger than {WORD_UPLOAD_BYTES // MIB} MB.", 400
+        )
+    try:
+        html, context = _clearance_html(files[0], request.user.group)
+    except ValidationError as error:
+        if getattr(error, "code", None) == "partial_omission":
+            return form(
+                problem="We stopped because we couldn’t keep all the program text. Keep your original and contact support.",
+                status=422,
+            )
+        return clearance_import_error(request, error, files[0])
+    if not can_prepare_clearance(request.user):
+        raise Http404
+    report = signing.dumps(html, salt=salt, compress=True)
+    if (
+        settings.DATA_UPLOAD_MAX_MEMORY_SIZE
+        and len(report) + 1024 > settings.DATA_UPLOAD_MAX_MEMORY_SIZE
+    ):
+        return form(
+            problem="This review copy is too large to download. Contact support for help.",
+            status=413,
+        )
+    return render(
+        request,
+        "nofos/prepare_clearance.html",
+        {**context, "preview": preview, "report_token": report},
+    )
+
+
 class NOFOsExportView(DetailView):
     model = Nofo
     template_name = "nofos/nofo_export.html"
@@ -438,24 +772,7 @@ class NOFOsExportView(DetailView):
         )
 
         if context["strip_policy_language"]:
-            # Recompute fresh against current content before rendering -
-            # never trust the status stored at import time here, since a
-            # subsection edit, a "Duplicate NOFO," or a later canonical
-            # slot revision can all leave it stale. See
-            # refresh_policy_language_tags for why.
-            prefetch_related_objects([self.object], "sections__subsections")
-            refresh_policy_language_tags(self.object)
-
-            context["clearance_summary"] = get_policy_language_export_summary(
-                self.object
-            )
-            try:
-                context["clearance_metrics"] = analyze_nofo_readability(self.object)
-            except (ReadabilityMetricsUnavailable, ReadabilityMetricsAnalysisError):
-                # Not fatal to the export - the summary section just omits the
-                # metrics table when the optional package isn't installed or
-                # can't analyze this revision.
-                context["clearance_metrics"] = None
+            context.update(clearance_context(self.object))
 
         return context
 

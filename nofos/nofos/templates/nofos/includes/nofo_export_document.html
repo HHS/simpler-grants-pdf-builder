@@ -1,6 +1,9 @@
 {% load martortags add_footnote_ids add_captions_to_tables add_classes_to_lists add_classes_to_paragraphs convert_paragraphs_to_hrs truncate_anchor_links_for_docx policy_language_export %}
 <div id="download_target" class="nofo_view">
 {% load introductory_page_links %}
+  {% if strip_policy_language %}
+    {% include "nofos/includes/nofo_export_clearance_summary.html" %}
+  {% endif %}
   {% if not nofo.has_imported_introduction %}
   {% if for_readability_metrics or nofo.introductory_page_family %}
     {% if nofo.number == 'hrsa-application-guide' %}
@@ -9,19 +12,6 @@
       {% include "includes/byb_page.html" with nofo=nofo step_2_section=step_2_section for_readability_metrics=True only %}
     {% endif %}
   {% endif %}
-  {% endif %}
-  {% if strip_policy_language %}
-    <p>&nbsp;</p> <!-- remove this if grabzit fixes their issue -->
-    <table class="policy-export-watermark">
-      <tr>
-        <td>
-          <strong>PRE-DECISIONAL — FOR OMB/DEPARTMENTAL REVIEW ONLY. NOT THE OFFICIAL SUBMISSION COPY. NOT FOR PUBLICATION.</strong>
-          Abbreviated version generated to support review under HHS's NOFO clearance process. Formatting may not fully reflect the original NOFO due to this abbreviated export process; consult the full PDF version for the authoritative content and layout.
-        </td>
-      </tr>
-    </table>
-    {% include "nofos/includes/nofo_export_clearance_summary.html" %}
-    <span class="page-break"></span>
   {% endif %}
   <!-- Render each section with all its subsections -->
   {% for section in nofo.sections.all|dictsort:"order" %}
@@ -33,19 +23,10 @@
         <div>
           <h3>Basic information</h3>
           <div class="styled-subsection-body">
-            <p>Opdiv: {{ nofo.opdiv }}</p>
-            {% if nofo.agency %}<p>Agency: {{ nofo.agency }}</p>{% endif %}
-            {% if nofo.subagency %}<p>Subagency: {{ nofo.subagency }}</p>{% endif %}
-            {% if nofo.subagency2 %}<p>Subagency 2: {{ nofo.subagency2 }}</p>{% endif %}
-            {% if nofo.name %}<p>Opportunity name: {{ nofo.name  }}</p>{% endif %}
-            {% if nofo.number %}<p>Opportunity number: {{ nofo.number }}</p>{% endif %}
-            {% if nofo.application_deadline %}<p>Application deadline: {{ nofo.application_deadline }}</p>{% endif %}
-            {% if nofo.tagline %}<p>Tagline: {{ nofo.tagline }}</p>{% endif %}
-            {% if not for_readability_metrics %}
-            {% if nofo.author %}<p>Metadata author: {{ nofo.author }}</p>{% endif %}
-            {% if nofo.subject %}<p>Metadata subject: {{ nofo.subject }}</p>{% endif %}
-            {% if nofo.keywords %}<p>Metadata keywords: {{ nofo.keywords }}</p>{% endif %}
-            {% endif %}
+            {% export_basic_information nofo clearance_upload=clearance_upload for_readability_metrics=for_readability_metrics as basic_fields %}
+            {% for label, value in basic_fields.items %}
+              <p>{{ label }}: {{ value }}</p>
+            {% endfor %}
           </div>
         </div>
       {% endif %}

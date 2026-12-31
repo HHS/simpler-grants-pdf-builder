@@ -56,6 +56,9 @@ jobs:
               "nofos/nofos/readability_word_export.py",
               "nofos/composer/templates/composer/composer_export.html",
               "nofos/composer/templates/composer/writer/docx_export.html",
+              "nofos/nofos/templates/nofos/clearance_document.html",
+              "nofos/nofos/templates/nofos/prepare_clearance.html",
+              "nofos/nofos/templates/nofos/includes/nofo_export_clearance_summary.html",
               "nofos/nofos/templates/nofos/includes/nofo_export_document.html",
               "nofos/nofos/templates/nofos/nofo_export.html",
               "nofos/nofos/templatetags/truncate_anchor_links_for_docx.py",
@@ -76,6 +79,7 @@ jobs:
               r"grabzit|is_valid_docx|generate_docx_download_response"
               r"|generate_html_docx_download_response|_docx_attachment|pdf_readability_word_export"
               r"|download_target|(NOFOs|Composer|WriterInstance|NofoReadabilityWord)ExportView"
+              r"|prepare_clearance|clearance_context|_clearance_html|HHS_NOFO_CLEARANCE_PILOT_ENABLED"
               r"|--timeout",
               re.IGNORECASE,
           )

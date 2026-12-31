@@ -3131,3 +3131,12 @@ hr.usa-prose:not([size]) {
 /* Shared metrics page navigation: links between peer reporting views. */
 .metrics-other-pages a { font-weight: 700; text-decoration: none; }
 .metrics-other-pages a:hover { text-decoration: underline; }
+
+/* Readability Checker and clearance results */
+.standalone-results-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 2rem;
+}

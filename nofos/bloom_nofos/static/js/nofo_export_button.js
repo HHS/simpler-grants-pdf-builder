@@ -19,7 +19,8 @@
 
     if (!loading || !success || !error || !doneBtn) return;
 
-    const disableWhilePending = form.hasAttribute("data-readability-word-report");
+    const clearance = form.hasAttribute("data-clearance-report");
+    const disableWhilePending = clearance || form.hasAttribute("data-readability-word-report");
     let closeTimer = null;
 
     function clearCloseTimer() {
@@ -82,6 +83,15 @@
       }
     }
 
+    if (clearance) {
+      window.addEventListener("pageshow", (event) => {
+        if (!event.persisted) return;
+        button.disabled = false;
+        horseTrack?.classList.remove("is-running", "is-finished");
+        if (isModalOpen()) doneBtn.click();
+      });
+    }
+
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
       if (button.disabled) return;
@@ -92,7 +102,13 @@
         await window.NofoExport.downloadFormAsBlob(form);
         setState("success");
       } catch (err) {
-        if (disableWhilePending && err?.status === 410) {
+        if (clearance) {
+          const expired = err?.status === 410;
+          if (heading) heading.textContent = expired ? "Clearance results expired" : "Word download failed";
+          setState("error", expired
+            ? "Select Prepare another NOFO and choose the Word file again."
+            : "Close this message and try Download for Clearance again. If the problem continues, contact support.");
+        } else if (disableWhilePending && err?.status === 410) {
           if (heading) heading.textContent = "Readability results expired";
           setState("error", form.dataset.readabilityExpiredMessage);
         } else {

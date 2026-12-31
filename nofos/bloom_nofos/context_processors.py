@@ -42,6 +42,7 @@ def template_context(request):
 
 # Menu item (by key) that owns each URL namespace or root URL name.
 SITE_MENU_SECTIONS = {
+    "prepare_clearance": "clearance",
     "nofos": "home",
     "compare": "compare",
     "users": "account",
@@ -60,6 +61,7 @@ SITE_MENU_SECTIONS = {
 # account page when signed in and to the login page when signed out, so its own
 # page depends on who is viewing (the login page also renders signed in).
 SITE_MENU_PAGES = {
+    "clearance": {"prepare_clearance"},
     "home": {"nofo_index", "index"},
     "compare": {"compare_index"},
     "checker": {"pdf_readability"},
@@ -82,6 +84,8 @@ def get_site_menu(request):
     """
     # Imported here so the context processor doesn't import the views module
     # (and everything it pulls in) at settings load.
+    from nofos.views import can_prepare_clearance
+
     from .views import checker_access
 
     match = getattr(request, "resolver_match", None)
@@ -106,6 +110,7 @@ def get_site_menu(request):
         "section": section,
         "current": current,
         "checker_available": checker_available,
+        "clearance_available": signed_in and can_prepare_clearance(user),
         "reports_available": signed_in and user.has_perm("nofos.view_builder_metrics"),
     }
 

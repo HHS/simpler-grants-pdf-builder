@@ -36,6 +36,7 @@ urlpatterns = [
         name="builder_metrics_readability_pilot",
     ),
     path("", views.NofosListView.as_view(), name="nofo_index"),
+    path("prepare-clearance", views.prepare_clearance, name="prepare_clearance"),
     path("import", views.NofosImportNewView.as_view(), name="nofo_import"),
     path("<uuid:pk>/delete", views.NofosArchiveView.as_view(), name="nofo_archive"),
     path(

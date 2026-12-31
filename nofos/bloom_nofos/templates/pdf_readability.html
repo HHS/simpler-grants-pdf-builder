@@ -123,7 +123,7 @@
         {% if perms.nofos.view_builder_metrics %}<p><a href="{% url 'nofos:word_comparisons' %}">View passive sentence comparisons</a></p>{% endif %}
         {% endif %}
         <p class="margin-top-4">Your document was processed temporarily on HHS-operated systems to calculate these estimates. It was not added to NOFO Builder, and ordinary unsaved reports have no retained history. For an unsaved report, save or copy your results before leaving this page; the report cannot be recovered later.</p>
-        <div class="readability-actions no-print">
+        <div class="standalone-results-actions no-print">
           {% if word_export_report %}
           {% include "includes/document_progress_styles.html" %}
           {% url 'pdf_readability_word_export' as metrics_word_url %}

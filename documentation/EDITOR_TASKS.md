@@ -116,6 +116,7 @@ is needed, contact the SimplerNOFOs team.
 
 **Notes**
 
+- To prepare a review copy without creating a draft, see [Prepare for clearance](#task-prepare-clearance).
 - If you only need readability scores, use the **Readability Checker** link
   above the import field when available. See [Check Word or PDF
   readability](#task-readability-upload).
@@ -1178,6 +1179,55 @@ manual checkpoint. Historical results remain available after measurement-version
 changes; compare version/profile information before treating a score difference
 as a content change. Automatic saves are best effort: an import or download can
 succeed even if metrics could not be saved. See [readability metrics](readability/READABILITY_METRICS.md).
+
+<a id="task-prepare-clearance"></a>
+
+### TASK-PREPARE-CLEARANCE — Prepare a Word NOFO for HHS and OMB review
+
+**Starting point:** Signed in as a superuser while the [clearance pilot](DOCX_EXPORT.md#prepare-for-clearance-pilot) is on.
+
+One upload gives you a review copy and the clearance readability metrics for
+your full NOFO. You don’t need to run the Readability Checker separately.
+
+1. Open **Menu → Clearance**. Review **How we handle your document**
+   and follow your agency’s rules for sharing drafts. Choose a finished Word NOFO
+   or a GrantSolutions Announcement Module Word export (`.docx`, up to 15 MB).
+   You can use a current or earlier template.
+2. Select **Prepare for clearance**. Check the opportunity name and number,
+   the four metrics, omitted sections, flagged sections and missing language.
+   If **Items to review** appears, compare the listed items with your original.
+   You can still download the copy. A partial match stays in the
+   copy for review when Builder can preserve the full text.
+3. Select **Download for Clearance** in production or **View HTML** in dev.
+   Check the copy before sharing. Unflagged text isn’t necessarily approved.
+   This does not replace the official NOFO Summary Template, send anything
+   to reviewers or add a draft to **All NOFOs**.
+4. If Word generation fails, close the message and retry the download on
+   the results page. After one hour, select **Prepare another NOFO** and
+   choose the file again. For import errors, follow the correction steps
+   and retry with the corrected file. If Builder cannot preserve your
+   program text, check **Basic information** for extra instructions, duplicate
+   fields or conflicting values and contact support. Matching fields from
+   GrantSolutions appear once in the copy.
+
+If you see **Readability metrics unavailable**, you can still download
+the clearance copy. Both workflows include a notice in place of the
+metrics table and keep the policy checks. Prepare a new copy later to
+retry the calculation, or use Microsoft Word to calculate readability
+metrics for the original NOFO.
+
+**Already have a saved NOFO?** If enabled, select **Export Word doc** and
+then **Download for Clearance**. This uses your saved revision, not a new upload.
+
+In either workflow, the clearance summary names any subsection kept because
+only part of it matched standard language. Review the full text, including
+local instructions. The notice alone does not mean the wording changed.
+
+In either workflow, **This NOFO appears to use an earlier template** is a
+reminder, not a download restriction. Look for **Template review recommended**
+in the clearance summary, even if no sections were flagged. Review changed,
+older or missing language and confirm template requirements with your grants
+management office. The checks don’t verify every heading, section or its order.
 
 <a id="task-readability-upload"></a>
 

@@ -32,6 +32,7 @@ class PreparedUpload:
 def prepare_upload(
     upload,
     *,
+    capture_debug=True,
     omit_leading_title=False,
     remove_instruction_boxes=False,
     extract_scoped_tagline=False,
@@ -66,6 +67,7 @@ def prepare_upload(
 
     content = process_document_content(
         html,
+        capture_debug=capture_debug,
         section_parser=section_parser,
         builder_import=builder_import,
         extract_scoped_tagline=extract_scoped_tagline,
@@ -80,6 +82,7 @@ def prepare_upload(
 def prepare_new_word_nofo(
     upload,
     *,
+    capture_debug=True,
     section_parser=None,
     report_conversion_warnings=None,
     metadata_trace=None,
@@ -88,6 +91,7 @@ def prepare_new_word_nofo(
     """Use ordinary new-Word-import rules in Builder and its design workspace."""
     return prepare_upload(
         upload,
+        capture_debug=capture_debug,
         omit_leading_title=True,
         remove_instruction_boxes=True,
         extract_scoped_tagline=True,
